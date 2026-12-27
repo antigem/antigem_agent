@@ -1,0 +1,97 @@
+# AntiGem Agent progress
+
+[Roadmap checklists](ROADMAP.md) · [Decisions](DECISIONS.md) · [Evidence](evidence.md) · [Agent instructions](AGENTS.md)
+
+## Resume here
+
+**27 December 2026 · P00 accepted · P01 ready to start**
+
+| Measure | Current state |
+| --- | --- |
+| Phases accepted | **1 / 21** |
+| Local phase commits | **1** · P00 planning baseline. The owner handles all pushes. |
+| Numbered work steps completed | **4 / 66** across the roadmap, including planning |
+| Implementation and release steps after P00 | **0 / 62** |
+| Offline checks | P00 design documented. **0 / 20** executable phase checks passed. |
+| Real-world evidence | No provider, external CLI, linked host or physical device results yet. |
+
+**Next step when implementation is requested** — [P01.1](ROADMAP.md#p01). Create the minimal desktop Rust workspace with GPL-3.0-or-later metadata, portable contract types, engine and CLI. Keep the first replay in memory with synthetic peers. The first provider codec follows at P02. Read the [confirmed decisions](DECISIONS.md#accepted-p00-decisions) before making platform choices.
+
+**Already available** — Research, design chapters, provider inventory, offline test design, [eight scenario recipes](examples/offline-scenarios.md) and the [first coding turn](examples/first-turn.md). The repository contains planning material only. No Rust workspace, test runner or shipped feature exists yet.
+
+## Phase ledger
+
+Open a phase ID for its exact steps. Work counts include numbered tasks only. The offline and exit columns track separate checkboxes. Each accepted phase needs a dated handoff and evidence appropriate to its scope.
+
+| Phase | Deliverable | Work | Offline | Exit | State |
+| --- | --- | ---: | --- | --- | --- |
+| [P00](ROADMAP.md#p00) | Scope and ownership | 4/4 | [Designed](evidence.md#design-001) | [Reviewed](evidence.md#review-001) | Accepted |
+| [P01](ROADMAP.md#p01) | Rust workspace and replay engine | 0/3 | Pending | Open | Planned |
+| [P02](ROADMAP.md#p02) | First codec and request preview | 0/3 | Pending | Open | Planned |
+| [P03](ROADMAP.md#p03) | Safe reads and patch | 0/3 | Pending | Open | Planned |
+| [P04](ROADMAP.md#p04) | Durable CLI and phone feasibility | 0/3 | Pending | Open | Planned |
+| [P05](ROADMAP.md#p05) | Provider coverage and configuration | 0/4 | Pending | Open | Planned |
+| [P06](ROADMAP.md#p06) | Hooks, commands and jobs | 0/3 | Pending | Open | Planned |
+| [P07](ROADMAP.md#p07) | Image input, generation and editing | 0/3 | Pending | Open | Planned |
+| [P08](ROADMAP.md#p08) | Memory, context and /btw | 0/3 | Pending | Open | Planned |
+| [P09](ROADMAP.md#p09) | Live MCP and cache behavior | 0/3 | Pending | Open | Planned |
+| [P10](ROADMAP.md#p10) | Code and Hybrid modes | 0/3 | Pending | Open | Planned |
+| [P11](ROADMAP.md#p11) | Skills and plugin imports | 0/3 | Pending | Open | Planned |
+| [P12](ROADMAP.md#p12) | Rust children and coordinator | 0/3 | Pending | Open | Planned |
+| [P13](ROADMAP.md#p13) | ACP agent for external editors | 0/3 | Pending | Open | Planned |
+| [P14](ROADMAP.md#p14) | Embedded AntiGem backend | 0/3 | Pending | Open | Planned |
+| [P15](ROADMAP.md#p15) | ACP client and agent profiles | 0/3 | Pending | Open | Planned |
+| [P16](ROADMAP.md#p16) | Existing native integrations | 0/3 | Pending | Open | Planned |
+| [P17](ROADMAP.md#p17) | Agent MCP server | 0/3 | Pending | Open | Planned |
+| [P18](ROADMAP.md#p18) | Same-chat switching | 0/3 | Pending | Open | Planned |
+| [P19](ROADMAP.md#p19) | Additional runtimes and linked hosts | 0/3 | Pending | Open | Planned |
+| [P20](ROADMAP.md#p20) | Release review per target | 0/4 | Pending | Open | Planned |
+
+## How to count progress
+
+1. The checkboxes in [ROADMAP.md](ROADMAP.md) are authoritative. A numbered ID such as **P09.2** covers the complete paragraph. For partial work, leave it open and record the completed parts and exact remainder in the handoff. Split a large step into stable substeps if useful. Count the parent once when all parts are done.
+2. **Pxx.T** records the phase’s offline requirement. P00.T is a design specification. For P01–P20, check the box only for a recorded passing run with all required cases for the declared scope. A test plan, an unrun suite and a blocked run cannot count as a pass.
+3. **Pxx.E** records the exit review. Close it when work, applicable evidence, limitations and recovery have been reviewed for the named target. Record exclusions explicitly. Keep separate review entries for additional targets and repeated P20 releases. Never infer phone, external CLI or live provider results from an offline pass.
+4. Update the affected ledger row, totals, date and next action together. Counts measure finished tasks, not elapsed effort. Preserve stable IDs. If a top-level task is added, update its denominator and record the scope change. When a regression invalidates an earlier result, reopen the affected boxes, adjust counts and link the old evidence.
+5. Follow the [local commit rule](AGENTS.md#local-phase-commits). Include the accepted state, commit subject and handoff in the phase commit. If Git fails, keep the working copy marked **Commit pending** until the local commit succeeds. Resolve the actual commit ID from local history. A push is never required for completion.
+
+Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or **Reopened**. Use Blocked only when a specific missing input or dependency prevents further work on the step. Missing API credentials do not block offline work.
+
+## Handoff history
+
+Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-27 · P00 accepted · Architecture and first milestone
+
+- **Completed** — P00.1, P00.2, P00.4 and P00.E close the phase. P00 moved from 1/4 to 4/4. P00.3 and P00.T remain the design fixture and offline plan.
+- **Owner decisions** — Desktop CLI first, all modes phased in, Rust engine with Kotlin device services and Go-managed linked operations, OpenAI-compatible Chat Completions first, Rust-owned SQLite, project reads allowed and permission required for edits, commands and external transfers.
+- **Evidence** — [REVIEW-001](evidence.md#review-001) records the P00 design review. No executable tests apply to this phase. Hardware and live compatibility evidence remain outstanding for later phases.
+- **Recovery** — If a later measurement contradicts an adapter choice, keep the public contract and record the affected target and decision before revising that adapter.
+- **Local commit** — `P00: Establish AntiGem Agent architecture and offline test plan`. No push.
+- **Next** — P01.1 when requested. No implementation step has started.
+
+### 2026-12-27 · P00.1 partial · License and phase workflow
+
+- **Completed** — Applied [GPL-3.0-or-later](README.md#license) and recorded D06. Added the standing [one local commit per completed phase](AGENTS.md#local-phase-commits) rule. Expanded the [API recovery design](docs/15-api-recovery.md) and its future tests.
+- **Remaining** — P00.1 still needs platform, host and initial provider decisions. P00.2 and P00.4 remain open. Counts are unchanged. Provider behavior is planned only.
+- **Verification and commit** — Documentation and license changes only. No executable tests ran. P00 remains incomplete, so no phase commit or push was made.
+- **Next** — Resume P00.1. Preserve this license decision and include the planning baseline in the eventual P00 commit once its requirements are met.
+
+### 2026-12-27 · P00 · Planning baseline
+
+- **Completed** — P00.3 adopts the synthetic first-turn fixture. P00.T defines the isolated workspace, scripted decisions, deterministic time and expected outcomes. See [DESIGN-001](evidence.md#design-001).
+- **Open** — P00.1 host and platform choices, P00.2 architecture decisions and P00.4 measured baseline plan. The first milestone still needs a target. GPL-3.0-or-later is a recommendation only.
+- **Verification** — Documents only. No compilation, tests, installs, provider calls or performance measurements.
+- **Next** — Resume at P00.1. Once the necessary decisions are settled, P01 starts with a minimal replayable core.
+
+### Template for the next handoff
+
+Copy this structure above the latest entry and replace the prompts.
+
+- **Date, phase, step IDs and target** — Include the build or feature scope where relevant.
+- **Completed** — Describe the observable change and link the relevant files. Include counts before and after.
+- **Partial or blocked** — State what remains, why and what would unblock it.
+- **Evidence** — Link the [record](evidence.md) or state exactly what was not checked.
+- **Recovery** — Give the smallest safe rollback or continuation if interrupted.
+- **Local commit** — Record the phase commit subject or why the commit is pending. Report the resulting ID to the user after success. Never push.
+- **Next** — Name the next open step and the first concrete action.

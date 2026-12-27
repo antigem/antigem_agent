@@ -1,0 +1,74 @@
+# Decision sheet
+
+[Overview](README.md) · [Roadmap](ROADMAP.md) · [First coding task](docs/13-coding.md)
+
+**P00 design baseline · 27 December 2026.** The owner confirmed the first host, platform scope, service split, first provider format, storage owner and permission defaults. D06 records the previously selected license. These decisions guide the implementation. They do not authorize installation, provider spend or public distribution.
+
+## Direction from the discussion
+
+- Build the Rust agent as a useful product in its own right. Preserve later embedded AntiGem use.
+- Support our agent in both ACP directions. Preserve native integrations for existing agents. Support cross-agent delegation through MCP as well as efficient internal calls.
+- Distinguish choosing a new primary agent, selecting a subagent and asking a transient side question.
+- Give the user meaningful control of prompt content, tools, model selection, providers, data disclosure, memory, hooks, skills, plugins and inspection.
+- Minimize process launches and cache churn. Keep low-memory Android devices in scope. Measure actual cost.
+- Build the [offline test suite](docs/14-offline-testing.md) starting in P01. Keep required automated checks independent of API tokens, installed vendor CLIs and internet access. Separate measured live compatibility from simulated behavior.
+
+## Accepted P00 decisions
+
+| ID | Owner's choice | Implementation consequence |
+| --- | --- | --- |
+| D01a · First host | Desktop CLI first | P01 starts with deterministic in-memory replay. Keep the public contracts portable. Measure Android feasibility early at P04. |
+| D01b · Coverage | All proposed modes, delivered in stages | Support Android ARM32 and ARM64 directly, the separate Android x86_64 build, Termux, chroot, Windows, macOS, Linux, linked PCs and headless servers. See the [host matrix](docs/11-integration.md#execution-ownership). |
+| D02 · Responsibilities | Rust engine, Kotlin app services and existing Go bridge | Rust owns API turns, context, policy, provider codecs and API children. Kotlin owns app UI and device services. Go owns managed external processes and linked-host access. No bridge required for direct API chat. |
+| D03 · First API | OpenAI-compatible Chat Completions | Exercise streaming and non-stream replies against a scripted peer in P02. A configurable URL and model ID allow other compatible endpoints. Responses, Messages and Gemini keep their own later codecs. |
+| D04 · Storage | Rust owns SQLite on every execution host | The Rust store owns schema, migrations, transactions, paging and recovery for Rust sessions. Kotlin consumes typed pages and events. Go transports approved operations. Existing native sessions and app drafts keep their current owners. |
+| D05 · New coding profile | Allow approved project reads. Ask before edits, commands and external transfers. | Keep protected paths inaccessible. Require explicit approval for outbound content and destination, independent of local read permission. Never infer consent from a selected model or an active device link. |
+| D06 · Distribution | [GPL-3.0-or-later](#project-license) | Retain third-party notices and apply the same SPDX expression in P01 package metadata. |
+
+## Implementation boundaries
+
+The following are engineering choices for the first milestone. A later implementation can change an adapter without reopening the owner's decisions above.
+
+| Area | Decision and reason | Revisit when |
+| --- | --- | --- |
+| Identity and event order | Use opaque thread, session, turn, run, call and attempt IDs. Pin the execution host, workspace, provider account and profile revision. Deduplicate a command by caller and request ID. A new owner generation fences stale actions. | P01 exercises duplicate and late events. P18 adds delivery positions across native sessions. |
+| Request and transport | Rust owns the immutable request plan, retry count, deadlines and final result. P01 uses an in-memory port. P02 uses the same port for a native HTTP transport and a test peer. Start with bearer-key auth by host handle, plus explicitly configured unauthenticated endpoints. | Compare Kotlin-backed Android transport against portable Rust at P04. Never let both layers retry independently. |
+| Secrets | The execution host's credential store holds credentials. Expose only a scoped handle to the engine. Bind injection to destination, account and purpose at dispatch. Tests use an isolated fake vault. No key in SQLite, prompts or traces. | Before adding managed cloud sign-in, uploads or network hooks, define the new binding and failure behavior. |
+| Storage | Keep P01's store in memory. Add effect journaling before real writes and a private Rust-managed SQLite database by P04. Use short transactions, a single migration owner and bounded artifact references. | Choose SQLite linkage, WAL settings, backup handling and memory caps using crash and size evidence. Never share a live database across devices. |
+| Tools and approval | The CLI or Kotlin UI collects the decision. Rust checks permissions and final arguments. The workspace owner revalidates the grant and file revision before applying an edit. Keep the shell unavailable until P06 supervision exists. | A host unable to enforce a required restriction must refuse that operation. Review opaque processes and external grants per host. |
+| Cross-host work | The existing Go bridge authenticates the peer, checks the named operation and routes it to the selected execution authority. The host's Rust session owns its own requests and storage. Never replay a failed remote edit locally. | P19 adds authorized service operations. A connection by itself grants nothing. |
+| Event schema | Start with the [version 1 envelope](examples/first-turn.md#shared-identity-and-command-shape), bounded UTF-8 JSON messages and separate artifact handles. Reject unknown effectful commands and incompatible versions. Unknown optional display data may be skipped. | Freeze compatible events at P04. Keep the external protocol version independent from the internal schema. |
+| ACP and MCP | Use ACP v1 as the initial interoperability target, v2 as a separate opt-in path. Implement MCP 2026-07-28 and legacy 2025-11-25 as distinct negotiated paths. Reuse native AntiGem integrations directly. | Pin schemas and fixtures as P09, P13 and P15 start. Select the managed ACP client implementation inside the existing Go-owned process lifecycle. |
+| Dependencies and tools | Start P01 with stable Rust, edition 2024 and a provisional Rust 1.85.0 minimum for the small core, following the [edition baseline](https://doc.rust-lang.org/edition-guide/rust-2024/index.html). Use the app’s [API 24 floor](../antiGem/app/build.gradle.kts) and [NDK 27.1.12297006 reference](../antiGem/gradle/libs.versions.toml) for the first Android comparison. Keep optional modules outside the [minimal build](docs/12-acceptance.md#p00-baseline). | Check the lockfile and actual target builds before claiming minimum version support. Record any required floor change and affected hosts. |
+
+**First task boundary.** The CLI accepts one user request, the engine selects a scripted route and requests an allowed read, then the user approves one revision-bound patch. A new disclosure asks for consent before sending data. P01 replays the sequence without real effects. P02 adds the wire format, P03 the disposable workspace and P04 persistence and restart. [The fixture](examples/first-turn.md) names each expected effect.
+
+## Project license
+
+**D06 · Accepted, 27 December 2026.** The owner selected GPLv3 to match the [AntiGem app](../antiGem/README.md#license). Use [GPL-3.0-or-later](https://spdx.org/licenses/GPL-3.0-or-later.html) for original project material, including the planned engine and CLI. The [license text](LICENSE), [grant](README.md#license) and [contribution terms](CONTRIBUTING.md) apply now.
+
+P01 will declare `license = "GPL-3.0-or-later"` for the workspace packages, including any package inheriting workspace metadata. P20 reviews the distribution’s corresponding source, notices and dependency terms. Retain the separate [Models.dev notice](research/models-dev-LICENSE.txt).
+
+## Later decision gates
+
+| Gate | Candidate default and fallback |
+| --- | --- |
+| P04 • networking | Compare a single portable Rust HTTP stack with embedded Android OkHttp reuse plus native CLI transport. Choose by app bytes, memory, cancellation correctness, streamed throughput and connection reuse. Keep secret injection in the host boundary. |
+| P04 • ABI | Compare a narrow explicit C/JNI interface with generated bindings on the same event corpus. Favor the smallest reliable option with clear buffer ownership. No public ABI promise before measurements. |
+| P05 • catalogs | Versioned normalized index and optional provider shards. Keep hand-entered models functional offline. Pin stable inputs and review experimental feed changes. |
+| P07 • images | Use client-controlled operations when per-call approval matters. Permit hosted image generation only after upfront cost and data authorization. |
+| P08 • learning | Suggest before saving, scoped topic retrieval, background synthesis off, private side exchanges volatile. Honor stronger existing opt-outs and explicit user choices. |
+| P09 • caching | Direct frequent tools plus deferred search where supported. Use portable bounded search elsewhere. Offer eager schemas for small or unreliable tool-search models. |
+| P10 • workflows | Evaluate Rhai against explicit structured workflows. Keep Native available everywhere and turn on Hybrid for measured profiles. |
+| P11 • extensions | Portable data and reviewed translations first. Postpone foreign executable runtimes until isolation and lifecycle are acceptable. |
+| P12 • coordination | Small in-process API children behind a host-independent contract. Maintain a separate coordinator entry point for callers without a Rust model. |
+| P13 / P15 • ACP | Standard v1 interoperability before negotiated extras. Standalone Rust client optional. Compare a shared Rust client library against a Go-managed ACP adapter for app hosts. Pick one owner per binding. |
+| P14 / P19 • app and hosts | Apply the agreed platform matrix to the live app and check availability, authorization and evidence per target. Reopen scope only if a concrete conflict arises. Preserve a phone path without bridge or Linux dependencies. |
+| P18 • automatic switching | Default off. Require a reviewed handoff, explicit target and reconciliation of pending effects. |
+| P20 • performance | Evaluate the smallest useful build and each optional increment. Publish measured ranges and limitations, including any missed goals. |
+
+## Avoid expensive commitments too early
+
+Do not start with a full agent marketplace, a universal daemon, one SDK per provider, a JavaScript runtime, a language parser per ecosystem, an embedding model, a background model router or an entire second app UI. Give each optional capability a port and a measurable trigger for adoption. A lightweight client can still invoke resource-intensive external agents. Report that cost to the user.
+
+P01 can proceed from the approved baseline when requested. Keep later choices behind the named interfaces. Reopen a decision only when requirements or evidence change, recording the reason, compatibility impact and rollback.

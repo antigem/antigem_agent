@@ -1,0 +1,116 @@
+# 14 · Testing without API keys
+
+[Roadmap](../ROADMAP.md) · [Acceptance cases](12-acceptance.md) · [First coding turn](../examples/first-turn.md) · [Scenario recipes](../examples/offline-scenarios.md)
+
+**Plan for P00–P20.** Build the runner in P01. The commands below describe the intended interface. There is no Cargo workspace or runnable simulator in this repository yet.
+
+The required tests should work on a disconnected development machine with no provider credentials, CLI logins, installed agents or downloaded models. Keep the actual Rust logic under test. Substitute only the outside participant or the specific failure being investigated. A model that always replies “done” cannot demonstrate that an edit happened.
+
+## One way to run the suite
+
+Propose a workspace-local Cargo alias named `sim` targeting a development-only Rust runner. The repo should document one setup step for a supported Rust toolchain, lockfile and cached or vendored dependencies. All invocations use locked offline dependency resolution after preparation. Missing dependencies produce a setup error with the missing package name. The runner never fetches them. Include all synthetic examples locally.
+
+| Proposed command | Use it for |
+| --- | --- |
+| `cargo sim list` | Show available scenarios, phases, prerequisites, expected effects and coverage gaps without starting peers. |
+| `cargo sim quick` | Short development loop. Replay a successful turn, a refusal, cancellation, duplicate delivery and an outbound-data check as supporting phases land. |
+| `cargo sim phase P09` | Run one phase, its shared prerequisites and regressions affecting that path. Select any implemented phase by ID. |
+| `cargo sim case api-recovery` | Replay [A22 timeout, slow-stream and retry cases](../examples/offline-scenarios.md#api-recovery) on virtual time. Report coverage separately per available adapter. |
+| `cargo sim case handoff-round-trip --seed 37` | Reproduce one scenario with a fixed schedule and synthetic data. |
+| `cargo sim all` | Run the cumulative required offline suite for the selected build, including codec, store, policy, tools, coordinator and protocol cases. Report disabled targets and unavailable evidence. |
+| `cargo sim stress` | Run bounded larger workloads, restart sweeps and concurrency permutations, reporting the actual work and resource limits used. |
+| `cargo sim release` | Run **all** and **stress** for the declared release scope. Produce the P20 offline report in one invocation. Never publish artifacts or contact a provider. |
+
+Use the same case IDs in local development and future CI. A default invocation without arguments should select **quick**. No flag on this runner should switch to a real API. A separate, explicitly authorized evaluation path may later exercise a local model or a live provider.
+
+### Adding a feature
+
+1. Register the scenario under its owning phase with a stable ID, prerequisites, build features, transport and relevant [acceptance or workload IDs](12-acceptance.md). Reuse a [worked recipe](../examples/offline-scenarios.md) where possible.
+2. Add a normal case, one denial or error, and a lost-reply case if the feature can produce an effect. Declare expected request and effect counts. Keep synthetic fixtures small and generate large inputs from a seed.
+3. Include the case in its phase and the cumulative suite automatically. Tag an inexpensive representative for **quick**. Reserve large permutations for **stress**. A dependency cycle, duplicate ID or missing mandatory mapping is a runner error.
+4. When authorized to test, run the smallest relevant selection first. Preserve a failing seed and scenario revision. Only change an expected outcome when the intended contract changes and the reviewer can see why.
+
+## How the simulation works
+
+| Stage | Production code being exercised | Synthetic participants |
+| --- | --- | --- |
+| P01 · Engine | Receipt handling, ordering, cancellation, state transitions and budgets | Scripted model decisions, in-memory store, virtual clock, bounded event consumer |
+| P02 · Transport | Prompt assembly, JSON serialization, headers, HTTP client, streaming decoder and retry policy | Independent byte fixtures and a process-local HTTP peer. Only controlled loopback if real socket behavior is required. |
+| P03–P04 · Effects | Workspace restrictions, file versions, patch application, persistence and recovery | Generated files, private SQLite database, scripted approvals, injected failures and restarts |
+| P05–P11 · Capabilities | Provider adapters, image handling, hook rules, memory, MCP discovery, workflows and package inspection | Frozen catalog subset plus complete ID inventory, scripted provider servers, small media fixtures, fake MCP peers and local archives |
+| P12–P19 · Coordination | Actual scheduler, route selection, ownership, grants, protocol parsers, transfer and retry decisions | Scripted Rust model replies, native backend peers, ACP client and agent, MCP callers and isolated host identities |
+| P20 · Evidence | Same released feature selections where applicable, with separate resource measurements | Fixed regression corpus, seeded perturbations and large generated workloads |
+
+### Safeguards against accidental spending or access
+
+- Construct an isolated test host. Never read real user profiles, API keys, proxy settings, OS credential stores, Git credentials, agent homes, personal chats or app databases. Supply temporary HOME, configuration, cache, workspace, vault and output roots. Use fixed sentinel values for secret fields. Pass only required environment variables to a child fixture.
+- Replace all outbound service factories, including catalog updates, client telemetry, OAuth refresh, plugin discovery, embeddings, background summaries, external tools and image uploads. Unknown destinations and unexpected requests fail immediately. A request to a provider's public origin must never leave the machine, even after a redirect or retry. Fail the run for an attempted escape even if the engine handles the error.
+- Prefer in-memory channels and byte streams. Where transport behavior needs sockets, bind only a per-run loopback endpoint with an ephemeral port. Pin the destination and disable proxy and DNS fallback. Treat every other address, including other local services, as external. Use independent network isolation in the designated CI environment. Record which isolation controls were actually active.
+- Use recording executors for destructive commands and package scripts. Only a harness-owned, harmless helper process may exercise real process lifetime or stdio. No vendor CLI, install command or shell input from a scenario may execute. Never require a code checkout containing the user's work.
+- Keep test hosts, bypasses, credentials, scenarios and helper binaries outside the production dependency graph. A normal user profile cannot select a simulation-only approval policy. P20 checks the release artifact separately.
+
+## Scenario contract
+
+Each versioned case should declare the following data. Store examples as reviewed data files once implementation starts. Keep the scenario language small and declarative.
+
+| Field | Meaning |
+| --- | --- |
+| ID, revision, owner phase, tags | Stable lookup, related A/B cases and needed capabilities |
+| Initial state | Synthetic files and grants, account labels, user prompt, selected roles, clock, cost table and allowed operations |
+| Peer expectations | Expected requests by caller, method, route, headers, body fields, tool IDs, message order, forbidden fields and maximum count |
+| Replies | Raw frames, status codes, chunk boundaries, partial images, error bodies, cancellation acknowledgments and usage |
+| Decisions | Trusted approval, refusal, account selection, permission change, user edit or timeout at a named event |
+| Schedule | Seed, barriers between independent actors, virtual deadlines, fault positions and a bounded step limit |
+| Assertions | Required event ordering, exact effect and retry counts, final files, database state, data exclusions, accounting, cleanup and forbidden calls |
+
+The peer checks the actual request **before** releasing the next answer. For example, it may propose a patch only after seeing the right text under the right tool-call ID. An unexpected field, exhausted script, unmatched expectation, late side effect or unused required step fails the case. Match concurrent events using causal constraints per actor. Do not impose a single total order on independent children.
+
+Use expectations authored separately from the production serializer and parser. Include deliberately wrong envelopes and a self-test that catches an unexpected request. Compare effective JSON fields where ordering is irrelevant. Compare raw application bytes where ordering matters for a cached prefix. Normalize only declared volatile fields, retaining their identity relationships. Snapshot changes require human review.
+
+Use a virtual clock for backoff, rate limits, approval expiry and reconnect deadlines. Inject faults at named event boundaries instead of sleeping for an arbitrary duration. Record the seed **and** actual scheduling decisions. Use real monotonic timing for performance. A fast virtual timeout is not a latency measurement.
+
+## Provider matrix
+
+Use the [inventory](../research/providers.md) to drive a data-based matrix. Maintain a compact, pinned, license-attributed machine-readable fixture at P05. Its inputs are selected, non-secret route metadata and synthetic configurations. The existing Markdown ledger is the planning baseline. A refresh is an explicit maintenance action outside the offline run.
+
+1. **Every ID** gets an inventory check. Resolve aliases, chosen operation, model type, route priority and auth template. Preserve v1-only, v2-only and opt-in lists. A missing or unsupported route gets an explicit disposition. No network probe.
+2. **Every supported dialect** gets independently written raw request and success/error response examples. Reuse one protocol peer across providers. Exercise both streaming and non-streaming where supported.
+3. **Every exception** gets an overlay case for additional headers, deployment paths, reasoning fields, role conversions, response shape or credential binding. Include a fully custom URL and unknown model absent from the catalog.
+4. **Every unsupported feature** gets a refusal or explicit partial-support case. Declaring an unsupported route accurately passes its classification check while leaving wire compatibility unverified.
+
+| Peer | Minimum positive path | Failure or edge case |
+| --- | --- | --- |
+| Chat Completions | Incremental text, multiple indexed calls and matching results | Split argument, interleaved IDs, usage twice, incomplete terminal marker |
+| Responses | Typed items, tool-call output, continuation reference, completion | Item finished but response incomplete, duplicate event, lost receipt |
+| Anthropic Messages | System blocks, content IDs, multiple tool uses, results and cache controls | Wrong result grouping, interrupted block, missing required continuation data |
+| Gemini | Parts, function response ordering, images and opaque continuation fields | Blocked content, unsupported media, stale continuation |
+| Images | Tiny valid image, mask, previews, asynchronous job receipt | Oversize dimensions, truncated response, cancellation after simulated charge |
+| Cloud and other dialects | Explicit region, tenant, deployment, mock auth and operation-specific body | Wrong destination, expired session, hidden capability or missing configuration |
+| Custom endpoint | Approved headers, typed JSON patches and user-defined response mappings | Conflicting auth, forbidden redirect, bad mapping or injected secret |
+
+For each applicable transport include malformed input, invalid credentials, expired synthetic tokens, failed refresh, 429 with backoff, server error, dropped connection before dispatch and after acceptance, cancellation, body size limits and a slow consumer. Count attempts. A simulated 401 should not trigger an actual sign-in flow. Track catalog coverage, serializer coverage, simulated round trips and live evidence separately.
+
+## Testing the combinations
+
+Start with one clean case and one refusal per feature. Run mandatory fault cases for every effectful route. For cold and warm sessions vary provider family, host, authorization, context size, transport, interruption point and optional feature state. Use pairwise selections for low-risk combinations. Enumerate high-risk intersections explicitly, including approval plus policy revocation, crash plus uncertain write, child plus changed account and side question plus pending tool call.
+
+- **Crash sweep**. Interrupt before and after dispatch, intent persistence, effect completion, receipt save, usage settlement and queue release. Reopen from disk with fresh engine state. A separate synthetic peer retains the remote ledger so a duplicate charge is observable. Controlled termination of a disposable test process tests stronger failure semantics than dropping an in-memory object. Label the two separately.
+- **Privacy sweep**. Place different unique canaries in a private file, fake credential, side conversation, child-only source and hook response. Check outgoing bytes, related events, logs, exports, memory, derived summaries and reopen results. Assertions must report the sink and case ID without printing the canary. Treat capture by the authorized fake endpoint separately from a forbidden leak.
+- **Stress sweep**. Generate 100K, 500K and 1M token-equivalent histories, thousands of tools, bursts of thousands of events per second, many images and 100 queued children with a low active limit. Report actual bytes, estimated or measured tokens, peak active tasks and achieved event rate. Do not inflate provider windows or require 100 simultaneous processes. Bound memory, disk, time and workers. Mark reduced workloads explicitly.
+- **Replay regressions**. When a seeded run fails, retain the minimal synthetic input, failing schedule and expected behavior as a named case. Reproduce it before fixing the implementation. Keep it in the relevant phase and cumulative suite.
+
+## Results and release policy
+
+Print a concise per-case result and a machine-readable local report. Include build revision, active capabilities, fixture revision, seed and schedule, observed assertions, first mismatch, external attempts, simulated requests, simulated charges, effects, cleanup status and the exact replay invocation. Store only synthetic data. A failing case must exit unsuccessfully. A skipped required case, no matching scenario or absent required fixture cannot yield a passing summary.
+
+Keep **planned**, **passed offline**, **failed**, **blocked**, **out of scope** and **externally confirmed** distinguishable. Track external confirmation independently of offline results. A core-only build can exclude optional modules if the report names them. A release claiming an optional feature needs its applicable cases. Keep separate host evidence for the Kotlin adapter, device lifecycle and Go bridge where available.
+
+For example, an entry for a streaming model could have **catalog decoded**, **simulated tool call passed**, **live tool call unconfirmed** and **image editing unsupported** at the same time. Keep a separate denominator for each feature and evidence type. A new catalog snapshot must not upgrade any live status. Reject an offline release report that treats unexecuted required cases as passes.
+
+| Evidence | What it can establish | Remaining unknown |
+| --- | --- | --- |
+| Required offline simulation | Controlled protocol handling, policy decisions, state transitions, local effects, budgets, recovery and resource behavior on the measured host | Actual model choices, vendor drift, production cache hits, real billing and device performance elsewhere |
+| Optional local model | How an available model interprets prompts, selects tools and generates workflows under controlled conditions | Behavior of a different model or hosted service |
+| Optional authorized live integration | Observed behavior of a specific service, model, account type, host and version | Other routes, future versions and untested combinations |
+
+The required suite cannot depend on either optional path. A missing API token leaves external compatibility unconfirmed. Keep unsupported claims out of release notes and report coverage gaps instead of running paid tests.
