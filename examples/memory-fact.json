@@ -1,0 +1,8 @@
+{
+  "title": "Build wrapper",
+  "text": "Use the bundled wrapper for project builds.",
+  "category": "convention",
+  "tags": ["build", "wrapper"],
+  "scope": "session",
+  "evidence": []
+}

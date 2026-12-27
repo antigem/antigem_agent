@@ -538,6 +538,9 @@ impl Client {
         let plan = auth.plan();
         let pool = Budget::process();
         let settings = pool.policy();
+        let _attempt = pool.begin_attempt(
+            plan.manifest().operation == antigem_providers::editor::OperationKind::Side,
+        )?;
         let _lease = pool.reserve(
             Kind::Stream,
             None,

@@ -252,6 +252,9 @@ impl Plan {
         &self.body
     }
     pub fn spill(&mut self, spool: std::sync::Arc<dyn Spool>) -> Result<()> {
+        if self.manifest.operation == OperationKind::Side {
+            return Err(Error::Denied);
+        }
         self.body.spill(spool)
     }
     pub fn headers(&self) -> &BTreeMap<String, String> {
@@ -325,6 +328,16 @@ impl Preparation<'_> {
         once: Option<&Rule>,
         continuation: Option<&crate::wire::Continuation>,
     ) -> Result<Plan> {
+        if p.route.operation == OperationKind::Side
+            && (!p.route.stateless
+                || !r.tools.is_empty()
+                || !r.pairs.is_empty()
+                || continuation.is_some()
+                || !p.route.overlays.is_empty()
+                || matches!(p.route.dialect, Dialect::Custom | Dialect::Embeddings))
+        {
+            return Err(Error::Denied);
+        }
         let policy = pool.policy().provider;
         let (recovery, origins) = editor::resolve(p, once)?;
         if let Some(prior) = continuation {

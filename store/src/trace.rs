@@ -81,6 +81,9 @@ impl SqlStore {
         tx.commit().sql()
     }
     pub fn trace_plan(&self, id: &RequestId, plan: &Plan) -> Result<()> {
+        if plan.manifest().operation == antigem_providers::editor::OperationKind::Side {
+            return Err(Error::Denied);
+        }
         if self.budget().policy().disk.trace_mib == 0 {
             return Ok(());
         }

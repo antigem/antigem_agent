@@ -9,6 +9,8 @@ mod p05;
 #[cfg(target_os = "linux")]
 mod p06;
 mod p07;
+#[cfg(target_os = "linux")]
+mod p08;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fs, path::PathBuf, time::Instant};
@@ -75,6 +77,10 @@ fn catalog() -> Check<Vec<Case>> {
         serde_json::from_str::<Vec<Case>>(include_str!("../cases/p07.json"))
             .map_err(|e| e.to_string())?,
     );
+    cases.extend(
+        serde_json::from_str::<Vec<Case>>(include_str!("../cases/p08.json"))
+            .map_err(|e| e.to_string())?,
+    );
     let mut seen = BTreeSet::new();
     for c in &cases {
         if c.id.is_empty()
@@ -107,10 +113,47 @@ fn run_case(case: &Case, seed: u64, obs: &mut Observed, root: &std::path::Path) 
         #[cfg(target_os = "linux")]
         "P06" => p06::run(case, root, obs),
         "P07" => p07::run(case, root, obs),
+        #[cfg(target_os = "linux")]
+        "P08" => p08::run(case, root, obs),
         _ => Err("no case mapping".into()),
     }
 }
+/// Isolate scenarios that must start with a cold process pool. A pressure
+/// notification from another scenario deliberately survives for five seconds.
+fn isolated_case(case: &Case, seed: u64, obs: &mut Observed, root: &std::path::Path) -> Check {
+    fs::write(root.join("synthetic-owner"), b"").map_err(|_| "isolation marker")?;
+    let output = std::process::Command::new(std::env::current_exe().map_err(|_| "runner")?)
+        .current_dir(root)
+        .env_clear()
+        .env("HOME", root)
+        .args(["--budget-case", &case.id, &seed.to_string()])
+        .output()
+        .map_err(|_| "isolated worker")?;
+    if !output.status.success() {
+        return Err("isolated case failed".into());
+    }
+    *obs = serde_json::from_slice(&output.stdout).map_err(|_| "worker evidence")?;
+    Ok(())
+}
 fn suite(mut args: Vec<String>) -> Check {
+    if args.first().is_some_and(|s| s == "--budget-case") {
+        if args.len() != 3 || !std::path::Path::new("synthetic-owner").is_file() {
+            return Err("isolated fixture required".into());
+        }
+        let case = catalog()?
+            .into_iter()
+            .find(|c| c.id == args[1] && c.tagged("cold-budget"))
+            .ok_or("case")?;
+        let mut obs = Observed::default();
+        run_case(
+            &case,
+            args[2].parse().map_err(|_| "seed")?,
+            &mut obs,
+            &std::env::current_dir().map_err(|_| "path")?,
+        )?;
+        println!("{}", json!(obs));
+        return Ok(());
+    }
     if args == ["--image-fixture"] {
         std::io::Write::write_all(&mut std::io::stdout().lock(), &p07::image(8, 4, 255))
             .map_err(|_| "fixture write")?;
@@ -193,7 +236,11 @@ fn suite(mut args: Vec<String>) -> Check {
         let start = Instant::now();
         let mut obs = Observed::default();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            run_case(case, seed, &mut obs, root.path())
+            if case.tagged("cold-budget") {
+                isolated_case(case, seed, &mut obs, root.path())
+            } else {
+                run_case(case, seed, &mut obs, root.path())
+            }
         }))
         .unwrap_or_else(|_| Err("case panic".into()));
         let cleanup = root.close().is_ok();

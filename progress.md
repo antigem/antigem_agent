@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-27 · P07 standalone accepted**
+**2026-12-27 · P08 standalone accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **8 / 21** for standalone scope |
-| Local phase commits | **8** phase completions plus one P00 design addendum. Owner handles all pushes. |
-| Numbered work steps completed | **26 / 66** |
-| Implementation and release steps after P00 | **22 / 62** |
-| Offline checks | P00 design documented. **7 / 20** executable phase checks passed. |
+| Phases accepted | **9 / 21** for standalone scope |
+| Local phase commits | **9** phase completions plus one P00 design addendum. Owner handles all pushes. |
+| Numbered work steps completed | **29 / 66** |
+| Implementation and release steps after P00 | **25 / 62** |
+| Offline checks | P00 design documented. **8 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P08.1 · Implement deterministic context selection, approved memory and isolated side requests.
+**Next** — P09.1 · Separate MCP catalog, connection state, session exposure and current authorization with a paginated synthetic peer.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -35,7 +35,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P05](ROADMAP.md#p05) | Provider coverage and configuration | 4/4 | [Passed](evidence.md#run-005) | Reviewed | Accepted |
 | [P06](ROADMAP.md#p06) | Hooks, commands and jobs | 3/3 | [Passed](evidence.md#run-006) | Reviewed | Accepted |
 | [P07](ROADMAP.md#p07) | Image input, generation and editing | 3/3 | [Passed](evidence.md#run-007) | Reviewed | Accepted |
-| [P08](ROADMAP.md#p08) | Memory, context and /btw | 0/3 | Pending | Open | Planned |
+| [P08](ROADMAP.md#p08) | Memory, context and /btw | 3/3 | [Passed](evidence.md#run-008) | Reviewed | Accepted |
 | [P09](ROADMAP.md#p09) | Live MCP and cache behavior | 0/3 | Pending | Open | Planned |
 | [P10](ROADMAP.md#p10) | Code and Hybrid modes | 0/3 | Pending | Open | Planned |
 | [P11](ROADMAP.md#p11) | Skills and plugin imports | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,14 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-27 · P08 standalone accepted
+
+- **Completed** — P08.1, P08.2, P08.3, P08.T, P08.E (0/3 to 3/3). Implemented [bounded context selection, reviewed memory and /btw](docs/context-cli.md) in the standalone store, tool policy and terminal. Added schema v5 migration, local and reviewed model summaries, opt-in claimable extraction, indexed recall, revision fences and explicit excerpt promotion.
+- **Evidence** — [RUN-008](evidence.md#run-008). Estimates use serialized bytes and configured prices. Upstream retention and live service behavior remain unverified. Local forgetting invalidates automatic reuse and keeps transcript retention separate. Host opt-out and tombstones were tested locally. No app sync, device integration or memory migration was performed.
+- **Recovery** — Disable extraction, automatic summaries or the side route independently. Use manual selection and retain owner-approved entries. Export via a schema-compatible build before a database rollback.
+- **Local commit** — `P08: Add bounded context, scoped memory and volatile side questions`. No push.
+- **Next** — P09.1 · Separate MCP catalog, connection state, session exposure and current authorization with a paginated synthetic peer.
 
 ### 2026-12-27 · P07 standalone accepted
 

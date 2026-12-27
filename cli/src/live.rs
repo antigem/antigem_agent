@@ -99,7 +99,10 @@ pub fn connect_scoped(
     let client = Client::new(Arc::new(vault), privacy.clone());
     Ok((client, privacy))
 }
-pub fn chat(path: &str, once: Option<&str>) -> Result<()> {
+pub fn chat(path: &str, once: Option<&str>, side: Option<&str>) -> Result<()> {
+    tokio::task::LocalSet::new().block_on(&runtime()?, chat_inner(path, once, side))
+}
+async fn chat_inner(path: &str, once: Option<&str>, side: Option<&str>) -> Result<()> {
     let p = load(path)?;
     let (client, privacy) = connect(&p)?;
     let actor = ActorId::new("operator")?;
@@ -120,7 +123,22 @@ pub fn chat(path: &str, once: Option<&str>) -> Result<()> {
         vec![],
         1,
     )?;
-    let text = line("Message")?;
+    let mut panel = crate::side::Panel::new(&p, &privacy, side, &binding, None)?;
+    let (lines, mut input) = tokio::sync::mpsc::channel(1);
+    std::thread::spawn(move || {
+        while let Ok(line) = line("") {
+            if line == "stop" || lines.blocking_send(line).is_err() {
+                break;
+            }
+        }
+    });
+    eprint!("Message ");
+    let text = loop {
+        let value = input.recv().await.ok_or(Error::Cancelled)?;
+        if !panel.handle(&value) {
+            break value;
+        }
+    };
     let plan = prepare_once(&p, &request(&p, text.clone()), &privacy, client.now(), once)?;
     let cmd = Command {
         schema_version: VERSION,
@@ -135,43 +153,63 @@ pub fn chat(path: &str, once: Option<&str>) -> Result<()> {
     };
     session.submit(&actor, &cmd, now(&client))?;
     print_json(&plan)?;
-    if line(
-        "Cost unknown. Type send to approve this exact transfer and possible charges. Anything else stops.",
-    )? != "send"
-    {
-        return Err(Error::Cancelled);
+    panel.committed(&privacy.clean(&text), false);
+    eprintln!(
+        "Cost unknown. Type send to approve this exact transfer and possible charges. Anything else stops."
+    );
+    loop {
+        let value = input.recv().await.ok_or(Error::Cancelled)?;
+        if panel.handle(&value) {
+            continue;
+        }
+        if value != "send" {
+            return Err(Error::Cancelled);
+        }
+        break;
     }
+    let mut budget = panel.spend.reserve(plan.manifest().reserved_micros)?;
     let limit = plan.manifest().max_attempts;
     let auth = plan.authorize(1, client.now())?;
     eprintln!("Active controls: stop | wait (+60 seconds once) | off (disable retries) | retry");
     let (tx, mut rx) = tokio::sync::mpsc::channel(8);
-    std::thread::spawn(move || {
-        loop {
-            let ctrl = match line("").as_deref() {
-                Ok("stop") | Err(_) => Control::Cancel,
-                Ok("wait") => Control::WaitLonger(60000),
-                Ok("off") => Control::DisableRetries,
-                Ok("retry") => Control::ApproveRetry,
-                _ => continue,
-            };
-            if tx.blocking_send(ctrl).is_err() || matches!(ctrl, Control::Cancel) {
-                break;
-            }
-        }
-    });
     let mut observer = TurnObserver::default();
-    let outcome = runtime()?.block_on(client.run(
-        auth,
-        &cmd.client_request_id,
-        1,
-        limit,
-        &mut rx,
-        |notice| {
+    let outcome = {
+        let run = client.run(auth, &cmd.client_request_id, 1, limit, &mut rx, |notice| {
+            if matches!(
+                notice,
+                Notice::Progress(antigem_providers::recovery::Stage::Upload)
+            ) {
+                budget.dispatch()
+            }
             observer.apply(&mut session, &notice, now(&client))?;
             show(&notice);
             Ok(())
-        },
-    ))?;
+        });
+        tokio::pin!(run);
+        let mut stopping = false;
+        loop {
+            tokio::select! {
+                result=&mut run=>break result?,
+                value=input.recv(),if !stopping=>{
+                    let command=match value.as_deref(){
+                        Some(value) if panel.handle(value)=>continue,
+                        None=>{stopping=true;Control::Cancel},
+                        Some("wait")=>Control::WaitLonger(60000),
+                        Some("off")=>Control::DisableRetries,
+                        Some("retry")=>Control::ApproveRetry,
+                        _=>continue
+                    };
+                    tx.try_send(command).map_err(|_|Error::Busy)?;
+                }
+            }
+        }
+    };
+    budget.settle(if outcome.delivery == Delivery::Unsent {
+        Some(0)
+    } else {
+        outcome.cost_micros
+    })?;
+    panel.finish(&mut input).await;
     println!();
     eprintln!(
         "{} attempt(s), {} ms, delivery {:?}",

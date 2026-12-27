@@ -73,6 +73,10 @@ Use `antigem sessions PRIVATE check` to check SQLite integrity. Keep a private b
 
 `antigem sessions PRIVATE delete ID confirm` deletes an idle conversation with no queued messages. `antigem sessions PRIVATE collect` removes eligible orphaned artifacts after the grace period. Checkpoints, other forks, exports, backups and provider-side records are independent. Local deletion cannot erase those copies.
 
+## Context and side questions
+
+The [context CLI](context-cli.md) covers context selection, history tools, compaction, memory review, deletion and optional extraction. The built-in memory mode is off. Use `--side SIDE_PROFILE` with `chat`, `code` or `resume` to select a separate model for `/btw`. Side content stays volatile until an explicit selection and promotion.
+
 ## Media
 
 The [image guide](media.md) covers local import, projection, masking, generation, editing, receipts and reviewed recovery.

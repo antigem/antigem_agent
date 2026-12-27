@@ -1,0 +1,27 @@
+{
+  "history_tokens": 8192,
+  "history_rows": 32,
+  "margin_tokens": 256,
+  "summary": "manual",
+  "summary_tokens": 1024,
+  "threshold_rows": 128,
+  "roll_every": 32,
+  "history_tools": false,
+  "memory": {
+    "mode": "suggest",
+    "role": "main",
+    "scopes": ["session"],
+    "categories": ["preference", "convention", "decision", "reference"],
+    "destinations": ["custom"],
+    "tokens": 1000,
+    "count": 8,
+    "retention_ms": null,
+    "extract": false,
+    "min_age_ms": 60000,
+    "confirm_saves": true
+  },
+  "side": true,
+  "side_ttl_s": 300,
+  "side_max_bytes": 32768,
+  "task": null
+}

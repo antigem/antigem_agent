@@ -224,6 +224,9 @@ impl Database {
     /// Call only for content the owner permits on private disk. Side chats
     /// deliberately have no access to this service.
     pub fn spool(&self, plan: &mut antigem_providers::plan::Plan) -> Result<()> {
+        if plan.manifest().operation == antigem_providers::editor::OperationKind::Side {
+            return Err(Error::Denied);
+        }
         let pool = self.budget();
         let p = pool.policy();
         let bytes = plan.payload().len() as u64;

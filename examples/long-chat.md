@@ -80,3 +80,25 @@ Peak is the maximum measured VmHWM and settled is the median of five fresh-proce
 | 1000000 | 5 | 117010432 | 883 | 8112 | cycle | 3564 | 0 | 12334020 | 540672 | 0 |
 
 Use the [summary script](../sim/summary.py) with a completed release report to reproduce this table. The observation covers the Linux release-profile helper with the production SQLite store, request builder and engine. It does not cover app, model or physical Android performance.
+
+## P08 standalone recheck
+
+Linux x86_64, Balanced, Rust 1.97.0, release profile, seed 37. Each process also queried the local history index for a bounded page, compacted 32 rows, selected those and 32 recent records, retried the identical 3,667-byte main request and completed a separate tool-free loopback question. Settled growth from 1K to 1M was 136 KiB. All 15 probes released their tracked reservations on close. See [RUN-008](../evidence.md#run-008) for scope.
+
+| Messages | Trial | SQLite bytes | Ready µs | Peak KiB | First peak | Settled KiB | Δ 10→100 KiB | Tracked peak bytes | Read bytes | Written bytes |
+| ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1000 | 1 | 315392 | 2150 | 11412 | cycle | 11412 | 0 | 13127158 | 40960 | 0 |
+| 1000 | 2 | 315392 | 1285 | 11468 | cycle | 11060 | 0 | 13127158 | 1748992 | 0 |
+| 1000 | 3 | 315392 | 1977 | 11328 | cycle | 11328 | 0 | 13127158 | 315392 | 0 |
+| 1000 | 4 | 315392 | 1551 | 11524 | cycle | 11524 | 0 | 13127158 | 0 | 0 |
+| 1000 | 5 | 315392 | 2056 | 11584 | cycle | 11584 | 0 | 13127158 | 0 | 0 |
+| 100000 | 1 | 11804672 | 1090 | 11544 | cycle | 11544 | 0 | 13127158 | 61440 | 0 |
+| 100000 | 2 | 11804672 | 1191 | 11636 | cycle | 11248 | 0 | 13127158 | 0 | 0 |
+| 100000 | 3 | 11804672 | 1161 | 11552 | cycle | 11552 | 0 | 13127158 | 589824 | 0 |
+| 100000 | 4 | 11804672 | 939 | 11388 | cycle | 11388 | 0 | 13127158 | 0 | 0 |
+| 100000 | 5 | 11804672 | 1584 | 11540 | cycle | 11540 | 0 | 13127158 | 0 | 0 |
+| 1000000 | 1 | 117129216 | 911 | 11600 | cycle | 11600 | 0 | 13127158 | 36864 | 0 |
+| 1000000 | 2 | 117129216 | 2869 | 11588 | cycle | 11140 | 0 | 13127158 | 0 | 0 |
+| 1000000 | 3 | 117129216 | 1863 | 11548 | cycle | 11548 | 0 | 13127158 | 98304 | 0 |
+| 1000000 | 4 | 117129216 | 1188 | 11440 | cycle | 11440 | 0 | 13127158 | 0 | 0 |
+| 1000000 | 5 | 117129216 | 914 | 11640 | cycle | 11640 | 0 | 13127158 | 0 | 0 |

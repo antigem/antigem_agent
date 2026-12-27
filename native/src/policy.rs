@@ -573,6 +573,10 @@ impl Gate {
                 Decision::Ask
             }
             "generate_image" | "edit_image" | "view_image" => Decision::Ask,
+            "memory_propose" | "memory_correct" | "memory_search" | "memory_get"
+            | "search_history" | "get_decisions" | "get_changed_files" | "read_message" => {
+                Decision::Ask
+            }
             _ => return Err(Error::Unsupported),
         };
         if self.policy.mode == Mode::ReadOnly && access != Decision::Allow {

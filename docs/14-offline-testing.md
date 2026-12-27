@@ -134,3 +134,9 @@ Run `cargo build --locked --offline -p antigem-cli` before using `python3 sim/te
 ### Media regression
 
 Run `cargo build --workspace --locked --offline` before `python3 sim/media_terminal.py`. The CLI uses a separate image profile, the simulator supplies a tiny metadata-bearing PNG and the only peer listens on numeric loopback. The fixture tests approved and denied tool calls, explicit file export, a failed overwrite and asynchronous recovery across processes. `cargo sim case media-pressure` starts an isolated helper and checks both resource accounting and Linux resident peak for the image workload.
+
+## Context and memory
+
+Run `cargo sim phase P08` for scoped memory, selection, paired side-request isolation and pressure. The `cold-budget` tag runs a case in a fresh copy of the optimized simulator. This avoids inheriting a previous fixture’s intentional pressure hold. The separate `volatile-pressure` case deliberately exhausts ordinary capacity and checks that no side payload is spilled. The long-chat stress case also exercises topic-independent history search, compaction and a real loopback side request in every measured process.
+
+Build the default CLI with `cargo build --workspace --offline --locked` before `python3 sim/side_terminal.py`. This harness uses temporary private databases, synthetic data, a pseudoterminal and a loopback peer. It checks the private input route, an alternate Responses-shaped peer, cancellation, expiry, process death, deliberate selection into main and fork queues, memory proposal approval and refusal, post-consent extraction and explicit summary confirmation. Terminal output is transient in the harness. See [operation and retention boundaries](context-cli.md).

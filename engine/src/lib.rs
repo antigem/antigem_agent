@@ -2,6 +2,7 @@
 //! Effects and transport I/O happen outside this loop, between committed states.
 pub mod budget;
 pub mod host;
+pub mod spend;
 mod store;
 use antigem_contract::*;
 use serde::{Deserialize, Serialize};

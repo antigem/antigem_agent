@@ -1,0 +1,6 @@
+[
+ {"id":"memory-lifecycle","phase":"P08","revision":1,"tags":["quick","A09","A21"],"requires":["file-turn","history-window"],"expect":{"approved":4,"forgotten":1}},
+ {"id":"context-selection","phase":"P08","revision":1,"tags":["A09","A23","B03"],"requires":["history-window"],"expect":{"rows":100000,"paid":0}},
+ {"id":"btw-isolation","phase":"P08","revision":1,"tags":["A09","A10","A21","cold-budget"],"requires":["file-turn","memory-lifecycle"],"expect":{"refusals":2,"mainEffects":1}},
+ {"id":"volatile-pressure","phase":"P08","revision":1,"tags":["A10","A23","B11","cold-budget"],"requires":["capacity-race","btw-isolation"],"expect":{"fallbackWrites":0}}
+]

@@ -36,6 +36,8 @@ pub struct Stats {
     pub blocked: u64,
     pub leases: u64,
     pub decoders: u64,
+    pub provider_attempts: u64,
+    pub side_requests: u64,
     pub peak_decoders: u64,
     pub pressure: bool,
     pub pending: bool,
@@ -55,6 +57,16 @@ struct State {
 }
 #[derive(Clone)]
 pub struct Budget(Arc<Mutex<State>>);
+pub struct AttemptSlot(Budget, bool);
+impl Drop for AttemptSlot {
+    fn drop(&mut self) {
+        let mut s = self.0.state();
+        s.stats.provider_attempts -= 1;
+        if self.1 {
+            s.stats.side_requests -= 1
+        }
+    }
+}
 pub struct DecodeSlot(Budget);
 impl Drop for DecodeSlot {
     fn drop(&mut self) {
@@ -240,6 +252,23 @@ impl Budget {
                 }
             }
         }
+    }
+    pub fn begin_attempt(&self, side: bool) -> Result<AttemptSlot> {
+        let mut s = self.state();
+        s.refresh();
+        if s.stats.provider_attempts >= s.policy.provider.concurrent_attempts
+            || side
+                && (s.stats.pressure
+                    || s.stats.side_requests >= s.policy.children.side_requests
+                    || s.stats.side_requests + 1 >= s.policy.provider.concurrent_attempts)
+        {
+            return Err(Error::Busy);
+        }
+        s.stats.provider_attempts += 1;
+        if side {
+            s.stats.side_requests += 1
+        }
+        Ok(AttemptSlot(self.clone(), side))
     }
     pub fn begin_decode(&self) -> Result<DecodeSlot> {
         let mut s = self.state();

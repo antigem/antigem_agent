@@ -19,12 +19,17 @@ use std::{
 use tokio::sync::mpsc;
 
 struct Input {
+    panel: crate::side::Panel,
     db: Option<antigem_store::Database>,
     rx: mpsc::Receiver<String>,
     cancel: Arc<AtomicBool>,
 }
 impl Input {
-    fn new(cancel: Arc<AtomicBool>, db: Option<antigem_store::Database>) -> Self {
+    fn new(
+        cancel: Arc<AtomicBool>,
+        db: Option<antigem_store::Database>,
+        panel: crate::side::Panel,
+    ) -> Self {
         let (tx, rx) = mpsc::channel(1);
         let stopped = cancel.clone();
         std::thread::spawn(move || {
@@ -40,9 +45,17 @@ impl Input {
             }
         });
         eprintln!("Use /resources to inspect memory and /reload to apply saved host limits.");
-        Self { rx, cancel, db }
+        Self {
+            rx,
+            cancel,
+            db,
+            panel,
+        }
     }
-    fn control(&self, value: &str, workspace: &Workspace) -> Result<bool> {
+    fn control(&mut self, value: &str, workspace: &Workspace) -> Result<bool> {
+        if self.panel.handle(value) {
+            return Ok(true);
+        }
         #[cfg(not(feature = "jobs"))]
         let _ = workspace;
         #[cfg(feature = "jobs")]
@@ -125,6 +138,10 @@ impl Input {
         if self.cancel.load(Ordering::Acquire) {
             return Err(Error::Cancelled);
         }
+        let mut budget = self
+            .panel
+            .spend
+            .reserve(auth.plan().manifest().reserved_micros)?;
         let mut observer = TurnObserver::default();
         let (tx, mut rx) = mpsc::channel(8);
         let id = RequestId::new(format!("request-{}", session.cursor()))?;
@@ -140,47 +157,63 @@ impl Input {
         } else {
             None
         };
-        let run = client.run(
-            auth,
-            &id,
-            session.binding().owner_generation,
-            limit,
-            &mut rx,
-            |notice| {
-                observer.apply(session, &notice, now(client))?;
-                if let (Some(store), Notice::Frame(frame)) = (&inspector, &notice) {
-                    if let Err(e) = store.trace_frame(&id, frame, privacy) {
-                        eprintln!("Trace entry unavailable {e}");
+        let outcome = {
+            let run = client.run(
+                auth,
+                &id,
+                session.binding().owner_generation,
+                limit,
+                &mut rx,
+                |notice| {
+                    if matches!(
+                        notice,
+                        Notice::Progress(antigem_providers::recovery::Stage::Upload)
+                    ) {
+                        budget.dispatch()
                     }
-                }
-                show(&notice);
-                Ok(())
-            },
-        );
-        tokio::pin!(run);
-        let mut stopping = false;
-        loop {
-            tokio::select! {
-                result=&mut run=>{
-                    let outcome=result?;
-                    eprintln!("\nDelivery {:?}, {} attempts in {} ms",outcome.delivery,outcome.attempts,outcome.elapsed_ms);
-                    return outcome.error.map_or(Ok(outcome),Err)
-                }
-                text=self.rx.recv(),if !stopping=>{
-                    if let Some(value)=text.as_deref(){
-                        match self.control(value,workspace){Ok(true)=>continue,Err(e)=>{eprintln!("Settings unavailable {e}");continue},_=>{}}
+                    observer.apply(session, &notice, now(client))?;
+                    if let (Some(store), Notice::Frame(frame)) = (&inspector, &notice) {
+                        if let Err(e) = store.trace_frame(&id, frame, privacy) {
+                            eprintln!("Trace entry unavailable {e}");
+                        }
                     }
-                    let command=match text.as_deref(){
-                        None=>{stopping=true;Control::Cancel}
-                        Some("wait")=>Control::WaitLonger(60000),
-                        Some("retry")=>Control::ApproveRetry,
-                        Some("off")=>Control::DisableRetries,
-                        _=>{eprintln!("During upload or generation use stop, wait, off or retry.");continue}
-                    };
-                    if tx.try_send(command).is_err(){return Err(Error::Cancelled)}
+                    show(&notice);
+                    Ok(())
+                },
+            );
+            tokio::pin!(run);
+            let mut stopping = false;
+            loop {
+                tokio::select! {
+                    result=&mut run=>break result?,
+                    text=self.rx.recv(),if !stopping=>{
+                        if let Some(value)=text.as_deref(){
+                            match self.control(value,workspace){Ok(true)=>continue,Err(e)=>{eprintln!("Settings unavailable {e}");continue},_=>{}}
+                        }
+                        let command=match text.as_deref(){
+                            None=>{stopping=true;Control::Cancel}
+                            Some("wait")=>Control::WaitLonger(60000),
+                            Some("retry")=>Control::ApproveRetry,
+                            Some("off")=>Control::DisableRetries,
+                            _=>{eprintln!("During upload or generation use stop, wait, off or retry.");continue}
+                        };
+                        if tx.try_send(command).is_err(){return Err(Error::Cancelled)}
+                    }
                 }
             }
-        }
+        };
+        budget.settle(
+            if outcome.delivery == antigem_providers::recovery::Delivery::Unsent {
+                Some(0)
+            } else {
+                outcome.cost_micros
+            },
+        )?;
+        eprintln!(
+            "\nDelivery {:?}, {} attempts in {} ms",
+            outcome.delivery, outcome.attempts, outcome.elapsed_ms
+        );
+        outcome.error.map_or(Ok(outcome), Err)
     }
 }
 pub fn open(
@@ -189,8 +222,9 @@ pub fn open(
     private: Option<&str>,
     policy: Option<&str>,
     images: Option<&str>,
+    side: Option<&str>,
 ) -> Result<()> {
-    launch(path, root, private, None, policy, images)
+    launch(path, root, private, None, policy, images, side)
 }
 pub fn resume(
     private: &str,
@@ -199,10 +233,11 @@ pub fn resume(
     root: &str,
     policy: Option<&str>,
     images: Option<&str>,
+    side: Option<&str>,
 ) -> Result<()> {
     let store =
         crate::database::open(private)?.attach(&ActorId::new("operator")?, &SessionId::new(id)?)?;
-    launch(path, root, Some(private), Some(store), policy, images)
+    launch(path, root, Some(private), Some(store), policy, images, side)
 }
 fn launch(
     path: &str,
@@ -211,11 +246,12 @@ fn launch(
     existing: Option<SqlStore>,
     policy: Option<&str>,
     images: Option<&str>,
+    side: Option<&str>,
 ) -> Result<()> {
     if images.is_some() && (private.is_none() || !cfg!(feature = "media")) {
         return Err(Error::Unsupported);
     }
-    let mut profile = load(path)?;
+    let profile = load(path)?;
     if profile.preset == Preset::Blank || !profile.route.dialect.caps().tools {
         return Err(Error::Denied);
     }
@@ -322,41 +358,15 @@ fn launch(
             }
             map
         };
-        let session = store.engine(registry.into_keys().collect(), 16)?;
-        if session.cursor() > 0 && session.state() != State::Ready {
-            let window = store.window(antigem_store::Direction::Before, None, 12)?;
-            eprintln!("Recent history on this host");
-            print_json(&window)?;
-            let mut tail = Vec::new();
-            let mut total = 0;
-            for message in window.messages.iter().rev() {
-                if !matches!(message.role.as_str(), "user" | "assistant") || message.truncated {
-                    continue;
-                }
-                total += message.preview.len();
-                if total > 32768 {
-                    break;
-                }
-                tail.push(format!("{}: {}", message.role, message.preview));
-            }
-            if !tail.is_empty()
-                && line(
-                    "Enter include to add recent user and assistant text to your preview. Enter fresh to omit it.",
-                )? == "include"
-            {
-                tail.reverse();
-                profile.sources.push(Source {
-                    id: "prior-transcript".into(),
-                    kind: SourceKind::History,
-                    enabled: true,
-                    required: true,
-                    revision: session.cursor(),
-                    text: Some(tail.join("\n")),
-                });
-            }
+        let mut registry = registry;
+        if profile.preset == Preset::Coding {
+            store.context_tools(&mut registry)?
         }
+        let session = store.engine(registry.into_keys().collect(), 16)?;
         let mut host = Host {
-            db: Some(store.db().clone()),
+            store: Some(store.clone()),
+            side: side.map(str::to_owned),
+            history: false,
             #[cfg(feature = "media")]
             images,
             session,
@@ -366,7 +376,7 @@ fn launch(
             actor,
             profile,
         };
-        let result = runtime()?.block_on(host.turn());
+        let result = tokio::task::LocalSet::new().block_on(&runtime()?, host.turn());
         let pool = store.db().budget();
         pool.sample();
         eprintln!(
@@ -384,7 +394,9 @@ fn launch(
         16,
     )?;
     let mut host = Host {
-        db: None,
+        store: None,
+        side: side.map(str::to_owned),
+        history: false,
         #[cfg(feature = "media")]
         images: None,
         session,
@@ -394,12 +406,14 @@ fn launch(
         actor,
         profile,
     };
-    runtime()?.block_on(host.turn())
+    tokio::task::LocalSet::new().block_on(&runtime()?, host.turn())
 }
 struct Host<S> {
     #[cfg(feature = "media")]
     images: Option<crate::media::coding::Tools>,
-    db: Option<antigem_store::Database>,
+    store: Option<SqlStore>,
+    side: Option<String>,
+    history: bool,
     session: Session<S>,
     ws: Workspace,
     client: Client,
@@ -436,7 +450,19 @@ impl<S: SessionStore> Host<S> {
             .ok_or(Error::CursorGap)
     }
     async fn turn(&mut self) -> Result<()> {
-        let result = self.active_turn().await;
+        let panel = crate::side::Panel::new(
+            &self.profile,
+            &self.privacy,
+            self.side.as_deref(),
+            self.session.binding(),
+            self.store.clone(),
+        )?;
+        let mut input = Input::new(
+            self.ws.cancel_handle(),
+            self.store.as_ref().map(|s| s.db().clone()),
+            panel,
+        );
+        let result = self.active_turn(&mut input).await;
         #[cfg(feature = "jobs")]
         for job in self.ws.shutdown_jobs() {
             eprintln!(
@@ -454,9 +480,12 @@ impl<S: SessionStore> Host<S> {
         if let Err(e) = self.ws.filter(event, "") {
             eprintln!("Final hook failed {e}");
         }
+        if result.is_ok() {
+            input.panel.finish(&mut input.rx).await
+        }
         result
     }
-    async fn active_turn(&mut self) -> Result<()> {
+    async fn active_turn(&mut self, input: &mut Input) -> Result<()> {
         if self.session.state() == State::Ready {
             if self.profile.route.dialect.caps().continuation
                 && self.session.request().is_some_and(|r| !r.pairs.is_empty())
@@ -470,16 +499,76 @@ impl<S: SessionStore> Host<S> {
             }
             let run = self.last()?.run_id;
             eprintln!("Unsent request restored. Review the payload before sending.");
-            let mut input = Input::new(self.ws.cancel_handle(), self.db.clone());
-            return self.drive(&mut input, &run).await;
+            return self.drive(input, &run).await;
         }
-        let text = self.ws.filter(Trigger::Submit, &line("Message")?)?;
-        let receipt = self.submit(Action::Send {
-            profile_revision: self.profile.revision,
-            text: self.privacy.clean(&text),
-        })?;
-        let mut input = Input::new(self.ws.cancel_handle(), self.db.clone());
-        let result = self.drive(&mut input, &receipt.run_id).await;
+        if let Some(store) = &self.store {
+            let library = store.library(&self.privacy, now(&self.client).unix_ms);
+            let (_, policy) = store.context_policy()?;
+            if policy.memory.enabled()
+                && policy.memory.mode != antigem_store::knowledge::Mode::ReadOnly
+            {
+                library.expire_due()?;
+            }
+            if policy.memory.extract {
+                let conditions = antigem_store::knowledge::Conditions {
+                    on_power: crate::memory::on_power(),
+                    network_allowed: true,
+                    privacy_allowed: true,
+                };
+                match library.extract_local(conditions) {
+                    Ok(entries) if !entries.is_empty() => print_json(&entries)?,
+                    Err(e) => eprintln!("Local extraction deferred {e}"),
+                    _ => {}
+                }
+            }
+            if self.session.cursor() > 0 {
+                let window = store.window(antigem_store::Direction::Before, None, 12)?;
+                eprintln!("Recent history on this host");
+                print_json(&window)?;
+                drop(window);
+                self.history=input.prompt("Enter include to select eligible earlier history for review. Enter fresh to omit it.",&self.ws).await?=="include";
+                if self.history {
+                    store.compact_if_due(&self.privacy)?;
+                }
+            }
+        }
+        let queued = self
+            .store
+            .as_ref()
+            .map(|s| s.next_queued())
+            .transpose()?
+            .flatten();
+        let receipt = if let Some(mut command) = queued {
+            let Action::Send {
+                text,
+                profile_revision,
+            } = &mut command.action
+            else {
+                return Err(Error::InvalidMessage);
+            };
+            if *profile_revision != self.profile.revision {
+                return Err(Error::RevisionConflict);
+            }
+            eprintln!("Queued selection {text:?}");
+            if input.prompt("Enter include to submit this queued input for normal review. Anything else stops.",&self.ws).await?!="include"{return Err(Error::Cancelled)}
+            let filtered = self.ws.filter(Trigger::Submit, text)?;
+            if self.privacy.clean(&filtered) != *text {
+                return Err(Error::RevisionConflict);
+            }
+            input.panel.committed(text, self.history);
+            self.session
+                .submit(&self.actor, &command, now(&self.client))?
+        } else {
+            let raw = input.prompt("Message ", &self.ws).await?;
+            let text = self.privacy.clean(&self.ws.filter(Trigger::Submit, &raw)?);
+            let receipt = self.submit(Action::Send {
+                profile_revision: self.profile.revision,
+                text: text.clone(),
+            })?;
+            input.panel.committed(&text, self.history);
+            receipt
+        };
+        let result = self.drive(input, &receipt.run_id).await;
         if let Err(e) = result {
             if self.session.state() != State::Finished {
                 if e == Error::Cancelled {
@@ -505,6 +594,18 @@ impl<S: SessionStore> Host<S> {
         };
         #[cfg(feature = "media")]
         let mut media_pending: Option<crate::media::coding::Pending> = None;
+        let mut registry = registry;
+        if let Some(store) = self
+            .store
+            .as_ref()
+            .filter(|_| self.profile.preset == Preset::Coding)
+        {
+            store.context_tools(&mut registry)?;
+        }
+        let mut knowledge: Option<(
+            antigem_native::workspace::ServiceReview,
+            antigem_store::recall::Intent,
+        )> = None;
         let addition = self.ws.filter(Trigger::Prepare, "")?;
         if !addition.trim().is_empty() {
             self.profile.sources.push(Source {
@@ -525,23 +626,41 @@ impl<S: SessionStore> Host<S> {
                 State::Ready => {
                     let request = self.session.request().ok_or(Error::Protocol)?;
                     self.ws.validate_disclosure(request)?;
-                    let mut plan = Preparation {
+                    let prep = Preparation {
                         privacy: &self.privacy,
                         schemas: &registry,
                         grant_generation: self.session.binding().owner_generation,
                         now: self.client.now(),
                         credential_version: self.profile.credential.as_ref().map(|_| 1),
-                    }
-                    .with_options(
-                        &self.profile,
-                        request,
-                        &self.session.store().budget(),
-                        Some(&self.session.binding().session_id),
-                        None,
-                        Some(&continuation),
-                    )?;
-                    if let Some(db) = &self.db {
-                        db.spool(&mut plan)?;
+                    };
+                    let (mut plan, report) = if let Some(store) = &self.store {
+                        let selection = store.plan_context(
+                            &prep,
+                            &self.profile,
+                            request,
+                            antigem_store::context::SelectionOptions {
+                                history: self.history,
+                                now_ms: now(&self.client).unix_ms,
+                                continuation: Some(&continuation),
+                            },
+                        )?;
+                        print_json(&selection.report)?;
+                        (selection.plan, Some(selection.report))
+                    } else {
+                        (
+                            prep.with_options(
+                                &self.profile,
+                                request,
+                                &self.session.store().budget(),
+                                Some(&self.session.binding().session_id),
+                                None,
+                                Some(&continuation),
+                            )?,
+                            None,
+                        )
+                    };
+                    if let Some(store) = &self.store {
+                        store.db().spool(&mut plan)?;
                     }
                     print_json(&plan)?;
                     if plan.body().is_none() {
@@ -550,6 +669,9 @@ impl<S: SessionStore> Host<S> {
                     }
                     if input.prompt("Review the destination and entire payload. Type send to authorize this transfer and its unknown cost. Anything else stops.",&self.ws).await?!="send"{return Err(Error::Cancelled)}
                     self.ws.validate_disclosure(request)?;
+                    if let (Some(store), Some(report)) = (&self.store, &report) {
+                        store.commit_disclosure(report, now(&self.client).unix_ms)?;
+                    }
                     let auth =
                         plan.authorize(self.session.binding().owner_generation, self.client.now())?;
                     let outcome = input
@@ -567,6 +689,32 @@ impl<S: SessionStore> Host<S> {
                     continuation.extend(outcome.continuation)?;
                 }
                 State::Proposed => {
+                    knowledge = None;
+                    let call = self.session.proposed().ok_or(Error::Protocol)?;
+                    if let Some(store) = self
+                        .store
+                        .as_ref()
+                        .filter(|_| antigem_store::recall::handles(&call.name))
+                    {
+                        let now = now(&self.client);
+                        match self.ws.review_service(call, now).and_then(|mut review| {
+                            let intent = store
+                                .library(&self.privacy, now.unix_ms)
+                                .review_tool(review.call(), &self.profile.model)?;
+                            review.describe(intent.preview().into())?;
+                            Ok((review, intent))
+                        }) {
+                            Ok((mut review, intent)) => {
+                                self.session.review(&mut review, now)?;
+                                knowledge = Some((review, intent));
+                            }
+                            Err(e) => {
+                                eprintln!("Context operation blocked {e}");
+                                self.session.review(&mut DenyAll, now)?;
+                            }
+                        }
+                        continue;
+                    }
                     #[cfg(feature = "media")]
                     if let Some(images) = &self.images {
                         media_pending = None;
@@ -596,6 +744,35 @@ impl<S: SessionStore> Host<S> {
                     }
                 }
                 State::Authorized => {
+                    if let Some((review, intent)) = knowledge.take() {
+                        let store = self.store.as_ref().ok_or(Error::Unavailable)?;
+                        let permit = self.session.begin(now(&self.client))?;
+                        let result = self
+                            .ws
+                            .authorize_service(review, &permit, now(&self.client))
+                            .and_then(|call| {
+                                store
+                                    .library(&self.privacy, now(&self.client).unix_ms)
+                                    .execute_tool(intent, &call)
+                            });
+                        let (status, content) = match result {
+                            Ok(value) => (Status::Success, value),
+                            Err(e) => (Status::Blocked, e.to_string()),
+                        };
+                        eprintln!("Context tool {status:?} {content:?}");
+                        self.session
+                            .finish(permit, status, content, None, now(&self.client))?;
+                        if store.check_chain() == Err(Error::RevisionConflict) {
+                            eprintln!(
+                                "A disclosure was revoked. Start a fresh turn to select the current context."
+                            );
+                            self.submit(Action::Stop {
+                                run_id: run.clone(),
+                            })?;
+                            return Ok(());
+                        }
+                        continue;
+                    }
                     #[cfg(feature = "media")]
                     if let Some(pending) = media_pending.take() {
                         self.images
@@ -607,6 +784,7 @@ impl<S: SessionStore> Host<S> {
                                 &mut self.ws,
                                 || now(&self.client),
                                 &mut input.rx,
+                                &mut input.panel,
                             )
                             .await?;
                         continue;
@@ -666,7 +844,17 @@ impl<S: SessionStore> Host<S> {
                             text: self.privacy.clean(&answer),
                         }
                     };
+                    let denied = matches!(&action, Action::Decide { allow: false, .. });
                     self.submit(action)?;
+                    if denied {
+                        if let Some((_, intent)) = knowledge.take() {
+                            self.store
+                                .as_ref()
+                                .ok_or(Error::Unavailable)?
+                                .library(&self.privacy, now(&self.client).unix_ms)
+                                .refuse_tool(intent)?;
+                        }
+                    }
                 }
                 State::Finished => return Ok(()),
                 _ => return Err(Error::Protocol),

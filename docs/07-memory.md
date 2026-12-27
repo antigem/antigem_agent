@@ -1,6 +1,6 @@
 # 07 · Memory, context and private side questions
 
-[Overview](../README.md) · [Profiles](02-control.md) · [Agent handoffs](08-agents.md)
+[Overview](../README.md) · [Standalone commands](context-cli.md) · [Profiles](02-control.md) · [Agent handoffs](08-agents.md)
 
 ## Five kinds of state
 

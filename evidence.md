@@ -6,6 +6,31 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-008"></a>
+
+### RUN-008 · 2026-12-27 · P08 standalone exit
+
+**Passed offline** on Linux x86_64 with Rust 1.97.0, working tree for `P08: Add bounded context, scoped memory and volatile side questions`. Implemented [bounded context selection, reviewed memory and /btw](docs/context-cli.md) in the standalone store, tool policy and terminal. Added schema v5 migration, local and reviewed model summaries, opt-in claimable extraction, indexed recall, revision fences and explicit excerpt promotion.
+
+- Locked offline workspace tests (49 passed plus documentation targets), optional-feature CLI tests, the network-only check, all-target checks, formatting, strict Clippy, Rustdoc and release CLI build passed. The optimized suites passed 15/15 for P08, 54/54 cumulative and 57/57 release including stress. Repeated the four P08 scenarios five more times. See [development feedback](#run-008a).
+- A09, A10, A21. The scripted model used the ordinary approval gate to propose, recall, correct and forget. Verified evidence, host opt-out, cross-scope denial, expiry, rejection of stale writes and previously disclosed context, duplicate receipts and tombstones. Paired approval runs matched main requests, cursor, pending decision, queue, task, continuation, memory, next request and file effects after normalizing file revisions. The loopback side peer attempted a patch and a memory write. Neither executed. Interruption, quota exhaustion, cancellation, duplicate send, expiry, abrupt terminal exit and deliberate main or fork promotion were exercised. Canary scans covered private files, inspector data, exports and selected context. The alternate request formats have projection tests. The side HTTP peers used Chat Completions and Responses shapes.
+- Linux CLI regression tests passed for file turns, hidden credentials, media, supervised jobs, policy, catalog and 336 malformed input probes. The release executable was 11,760,296 bytes. The 11 completed-replay startup samples had a median ready time of 890 µs and one thread at readiness. This synthetic launch check excludes network and project loading.
+- A23, B03, B11. Expanded a 60,000-byte diff with 100,000 earlier messages and verified cursor stability. A side attempt refused ordinary pool exhaustion without disk fallback. Each measured long-chat run selected 64 history rows, compacted 32, retrieved 20 hits and made a loopback side request. The 15 fresh processes used identical 3,667-byte main requests and one retry each. Settled Linux RSS medians for 1K, 100K and 1M messages were 11,412, 11,540 and 11,548 KiB. The largest peak was 11,640 KiB and the tracked peak was 13,127,158 bytes. All held leases drained. [Trial table](examples/long-chat.md#p08-standalone-recheck).
+- Android API 24 experimental cross-builds linked with 16 KiB alignment. Host and portable CLI sizes were 3,749,524 and 5,862,060 bytes on ARMv7, 4,954,648 and 8,200,768 on ARM64, 5,305,464 and 8,934,792 on x86_64. No package install or device run.
+
+**Limits** — Estimates use serialized bytes and configured prices. Upstream retention and live service behavior remain unverified. Local forgetting invalidates automatic reuse and keeps transcript retention separate. Host opt-out and tombstones were tested locally. No app sync, device integration or memory migration was performed.
+
+**Recovery** — Disable extraction, automatic summaries or the side route independently. Use manual selection and retain owner-approved entries. Export via a schema-compatible build before a database rollback.
+
+<a id="run-008a"></a>
+
+### RUN-008a · 2026-12-27 · P08 development feedback
+
+- A rollback fixture initially left the v5 deletion trigger in its simulated v1 database. Removing the trigger with its tables restored the intended collision and rollback. Both the old rollback test and a v4 upgrade with a 100,000-message history, 60,000-byte approval and recorded refusal passed.
+- The first cumulative debug run failed the side preview while the isolated case passed. The earlier history test deliberately sets process pressure. A fresh-process case selector now separates initial state from the pressure test. The latter verifies refusal without a disk fallback. All 15 selected cases passed in debug and optimized runs.
+- A recovered-owner test originally interrupted an in-flight attempt before a pending decision had been committed. The store correctly held the attempt for review. Repeating at the actual decision boundary verified interruption, stale owner refusal and no inherited approval. The terminal promotion test initially matched an earlier prompt and stopped before submission. It now synchronizes on the exact outbound authorization prompt. Both main and fork promotions passed.
+- The separate terminal test drove an explicit simulated summary and extraction, denied and accepted memory tool proposals, inspected exports and confirmed an opt-in extraction received only completed post-consent user input. No API credentials or live services were used.
+
 <a id="run-007"></a>
 
 ### RUN-007 · 2026-12-27 · P07 standalone exit

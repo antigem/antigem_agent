@@ -353,6 +353,7 @@ pub mod coding {
             workspace: &mut Workspace,
             now: impl Fn() -> antigem_engine::Clock,
             rx: &mut tokio::sync::mpsc::Receiver<String>,
+            panel: &mut crate::side::Panel,
         ) -> Result<()> {
             let permit = session.begin(now())?;
             let (_, _, client, guard) = &self.clients[pending.index];
@@ -369,6 +370,7 @@ pub mod coding {
                         result=&mut run=>return result,
                         input=rx.recv(),if !stopping=>{
                             let decision=match input.as_deref(){
+                                Some(text) if panel.handle(text)=>continue,
                                 None=>{stopping=true;Control::Cancel},
                                 Some("off")=>Control::DisableRetries,Some("wait")=>Control::WaitLonger(60000),Some("retry")=>Control::ApproveRetry,
                                 _=>continue

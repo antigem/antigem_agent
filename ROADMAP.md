@@ -189,13 +189,13 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P05**. Use [memory and side questions](docs/07-memory.md).
 
-- [ ] **P08.1** Add deterministically selected context, call-group preservation, source budgets, manual compaction and explicit summary controls. Read bounded ranges for context and summaries. Repeat A23/B11 with retrieval, compaction and side questions.
-- [ ] **P08.2** Implement structured memory proposals, approve, correct, expire, delete, retrieve and export. Add background extraction only after consent, budget and privacy controls are available.
-- [ ] **P08.3** Implement volatile side requests, independent cancellation and optional explicit promotion. Test main state isolation before adding alternate providers.
+- [x] **P08.1** Add deterministically selected context, call-group preservation, source budgets, manual compaction and explicit summary controls. Read bounded ranges for context and summaries. Repeat A23/B11 with retrieval, compaction and side questions.
+- [x] **P08.2** Implement structured memory proposals, approve, correct, expire, delete, retrieve and export. Add background extraction only after consent, budget and privacy controls are available.
+- [x] **P08.3** Implement volatile side requests, independent cancellation and optional explicit promotion. Test main state isolation before adding alternate providers.
 
-- [ ] **P08.T · Offline check** — Have a scripted model propose, recall, correct and forget a memory. Compare paired runs with and without /btw during approval. Check storage and the next outbound request for leaked side content. Replay oversized histories and compaction.
+- [x] **P08.T · Offline check** — Have a scripted model propose, recall, correct and forget a memory. Compare paired runs with and without /btw during approval. Check storage and the next outbound request for leaked side content. Replay oversized histories and compaction.
 
-- [ ] **P08.E · Exit review** — A09, A10, A21 and long-history B03. No paid helper runs when disabled. **Recovery**. Retain manual context and user-approved memories, disable the problematic background or side feature.
+- [x] **P08.E · Exit review** — A09, A10, A21 and long-history B03. No paid helper runs when disabled. **Recovery**. Retain manual context and user-approved memories, disable the problematic background or side feature.
 
 ## Milestone 3 • extensions and children
 

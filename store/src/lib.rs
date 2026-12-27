@@ -7,7 +7,10 @@ mod media;
 pub use media::{MediaReceipt, MediaState};
 mod catalog;
 pub use catalog::UpdateReview;
+pub mod context;
 mod history;
+pub mod knowledge;
+pub mod recall;
 mod recovery;
 mod session;
 use antigem_contract::*;
@@ -25,7 +28,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA: u32 = 4;
+pub const SCHEMA: u32 = 5;
 pub(crate) trait Sql<T> {
     fn sql(self) -> Result<T>;
 }
@@ -118,6 +121,10 @@ fn migrate(conn: &mut Connection) -> Result<()> {
     }
     if version < 4 {
         tx.execute_batch(media::MIGRATE).sql()?;
+    }
+    if version < 5 {
+        tx.execute_batch(include_str!("context.sql")).sql()?;
+        context::index_existing(&tx)?;
     }
     tx.commit().sql()
 }

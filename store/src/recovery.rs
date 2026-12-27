@@ -80,6 +80,7 @@ impl SqlStore {
                 params![self.id(), seq, encode(&event)?],
             )
             .sql()?;
+            context::index_event(&tx, self.id(), &event)?;
             phase = if uncertain {
                 Phase::Review
             } else {
@@ -92,7 +93,7 @@ impl SqlStore {
             Phase::Review => "review",
             _ => return Err(Error::Storage),
         };
-        let changed=tx.execute("UPDATE sessions SET binding=?,generation=?,seq=?,phase=? WHERE id=? AND generation=?",
+        let changed=tx.execute("UPDATE sessions SET binding=?,generation=?,seq=?,phase=?4,run=CASE WHEN ?4='idle' THEN NULL ELSE run END,turn=CASE WHEN ?4='idle' THEN NULL ELSE turn END WHERE id=? AND generation=?",
             params![encode(&binding)?,binding.owner_generation,seq,name,self.id(),self.binding.owner_generation]).sql()?;
         if changed != 1 {
             return Err(Error::StaleOwner);

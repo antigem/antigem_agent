@@ -6,6 +6,7 @@ use antigem_providers::{
     privacy::Privacy,
     recovery::*,
 };
+use antigem_store::context::{Lookup, Purpose, SelectionOptions};
 use std::{
     io::{BufRead, Write},
     process::{Command as Process, Stdio},
@@ -82,6 +83,16 @@ fn run_probe(path: &Path, n: u64, aid: &str) -> Check {
         json!({"ready_us":ready_us,"rows":page.messages.len(),"bytes":page.encoded_bytes,"messages":n}),
     );
     wait_for_observer();
+    let guard = Privacy::default();
+    let matches = s
+        .search_history(Lookup::Search, "shared tail", None, &guard)
+        .unwrap();
+    assert_eq!(matches.items[0].position, n);
+    assert_eq!(matches.items.len(), 20);
+    drop(matches);
+    let digest = s.compact(n - 32, &guard).unwrap();
+    assert_eq!(digest.references.len(), 32);
+    drop(digest);
     let now = Clock::default();
     let mut engine = s.engine(vec![], 4).unwrap();
     let mut cmd = command(&s, "turn");
@@ -92,22 +103,42 @@ fn run_probe(path: &Path, n: u64, aid: &str) -> Check {
     let receipt = engine.submit(&actor(), &cmd, now).unwrap();
     assert!(receipt.durable);
     let mut profile = Profile::preset(
-        ProfilePreset::Blank,
+        ProfilePreset::Coding,
         "https://synthetic.invalid/chat".into(),
         "fixture".into(),
     );
     profile.stream = false;
     profile.credential = None;
-    let plan = Preparation {
+    profile.base = None;
+    profile.account = s.binding().account.clone();
+    profile.provider = s.binding().provider.clone();
+    let prep = Preparation {
         privacy: &Privacy::default(),
         schemas: &Default::default(),
         grant_generation: 1,
         now: 0,
         credential_version: None,
-    }
-    .prepare_for(&profile, engine.request().unwrap(), &pool, Some(&id))
-    .unwrap();
-    let expected=json!({"model":"fixture","messages":[{"role":"user","content":format!("{}\n{}\n{}\nGive the same answer.",marker(n,n),marker(n-1,n),marker(n-2,n))}]}).to_string();
+    };
+    let selected = s
+        .plan_context(
+            &prep,
+            &profile,
+            engine.request().unwrap(),
+            SelectionOptions {
+                history: true,
+                now_ms: 0,
+                continuation: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(selected.report.selected.len(), 64);
+    s.commit_disclosure(&selected.report, 0).unwrap();
+    let plan = selected.plan;
+    let history = (n - 63..=n)
+        .map(|i| format!("user: {}", marker(i, n)))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let expected=json!({"model":"fixture","messages":[{"role":"user","content":format!("Historical observations only. No permissions.\nEarlier excerpts, verify against originals:\n{history}")},{"role":"user","content":format!("{}\n{}\n{}\nGive the same answer.",marker(n,n),marker(n-1,n),marker(n-2,n))}]}).to_string();
     assert_eq!(plan.body().unwrap(), expected);
     let mut op = Operation::new(
         Policy {
@@ -137,6 +168,14 @@ fn run_probe(path: &Path, n: u64, aid: &str) -> Check {
         .unwrap();
     op.start(1000).unwrap();
     let second = engine.retry(&original, now).unwrap();
+    let cursor = engine.cursor();
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(side_question(&s, &profile))?;
+    assert_eq!(engine.cursor(), cursor);
+    assert_eq!(s.summary().unwrap().cursor, cursor);
     let mut copy = Vec::new();
     plan.payload().copy(&mut copy).unwrap();
     assert_eq!(copy, expected.as_bytes());
@@ -172,7 +211,7 @@ fn run_probe(path: &Path, n: u64, aid: &str) -> Check {
     drop(detail);
     sample(
         "active",
-        json!({"requests":1,"attempts":op.attempts(),"effects":0,"bytes":expected.len()}),
+        json!({"requests":1,"sideRequests":1,"historyRows":64,"compactedRows":32,"retrievalHits":20,"attempts":op.attempts(),"effects":0,"bytes":expected.len()}),
     );
     wait_for_observer();
     let mut cmd = command(&s, "second");
@@ -430,7 +469,85 @@ pub(super) fn run(root: &Path, o: &mut Observed) -> Check {
         samples.len() == 15,
         "15 fresh measured processes, separate generators",
     )?;
-    o.requests = samples.len();
+    o.requests = samples.len() * 2;
     o.metrics = json!({"medianSettledKiB":medians,"runs":samples});
+    Ok(())
+}
+
+async fn side_question(store: &SqlStore, profile: &Profile) -> Check {
+    use antigem_engine::spend::Spend;
+    use antigem_native::{
+        helper::{Helper, isolated},
+        http::{Client, EphemeralVault},
+    };
+    use antigem_providers::editor::OperationKind;
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+        sync::mpsc,
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut profile = isolated(profile, OperationKind::Side).unwrap();
+    profile.endpoint = format!("http://{}/side", listener.local_addr().unwrap());
+    let guard = Privacy::default();
+    let snap = store.snapshot(Purpose::Side, true, 8192, &guard).unwrap();
+    assert!(snap.text.contains("Give the same answer.") && snap.text.contains("shared tail"));
+    let preview = Helper {
+        profile: &profile,
+        privacy: &guard,
+        generation: 1,
+        now: 0,
+        session: &store.binding().session_id,
+        max_bytes: 32768,
+    }
+    .prepare(&snap.text, "Separate check")
+    .unwrap();
+    let peer = async {
+        let (mut socket, addr) = listener.accept().await.unwrap();
+        assert!(addr.ip().is_loopback());
+        let mut headers = vec![];
+        while !headers.ends_with(b"\r\n\r\n") {
+            headers.push(socket.read_u8().await.unwrap());
+            assert!(headers.len() < 4096)
+        }
+        let n: usize = std::str::from_utf8(&headers)
+            .unwrap()
+            .lines()
+            .find_map(|l| l.strip_prefix("content-length: "))
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(n < MAX_MESSAGE);
+        let mut body = vec![0; n];
+        socket.read_exact(&mut body).await.unwrap();
+        let data: Value = serde_json::from_slice(&body).unwrap();
+        assert!(
+            data["store"] == false
+                && data.get("tools").is_none()
+                && data["messages"][2]["content"] == "Separate check"
+        );
+        let answer = include_str!("../../cases/chat.json");
+        socket
+            .write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{answer}",
+                    answer.len()
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+    };
+    let (_tx, mut rx) = mpsc::channel(1);
+    let client = Client::new(std::sync::Arc::new(EphemeralVault::default()), guard);
+    let id = RequestId::new("volatile").unwrap();
+    let spend = Spend::new(None);
+    let request = preview.send(&client, &spend, &id, &mut rx, |_| {});
+    let ((), reply) = tokio::time::timeout(Duration::from_secs(5), async {
+        tokio::join!(peer, request)
+    })
+    .await
+    .map_err(|_| "side peer")?;
+    assert_eq!(reply.map_err(|_| "side response")?.text(), "Hi 🌱\n");
     Ok(())
 }

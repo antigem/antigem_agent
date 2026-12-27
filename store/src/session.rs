@@ -327,6 +327,9 @@ impl SqlStore {
             "INSERT INTO messages SELECT ?,position,role,preview,bytes,artifact,first_seq,last_seq FROM messages WHERE session=?",
             "INSERT INTO refs SELECT ?,artifact FROM refs WHERE session=?",
             "INSERT INTO pins SELECT ?,fingerprint FROM pins WHERE session=?",
+            "INSERT INTO context_turns SELECT ?,run,first_seq,last_seq,completed_ms FROM context_turns WHERE session=?",
+            "INSERT INTO context_calls SELECT ?,run,call_id,name,proposal,result,status,decision,target,rewritten FROM context_calls WHERE session=?",
+            "INSERT INTO context_state(session,cut) SELECT ?,CASE WHEN EXISTS (SELECT 1 FROM memory_seen WHERE session=c.session) THEN coalesce((SELECT max(position) FROM messages WHERE session=c.session),0) ELSE cut END FROM context_state c WHERE session=?",
         ] {
             tx.execute(sql, [id, self.id()]).sql()?;
         }
@@ -467,6 +470,7 @@ impl SessionStore for SqlStore {
             )
             .sql()?;
             self.record_message(&tx, event)?;
+            context::index_event(&tx, self.id(), event)?;
             phase = match &event.data {
                 Data::TurnAccepted { .. } => Phase::Ready,
                 Data::AttemptStarted {} | Data::UploadStarted {} => Phase::Dispatch,
@@ -498,6 +502,9 @@ impl SessionStore for SqlStore {
             };
         }
         if ready.is_some() {
+            if let (Some((request, _)), Some(run)) = (ready, run.as_ref()) {
+                self.record_targets(&tx, run, request)?;
+            }
             phase = Phase::Ready
         }
         let snapshot = ready.map(|(r, _)| encode(r)).transpose()?;
