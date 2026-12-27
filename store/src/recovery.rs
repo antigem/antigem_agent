@@ -81,6 +81,7 @@ impl SqlStore {
             )
             .sql()?;
             context::index_event(&tx, self.id(), &event)?;
+            self.interrupt_workflows(&tx, now.unix_ms)?;
             phase = if uncertain {
                 Phase::Review
             } else {
@@ -138,7 +139,12 @@ impl SqlStore {
             ],
         )
         .sql()?;
-        tx.execute("UPDATE sessions SET phase='idle',run=NULL,turn=NULL,active_effect=NULL,ready=NULL WHERE id=?",[self.id()]).sql()?;
+        tx.execute(
+            "UPDATE flow_runs SET state='resolved' WHERE session=? AND state='review'",
+            [self.id()],
+        )
+        .sql()?;
+        tx.execute("UPDATE sessions SET phase='idle' ,run=NULL,turn=NULL,active_effect=NULL,ready=NULL WHERE id=?",[self.id()]).sql()?;
         tx.commit().sql()
     }
     pub(crate) fn effect_lock(&self) -> Result<fs::File> {

@@ -157,3 +157,17 @@ Build the default CLI with `cargo build --workspace --offline --locked` before `
 Run `cargo test -p antigem-mcp --all-features --locked --offline` and repeat with `--no-default-features` for host-transport coverage. Run `python3 -B sim/mcp_terminal.py` after the default CLI build and `cargo sim phase P09`. This last harness launches two different loopback HTTP peers and checks manual approval, both direct and deferred exposure, a policy denial, revocation during approval, process death after a search result, filtered replies after a write and an image artifact.
 
 For a separate Linux B04 and B05 measurement run `python3 -B sim/mcp_bench.py` after building the release simulator. The outer process observes the matching executable's `VmHWM` at five-millisecond intervals across five interleaved rounds. The synthetic search case also records ten individual call timings per round. The measurements stay under `target/mcp-bench.json`. Run it separately from other commands that write `target/sim/case.json`.
+
+## P10 workflow checks
+
+Run `cargo sim phase P10` for four cases. The production request builder, decoder, engine and workflow runtime drive the fixed B06 corpus. Individual fixture lookups are synthetic, and reported prices use synthetic rates on estimated serialized token counts. The recovery case also uses a real private SQLite store and temporary workspace. The pressure case runs in a fresh process, exercises cancellation at full ordinary capacity and checks worker cleanup.
+
+```sh
+cargo test -p antigem-flow --no-default-features --locked --offline
+cargo test -p antigem-flow --all-features --locked --offline
+cargo build -p antigem-cli --features rhai --locked --offline
+python3 -B sim/workflow_terminal.py --rhai
+python3 -B sim/workflow_mcp.py
+```
+
+The terminal drivers verify per-step approvals, denial through either origin, secret blocking, one-write recovery, old workflow keys and explicitly reviewed transfer to a separate local service. Without the interpreter, use the default build and omit `--rhai` on the terminal driver. See [reproducing the comparison](workflows.md#reproduce-the-comparison).

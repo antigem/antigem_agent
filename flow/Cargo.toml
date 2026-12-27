@@ -1,0 +1,24 @@
+[package]
+name = "antigem-flow"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+antigem-contract.workspace = true
+antigem-engine.workspace = true
+antigem-providers.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+tokio.workspace = true
+rhai = {version="=1.28.0",optional=true,default-features=false,features=["std","internals","no_function","no_module","no_custom_syntax","no_optimize","no_float","only_i64","no_time"]}
+
+[features]
+default = []
+scripting = ["dep:rhai"]

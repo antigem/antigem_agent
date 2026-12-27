@@ -28,6 +28,7 @@ pub enum Kind {
     Queue,
     Cache,
     Discovery,
+    Workflow,
 }
 #[derive(Debug, Default, Clone, Serialize)]
 pub struct Stats {
@@ -39,6 +40,7 @@ pub struct Stats {
     pub decoders: u64,
     pub provider_attempts: u64,
     pub side_requests: u64,
+    pub workflow_workers: u64,
     pub peak_decoders: u64,
     pub pressure: bool,
     pub pending: bool,
@@ -66,6 +68,12 @@ impl Drop for AttemptSlot {
         if self.1 {
             s.stats.side_requests -= 1
         }
+    }
+}
+pub struct WorkflowSlot(Budget);
+impl Drop for WorkflowSlot {
+    fn drop(&mut self) {
+        self.0.state().stats.workflow_workers -= 1;
     }
 }
 pub struct DecodeSlot(Budget);
@@ -146,6 +154,7 @@ impl State {
             Kind::Sqlite => (p.sqlite.cache_total_mib + p.sqlite.mapped_mib) * MIB,
             Kind::Job => p.tools.job_buffers_mib * MIB,
             Kind::Discovery => p.context.schema_cache_mib * MIB,
+            Kind::Workflow => p.tools.workflow_mib * MIB,
             Kind::Inactive => p.inactive_total_mib * MIB,
             _ => (p.budget_mib - p.control_reserve_mib) * MIB,
         }
@@ -271,6 +280,15 @@ impl Budget {
             s.stats.side_requests += 1
         }
         Ok(AttemptSlot(self.clone(), side))
+    }
+    pub fn begin_workflow(&self) -> Result<WorkflowSlot> {
+        let mut s = self.state();
+        // A workflow never needs a second interpreter to service a call.
+        if s.stats.workflow_workers >= s.policy.tools.parallel_reads.min(8) {
+            return Err(Error::Busy);
+        }
+        s.stats.workflow_workers += 1;
+        Ok(WorkflowSlot(self.clone()))
     }
     pub fn begin_decode(&self) -> Result<DecodeSlot> {
         let mut s = self.state();

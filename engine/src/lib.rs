@@ -3,6 +3,7 @@
 pub mod budget;
 pub mod host;
 pub mod spend;
+pub mod steps;
 mod store;
 use antigem_contract::*;
 use serde::{Deserialize, Serialize};

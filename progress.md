@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-27 · P09 standalone accepted**
+**2026-12-28 · P10 standalone accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **10 / 21** for standalone scope |
-| Local phase commits | **10** phase completions plus one P00 design addendum. Owner handles all pushes. |
-| Numbered work steps completed | **32 / 66** |
-| Implementation and release steps after P00 | **28 / 62** |
-| Offline checks | P00 design documented. **9 / 20** executable phase checks passed. |
+| Phases accepted | **11 / 21** for standalone scope |
+| Local phase commits | **11** phase completions plus one P00 design addendum. Owner handles all pushes. |
+| Numbered work steps completed | **35 / 66** |
+| Implementation and release steps after P00 | **31 / 62** |
+| Offline checks | P00 design documented. **10 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P10.1 · Implement separately selectable Native, Code and Hybrid workflow surfaces.
+**Next** — P11.1 · Implement reproducible package inspection, safe extraction and revision locking.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -37,7 +37,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P07](ROADMAP.md#p07) | Image input, generation and editing | 3/3 | [Passed](evidence.md#run-007) | Reviewed | Accepted |
 | [P08](ROADMAP.md#p08) | Memory, context and /btw | 3/3 | [Passed](evidence.md#run-008) | Reviewed | Accepted |
 | [P09](ROADMAP.md#p09) | Live MCP and cache behavior | 3/3 | [Passed](evidence.md#run-009) | Reviewed | Accepted |
-| [P10](ROADMAP.md#p10) | Code and Hybrid modes | 0/3 | Pending | Open | Planned |
+| [P10](ROADMAP.md#p10) | Code and Hybrid modes | 3/3 | [Passed](evidence.md#run-010) | Reviewed | Accepted |
 | [P11](ROADMAP.md#p11) | Skills and plugin imports | 0/3 | Pending | Open | Planned |
 | [P12](ROADMAP.md#p12) | Rust children and coordinator | 0/3 | Pending | Open | Planned |
 | [P13](ROADMAP.md#p13) | ACP agent for external editors | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,19 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-28 · P10 standalone accepted
+
+- **Completed** — P10.1, P10.2, P10.3, P10.T, P10.E (0/3 to 3/3). Implemented [Native, Code and Hybrid modes](docs/workflows.md), an optional restricted Rhai interpreter, structured transformations, bounded workers, per-step gates, protected service forwarding and SQLite v6 workflow receipts. Native remains the default.
+- **Evidence** — [RUN-010](evidence.md#run-010). Scripted providers and fixed programs cannot establish real model syntax reliability, cost, service latency or phone performance. The restricted language has no ambient file, network or process API. Workflows require the standalone trusted host. No app or device was changed.
+- **Recovery** — Remove the workflow selection or build without the optional interpreter. Inspect the stored steps, reconcile an uncertain operation at its destination and authorize only the remaining work under a new ID.
+- **Local commit** — `P10: Add bounded structured and Rhai workflows with per-step receipts`. No push.
+- **Next** — P11.1 · Implement reproducible package inspection, safe extraction and revision locking.
+
+### 2026-12-28 · P10 development checks
+
+- **Work** — Implemented `flow/`, borrowed step permissions in `engine/src/steps.rs`, the schema v6 ledger in `store/src/workflow.rs`, host and policy changes, CLI modes and `sim/src/p10/`. Read [RUN-010a](evidence.md#run-010a) for development checks.
+- **Pending at this point** — Review the optimized suite, size and startup comparisons, workflow terminal and restart behavior, memory limits and documentation. Use the ledger to inspect an interrupted run. Keep the original operation ID reserved and resolve a potentially applied effect before proceeding.
 
 ### 2026-12-27 · P09 standalone accepted
 

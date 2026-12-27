@@ -139,6 +139,7 @@ pub struct Workspace {
     proposals: BTreeSet<(String, String, String)>,
     cancel: Arc<AtomicBool>,
     write_revoked: bool,
+    workflow: bool,
 }
 pub struct Report {
     pub status: Status,
@@ -175,6 +176,7 @@ impl Workspace {
             proposals: BTreeSet::new(),
             cancel: Arc::default(),
             write_revoked: false,
+            workflow: false,
         })
     }
     pub fn configure(&mut self, policy: Policy) -> Result<()> {
@@ -196,7 +198,11 @@ impl Workspace {
         Ok(())
     }
     pub fn principal(&self) -> Principal {
-        Principal::local(self.actor.clone(), self.binding.clone())
+        let mut who = Principal::local(self.actor.clone(), self.binding.clone());
+        if self.workflow {
+            who.origin = "workflow:native".into()
+        }
+        who
     }
     pub fn registry(&self) -> BTreeMap<String, Value> {
         let mut map = schemas(self.can_edit());
@@ -359,8 +365,8 @@ impl Workspace {
         self.pending = Some((proposal, task));
         Ok(decision)
     }
-    fn read(&mut self, a: ReadArgs) -> Result<Value> {
-        let file = self.root.read(&a.path)?;
+    fn read_at(root: &Root, a: ReadArgs) -> Result<Value> {
+        let file = root.read(&a.path)?;
         let start = a.start.unwrap_or(1);
         let end = a.end.unwrap_or(usize::MAX);
         if start == 0 || end < start {
@@ -391,12 +397,11 @@ impl Workspace {
                 Error::InvalidMessage
             });
         }
-        self.read.insert(a.path, file.revision.clone());
         Ok(
             json!({"text":text,"revision":file.revision,"start":start,"lines":count,"truncated":truncated}),
         )
     }
-    fn search(&self, a: SearchArgs) -> Result<Value> {
+    fn search_at(root: &Root, cancel: &AtomicBool, a: SearchArgs) -> Result<Value> {
         let limit = a.limit.unwrap_or(30);
         if !(1..=100).contains(&limit)
             || a.text.is_empty()
@@ -405,19 +410,19 @@ impl Workspace {
         {
             return Err(Error::InvalidMessage);
         }
-        let (files, mut partial) = self.root.files(&self.cancel)?;
+        let (files, mut partial) = root.files(cancel)?;
         let mut result = vec![];
         let mut left = preview() - 256;
         let mut scanned = 0;
         'files: for (index, path) in files.into_iter().enumerate() {
-            if self.cancel.load(Ordering::Relaxed) {
+            if cancel.load(Ordering::Relaxed) {
                 return Err(Error::Cancelled);
             }
             if scanned >= 8 << 20 || index >= 1024 {
                 partial = true;
                 break;
             }
-            let Ok(file) = self.root.read(&path) else {
+            let Ok(file) = root.read(&path) else {
                 partial = true;
                 continue;
             };
@@ -444,13 +449,13 @@ impl Workspace {
         }
         Ok(json!({"matches":result,"partial":partial}))
     }
-    fn list(&self, a: ListArgs) -> Result<Value> {
+    fn list_at(root: &Root, cancel: &AtomicBool, a: ListArgs) -> Result<Value> {
         let limit = a.limit.unwrap_or(100);
         let offset = a.offset.unwrap_or(0);
         if !(1..=256).contains(&limit) {
             return Err(Error::InvalidMessage);
         }
-        let (files, partial) = self.root.files(&self.cancel)?;
+        let (files, partial) = root.files(cancel)?;
         if offset > files.len() {
             return Err(Error::InvalidMessage);
         }
@@ -511,9 +516,14 @@ impl Workspace {
                 )?,
                 _ => return Err(Error::Denied),
             },
-            Task::Read(a) => self.read(a)?,
-            Task::Search(a) => self.search(a)?,
-            Task::List(a) => self.list(a)?,
+            Task::Read(a) => {
+                let path = a.path.clone();
+                let value = Self::read_at(&self.root, a)?;
+                self.remember_read(path, &value)?;
+                value
+            }
+            Task::Search(a) => Self::search_at(&self.root, &self.cancel, a)?,
+            Task::List(a) => Self::list_at(&self.root, &self.cancel, a)?,
             Task::Patch(edit) => {
                 #[cfg(feature = "jobs")]
                 if self.jobs.active() > 0 {
@@ -558,7 +568,42 @@ impl Workspace {
             5 << 20,
         )?;
         let permit = session.begin(clock())?;
-        let (status, content, checkpoint) = match self.execute(&permit, &clock, &mut observer) {
+        let outcome = self.execute(&permit, &clock, &mut observer);
+        let report = self.tool_report(permit.call(), outcome);
+        session.finish(
+            permit,
+            report.status,
+            report.content.clone(),
+            report.checkpoint.clone(),
+            clock(),
+        )?;
+        Ok(report)
+    }
+    pub fn perform_step(
+        &mut self,
+        step: &antigem_engine::steps::StepPermit<'_>,
+        clock: impl Fn() -> Clock,
+    ) -> Result<Report> {
+        if !self.workflow {
+            return Err(Error::Denied);
+        }
+        let permit = step.permit();
+        if !matches!(
+            permit.call().name.as_str(),
+            "read_file" | "list_files" | "search" | "apply_patch" | "restore_checkpoint"
+        ) {
+            return Err(Error::Denied);
+        }
+        let _lease = antigem_engine::budget::Budget::process().reserve(
+            antigem_engine::budget::Kind::Tool,
+            Some(&self.binding.session_id),
+            5 << 20,
+        )?;
+        let result = self.execute(permit, &clock, &mut |_, _| Ok(()));
+        Ok(self.tool_report(permit.call(), result))
+    }
+    fn tool_report(&self, call: &Call, outcome: Result<(Value, Option<ArtifactId>)>) -> Report {
+        let (status, content, checkpoint) = match outcome {
             Ok((v, checkpoint)) => {
                 let body = v.to_string();
                 if body.len() > preview() {
@@ -589,25 +634,24 @@ impl Workspace {
                 Trigger::ToolFailure
             },
             &self.principal(),
-            permit.call(),
+            call,
             &content,
         );
         if checkpoint.is_some() {
             filtered = filtered.and_then(|s| {
                 self.gate
-                    .filter(Trigger::AfterPatch, &self.principal(), permit.call(), &s)
+                    .filter(Trigger::AfterPatch, &self.principal(), call, &s)
             });
         }
         let content = filtered
             .ok()
             .filter(|s| s.len() <= preview())
             .unwrap_or_else(|| "Result withheld by post-action policy".into());
-        session.finish(permit, status, content.clone(), checkpoint.clone(), clock())?;
-        Ok(Report {
+        Report {
             status,
             content,
             checkpoint,
-        })
+        }
     }
 }
 impl Tools for Workspace {
@@ -708,6 +752,25 @@ impl Tools for ServiceReview {
     }
 }
 impl Workspace {
+    fn service_origin(&self, origin: &str) -> String {
+        if self.workflow && origin != "workflow" {
+            format!("workflow:{origin}")
+        } else {
+            origin.to_owned()
+        }
+    }
+    pub fn enter_workflow(&mut self, permit: &Permit, now: Clock) -> Result<WorkflowScope<'_>> {
+        if self.workflow
+            || permit.actor() != &self.actor
+            || permit.binding() != &self.binding
+            || !permit.approved(now)
+            || permit.call().name != "execute_workflow"
+        {
+            return Err(Error::Denied);
+        }
+        self.workflow = true;
+        Ok(WorkflowScope(self))
+    }
     pub fn review_service(&mut self, call: &Call, now: Clock) -> Result<ServiceReview> {
         self.review_service_from(call, "native", now)
     }
@@ -718,13 +781,13 @@ impl Workspace {
         now: Clock,
     ) -> Result<ServiceReview> {
         let mut principal = self.principal();
-        principal.origin = origin.to_owned();
+        principal.origin = self.service_origin(origin);
         let proposal = self.gate.review(&principal, call, now.unix_ms)?;
         if proposal.decision() != Decision::Ask || self.cancel.load(Ordering::Acquire) {
             return Err(Error::Denied);
         }
         Ok(ServiceReview {
-            origin: origin.into(),
+            origin: principal.origin,
             resolved: None,
             proposal,
             preview: None,
@@ -762,7 +825,7 @@ impl Workspace {
         success: bool,
     ) -> Result<String> {
         let mut who = self.principal();
-        who.origin = origin.into();
+        who.origin = self.service_origin(origin);
         self.gate.filter(
             if success {
                 Trigger::PostTool
@@ -802,5 +865,140 @@ impl Workspace {
             permit.approved(now),
             now.unix_ms,
         )
+    }
+}
+
+/// Work sent to a bounded read worker. No journal, mutation API, process
+/// supervisor or ambient path handle is exposed to the workflow interpreter.
+enum FileTask {
+    Read(ReadArgs),
+    Search(SearchArgs),
+    List(ListArgs),
+}
+pub struct PreparedRead {
+    root: Root,
+    cancel: Arc<AtomicBool>,
+    task: FileTask,
+    binding: Binding,
+    call: Call,
+    _lease: antigem_engine::budget::Lease,
+}
+pub struct ReadResult {
+    binding: Binding,
+    call: Call,
+    path: Option<String>,
+    value: Result<Value>,
+    _lease: antigem_engine::budget::Lease,
+}
+impl PreparedRead {
+    pub fn run(self) -> ReadResult {
+        let mut path = None;
+        let value = self.root.recheck().and_then(|_| {
+            if self.cancel.load(Ordering::Acquire) {
+                return Err(Error::Cancelled);
+            }
+            match self.task {
+                FileTask::Read(a) => {
+                    path = Some(a.path.clone());
+                    Workspace::read_at(&self.root, a)
+                }
+                FileTask::Search(a) => Workspace::search_at(&self.root, &self.cancel, a),
+                FileTask::List(a) => Workspace::list_at(&self.root, &self.cancel, a),
+            }
+        });
+        ReadResult {
+            binding: self.binding,
+            call: self.call,
+            path,
+            value,
+            _lease: self._lease,
+        }
+    }
+}
+impl Workspace {
+    fn remember_read(&mut self, path: String, data: &Value) -> Result<()> {
+        let rev = data["revision"].as_str().ok_or(Error::Protocol)?;
+        if self.read.len() >= 4096 && !self.read.contains_key(&path) {
+            return Err(Error::Budget);
+        }
+        self.read.insert(path, rev.into());
+        Ok(())
+    }
+    pub fn prepare_read_step(
+        &mut self,
+        step: &antigem_engine::steps::StepPermit<'_>,
+        now: Clock,
+    ) -> Result<PreparedRead> {
+        if !self.workflow {
+            return Err(Error::Denied);
+        }
+        let permit = step.permit();
+        let (proposal, task) = self.pending.take().ok_or(Error::Denied)?;
+        let task = match task {
+            Task::Read(a) => FileTask::Read(a),
+            Task::Search(a) => FileTask::Search(a),
+            Task::List(a) => FileTask::List(a),
+            _ => return Err(Error::Denied),
+        };
+        if permit.actor() != &self.actor
+            || permit.binding() != &self.binding
+            || self.cancel.load(Ordering::Acquire)
+        {
+            return Err(Error::Denied);
+        }
+        let actual = self.gate.authorize(
+            proposal,
+            &self.principal(),
+            permit.call(),
+            permit.approved(now),
+            now.unix_ms,
+        )?;
+        let lease = antigem_engine::budget::Budget::process().reserve(
+            antigem_engine::budget::Kind::Tool,
+            Some(&self.binding.session_id),
+            5 << 20,
+        )?;
+        Ok(PreparedRead {
+            root: self.root.try_clone()?,
+            task,
+            cancel: self.cancel.clone(),
+            binding: self.binding.clone(),
+            call: actual,
+            _lease: lease,
+        })
+    }
+    pub fn accept_read(&mut self, result: ReadResult) -> Result<Report> {
+        if self.binding != result.binding {
+            return Err(Error::WrongBinding);
+        }
+        self.root.recheck()?;
+        if self.cancel.load(Ordering::Acquire) {
+            return Err(Error::Cancelled);
+        }
+        if let (Some(path), Ok(value)) = (result.path, result.value.as_ref()) {
+            self.remember_read(path, value)?
+        }
+        Ok(self.tool_report(&result.call, result.value.map(|v| (v, None))))
+    }
+}
+
+/// Scope the policy view to this parent while retaining all native and service
+/// restrictions. Dropping a cancelled task restores the original principal.
+pub struct WorkflowScope<'a>(&'a mut Workspace);
+impl std::ops::Deref for WorkflowScope<'_> {
+    type Target = Workspace;
+    fn deref(&self) -> &Workspace {
+        self.0
+    }
+}
+impl std::ops::DerefMut for WorkflowScope<'_> {
+    fn deref_mut(&mut self) -> &mut Workspace {
+        self.0
+    }
+}
+impl Drop for WorkflowScope<'_> {
+    fn drop(&mut self) {
+        self.0.pending = None;
+        self.0.workflow = false
     }
 }

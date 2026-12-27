@@ -198,7 +198,13 @@ impl Selector {
                 .arguments
                 .as_ref()
                 .is_none_or(|v| a["args"] == json!(v))
-            && self.origin.as_ref().is_none_or(|v| *v == who.origin)
+            && self.origin.as_ref().is_none_or(|v| {
+                *v == who.origin
+                    || who
+                        .origin
+                        .strip_prefix("workflow:")
+                        .is_some_and(|base| v == "workflow" || v == base)
+            })
             && self.role.as_ref().is_none_or(|v| *v == who.role)
     }
 }
@@ -577,6 +583,7 @@ impl Gate {
             }
             name if name.starts_with("mcp_") => Decision::Ask,
             "generate_image" | "edit_image" | "view_image" => Decision::Ask,
+            "execute_workflow" => Decision::Ask,
             "memory_propose" | "memory_correct" | "memory_search" | "memory_get"
             | "search_history" | "get_decisions" | "get_changed_files" | "read_message" => {
                 Decision::Ask

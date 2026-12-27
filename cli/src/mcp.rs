@@ -54,6 +54,12 @@ pub struct Connections {
     owner: Rc<Service>,
     loaded: Rc<RefCell<BTreeSet<Handle>>>,
 }
+#[cfg(feature = "workflow")]
+impl Pending {
+    pub fn read_only(&self) -> bool {
+        self.intent.effect() == Effect::Read
+    }
+}
 pub struct Pending {
     pub review: ServiceReview,
     intent: Intent,

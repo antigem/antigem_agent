@@ -1,4 +1,6 @@
 //! Interactive host. Local effects and provider disclosures have separate gates.
+#[cfg(feature = "workflow")]
+mod workflow;
 use crate::{
     live::*,
     profile::{load, print_json},
@@ -242,6 +244,7 @@ impl Input {
     }
 }
 pub struct Extensions {
+    pub workflows: Option<String>,
     pub images: Option<String>,
     pub side: Option<String>,
     pub mcp: Option<String>,
@@ -275,7 +278,15 @@ fn launch(
     policy: Option<&str>,
     extensions: Extensions,
 ) -> Result<()> {
-    let Extensions { images, side, mcp } = extensions;
+    let Extensions {
+        images,
+        side,
+        mcp,
+        workflows,
+    } = extensions;
+    if workflows.is_some() && (!cfg!(feature = "workflow") || private.is_none()) {
+        return Err(Error::Unsupported);
+    }
     let images = images.as_deref();
     if mcp.is_some() && (!cfg!(feature = "mcp") || private.is_none()) {
         return Err(Error::Unsupported);
@@ -284,6 +295,12 @@ fn launch(
         return Err(Error::Unsupported);
     }
     let profile = load(path)?;
+    #[cfg(feature = "workflow")]
+    let workflows = workflows
+        .as_deref()
+        .map(|s| workflow::load_settings(s, root, &profile))
+        .transpose()?
+        .flatten();
     if profile.preset == Preset::Blank || !profile.route.dialect.caps().tools {
         return Err(Error::Denied);
     }
@@ -400,6 +417,8 @@ fn launch(
         let session = store.engine(names, 16)?;
         let mut host = Host {
             store: Some(store.clone()),
+            #[cfg(feature = "workflow")]
+            workflows,
             side,
             #[cfg(feature = "mcp")]
             mcp,
@@ -437,6 +456,8 @@ fn launch(
     )?;
     let mut host = Host {
         store: None,
+        #[cfg(feature = "workflow")]
+        workflows: None,
         side,
         #[cfg(feature = "mcp")]
         mcp: None,
@@ -458,6 +479,8 @@ fn launch(
     tokio::task::LocalSet::new().block_on(&runtime()?, host.turn())
 }
 struct Host<S> {
+    #[cfg(feature = "workflow")]
+    workflows: Option<antigem_flow::Policy>,
     #[cfg(feature = "mcp")]
     mcp: Option<String>,
     #[cfg(feature = "mcp")]
@@ -713,6 +736,10 @@ impl<S: SessionStore> Host<S> {
         let mut surface = antigem_mcp::catalog::Surface::default();
         #[cfg(feature = "mcp")]
         let mut prefix: Option<antigem_mcp::prefix::Prefix> = None;
+        #[cfg(feature = "workflow")]
+        let mut resolved = None;
+        #[cfg(feature = "workflow")]
+        let mut flow_pending: Option<workflow::Pending> = None;
         let mut continuation = antigem_providers::wire::Continuation::default();
         loop {
             if input.cancel.load(Ordering::Acquire) {
@@ -737,13 +764,37 @@ impl<S: SessionStore> Host<S> {
                         }
                         deferred = surface.deferred().cloned().collect();
                     }
+                    #[cfg(feature = "workflow")]
+                    let projected = if let Some(policy) = &self.workflows {
+                        let (names, options) = workflow::project(policy, &registry)?;
+                        resolved = Some(options);
+                        Some(names)
+                    } else {
+                        None
+                    };
+                    #[cfg(feature = "workflow")]
+                    let registry = projected.as_ref().unwrap_or(&registry);
+                    #[cfg(not(feature = "workflow"))]
+                    let registry = &registry;
+                    #[cfg(feature = "workflow")]
+                    let deferred = if let Some(policy) = &self.workflows {
+                        deferred
+                            .into_iter()
+                            .filter(|key| {
+                                policy.mode == antigem_flow::Mode::Hybrid
+                                    && policy.direct.contains(key)
+                            })
+                            .collect()
+                    } else {
+                        deferred
+                    };
                     self.session
                         .expose(registry.keys().cloned().collect(), deferred)?;
                     let request = self.session.request().ok_or(Error::Protocol)?;
                     self.ws.validate_disclosure(request)?;
                     let prep = Preparation {
                         privacy: &self.privacy,
-                        schemas: &registry,
+                        schemas: registry,
                         grant_generation: self.session.binding().owner_generation,
                         now: self.client.now(),
                         credential_version: self.profile.credential.as_ref().map(|_| 1),
@@ -818,6 +869,35 @@ impl<S: SessionStore> Host<S> {
                 State::Proposed => {
                     knowledge = None;
                     let call = self.session.proposed().ok_or(Error::Protocol)?;
+                    #[cfg(feature = "workflow")]
+                    {
+                        flow_pending = None;
+                        if call.name == "execute_workflow" {
+                            if let (Some(options), Some(store)) = (&resolved, &self.store) {
+                                match workflow::Pending::prepare(
+                                    &mut self.ws,
+                                    store,
+                                    options,
+                                    call,
+                                    &self.privacy,
+                                    now(&self.client),
+                                ) {
+                                    Ok(mut pending) => {
+                                        self.session
+                                            .review(&mut pending.review, now(&self.client))?;
+                                        flow_pending = Some(pending)
+                                    }
+                                    Err(e) => {
+                                        eprintln!("Workflow unavailable {e}");
+                                        self.session.review(&mut DenyAll, now(&self.client))?;
+                                    }
+                                }
+                            } else {
+                                self.session.review(&mut DenyAll, now(&self.client))?;
+                            }
+                            continue;
+                        }
+                    }
                     #[cfg(feature = "mcp")]
                     if let Some(service) =
                         input.mcp.as_ref().filter(|_| crate::mcp::name(&call.name))
@@ -892,6 +972,36 @@ impl<S: SessionStore> Host<S> {
                     }
                 }
                 State::Authorized => {
+                    #[cfg(feature = "workflow")]
+                    if let Some(pending) = flow_pending.take() {
+                        let permit = self.session.begin(now(&self.client))?;
+                        let store = self.store.as_ref().ok_or(Error::Unavailable)?;
+                        let mut scope = self.ws.enter_workflow(&permit, now(&self.client))?;
+                        let mut runner = workflow::Runner {
+                            store,
+                            ws: &mut scope,
+                            client: &self.client,
+                            input,
+                            privacy: &self.privacy,
+                            #[cfg(feature = "mcp")]
+                            surface: &surface,
+                        };
+                        let (status, content) = match runner.execute(pending, &permit).await {
+                            Ok(v) => v,
+                            Err(Error::DeliveryUnknown) => (
+                                Status::Uncertain,
+                                "Workflow requires review. Inspect recorded steps.".to_string(),
+                            ),
+                            Err(e) => (Status::Blocked, e.to_string()),
+                        };
+                        eprintln!("Workflow {status:?} {content:?}");
+                        self.session
+                            .finish(permit, status, content, None, now(&self.client))?;
+                        if status == Status::Uncertain {
+                            return Err(Error::DeliveryUnknown);
+                        }
+                        continue;
+                    }
                     #[cfg(feature = "mcp")]
                     if let Some(action) = remote.take() {
                         let permit = self.session.begin(now(&self.client))?;

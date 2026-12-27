@@ -73,6 +73,10 @@ Use `antigem sessions PRIVATE check` to check SQLite integrity. Keep a private b
 
 `antigem sessions PRIVATE delete ID confirm` deletes an idle conversation with no queued messages. `antigem sessions PRIVATE collect` removes eligible orphaned artifacts after the grace period. Checkpoints, other forks, exports, backups and provider-side records are independent. Local deletion cannot erase those copies.
 
+## Workflows
+
+Native remains the default. Use `--workflows CONFIG` in a durable Linux coding session to select Code or Hybrid per model. The standard build supports structured plans. Build with `--features rhai` to enable the optional script interpreter. See the [workflow guide](workflows.md) for examples, limits and step receipts.
+
 ## MCP client
 
 Use `--mcp SERVERS` with a durable Linux coding session. The [MCP client guide](mcp-client.md) covers connection approval, credential sources, tool discovery, change notifications and prefix inspection. The [example](../examples/mcp.json) starts disabled.

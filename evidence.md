@@ -6,6 +6,32 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-010"></a>
+
+### RUN-010 · 2026-12-28 · P10 standalone exit
+
+**Passed offline** on Linux x86_64 with Rust 1.97.0, working tree for `P10: Add bounded structured and Rhai workflows with per-step receipts`. Implemented [Native, Code and Hybrid modes](docs/workflows.md), an optional restricted Rhai interpreter, structured transformations, bounded workers, per-step gates, protected service forwarding and SQLite v6 workflow receipts. Native remains the default.
+
+- Locked offline workspace tests passed 74/74 with default features and again with all features, including the published examples. The standalone flow crate also passed with the interpreter omitted. Separate CLI feature configurations, formatting, strict Clippy, Rustdoc and documentation tests passed. The corrected optimized suite passed 24/24 for P10, 64/64 cumulative and 67/67 with stress. The four new scenarios were repeated five times each. See [development feedback](#run-010a).
+- A05, A20. Tested malformed and recursive scripts, hidden effects, forbidden input forwarding, denied and expired steps, stale decision IDs, wrong actors, operation, syntax, byte, result and worker limits, cancellation under memory pressure, process termination and recovery. The CLI variants and temporary files verified one approved edit, zero protected reads and no duplicate write after refusal or restart. Both workflow and native origin rules applied. Separate workflow-to-MCP tests made zero calls under default forwarding or a refusal and one after explicit approval. Terminal, credential, job, media, side, MCP, policy, catalog and 336 protocol probes passed.
+- B06. [Five interleaved comparison rounds and 11 launches per variant](examples/workflow-comparison.md) used the same task text, inputs and scripted service delays. The Linux binaries measured 13,952,712 bytes for Native, 14,531,400 with structured workflows and 15,384,488 with Rhai. Measured replay readiness medians were 1,444, 1,322 and 1,308 µs, respectively. One read moved the fewest bytes in Native. For filtering, 30,465 Native request bytes fell to 2,391 in structured Code and 2,013 in Rhai Code. The same three simulated lookups took four model requests in Native and two in the batch implementations. The model fixture used no retries.
+- A23 and B11. The isolated workflow worker test reached the 60 MiB ordinary allocation ceiling, cancelled in 10,172 µs, released all reservations and ran 50 subsequent cycles with peak 8,932 KiB VmHWM. The B11 matched processes had settled medians of 12,432/12,384/12,396 KiB at 1K/100K/1M messages, peak 12,776 KiB and tracked peak 13,127,158 bytes. All released their leases.
+- API 24 Android lean and portable cross-builds with 16 KiB alignment passed. ARMv7 sizes were 3,786,756 and 5,866,436 bytes, ARM64 5,019,224 and 8,211,824 bytes, x86_64 5,372,968 and 8,940,440 bytes. The Android probes did not execute the Linux workflow host or validate Rhai on devices.
+
+**Limits** — Scripted providers and fixed programs cannot establish real model syntax reliability, cost, service latency or phone performance. The restricted language has no ambient file, network or process API. Workflows require the standalone trusted host. No app or device was changed.
+
+**Recovery** — Remove the workflow selection or build without the optional interpreter. Inspect the stored steps, reconcile an uncertain operation at its destination and authorize only the remaining work under a new ID.
+
+<a id="run-010a"></a>
+
+### RUN-010a · 2026-12-28 · P10 development feedback
+
+- The first B06 timing fixture delayed only workflow lookups. The final version uses the same service-delay function in all modes and pins the advertised language per configuration. Discarded the earlier timing comparison. See the [corrected measurements](examples/workflow-comparison.md).
+
+- The initial paired-worker checks found a reserved Rhai function name. The tested surface uses `tool`. The two-edit terminal fixture exposed another parser restriction. The field `"new"` must be quoted. The corrected examples and the malformed-script cases exercise both decisions.
+- The first 24-case debug phase suite passed. A separate review identified a policy gap for rules scoped to the workflow origin. The scoped workspace now enforces both the underlying origin and workflow selectors. All 12 terminal cases passed with the interpreter enabled, including the two origin-specific denials and a forced owner exit in each language.
+- Source and syntax tree checks, strict allowlisting and process worker slots were added during review. The focused tests passed with and without the interpreter. The first workspace sweep passed 71 tests before adding the published-example check.
+
 <a id="run-009"></a>
 
 ### RUN-009 · 2026-12-27 · P09 standalone exit

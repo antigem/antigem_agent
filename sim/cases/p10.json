@@ -1,0 +1,6 @@
+[
+ {"id":"workflow-corpus","phase":"P10","revision":1,"tags":["A05","A20","B06"],"requires":["first-turn","tool-projection","mcp-live-change"],"expect":{"modes":3,"workloads":5,"duplicateWrites":0}},
+ {"id":"workflow-limits","phase":"P10","revision":1,"tags":["quick","A20","A23"],"requires":["refuse","capacity-race"],"expect":{"nestedEffects":0}},
+ {"id":"workflow-recovery","phase":"P10","revision":1,"tags":["A05","A17","A20","B06"],"requires":["crash-after-write","workflow-limits"],"expect":{"firstWrite":1,"repeatedWrites":0}},
+ {"id":"workflow-pressure","phase":"P10","revision":1,"tags":["A23","A20","B06","cold-budget"],"requires":["workflow-corpus","workflow-recovery"],"expect":{"peakMiB":128,"released":true}}
+]

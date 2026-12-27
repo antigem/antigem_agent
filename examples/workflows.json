@@ -1,0 +1,29 @@
+{
+  "default": {"mode":"native"},
+  "models": {
+    "fixture": {
+      "mode":"hybrid",
+      "languages":["structured"],
+      "direct":["ask_user","read_file","search"],
+      "tools":["read_file","search","list_files"],
+      "writes":false,
+      "external":false,
+      "forward_data":false,
+      "limits":{
+        "source_bytes":16384,
+        "compiled_nodes":1024,
+        "operations":100000,
+        "steps":30,
+        "parallel":4,
+        "active_ms":60000,
+        "approval_ms":60000,
+        "data_bytes":4194304,
+        "result_bytes":16384,
+        "depth":16,
+        "variables":32,
+        "string_bytes":8192,
+        "items":64
+      }
+    }
+  }
+}

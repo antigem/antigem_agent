@@ -225,6 +225,15 @@ impl Root {
             private,
         })
     }
+    pub fn try_clone(&self) -> Result<Self> {
+        Ok(Self {
+            dir: self.dir.try_clone().map_err(|_| Error::Storage)?,
+            path: self.path.clone(),
+            identity: self.identity.clone(),
+            privacy: self.privacy.clone(),
+            private: self.private.clone(),
+        })
+    }
     pub fn protect(&mut self, names: &[String]) -> Result<()> {
         if self.private.len() + names.len() > 128
             || names

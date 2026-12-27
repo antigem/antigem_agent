@@ -120,6 +120,9 @@ pub fn sessions(args: &[String]) -> Result<()> {
             attach(id)?.binding(),
             &RequestId::new(job)?,
         )?),
+        [op, id, key] if op == "workflow" => {
+            print_json(&attach(id)?.workflow(&RequestId::new(key)?)?)
+        }
         [op, id] if op == "export" => attach(id)?.export(io::stdout().lock()),
         [op, id] if op == "fork" => print_json(
             &attach(id)?

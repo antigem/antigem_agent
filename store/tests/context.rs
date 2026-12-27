@@ -556,7 +556,7 @@ fn long_chat_diff_expansion_and_legacy_event_index() {
     assert_eq!(pool.stats().current, 0);
     let sql = rusqlite::Connection::open(h._dir.path().join("agent.sqlite")).unwrap();
     sql.execute_batch(
-        "DROP TRIGGER remove_session_memory; DROP INDEX messages_seq;
+        "DROP TABLE flow_steps; DROP TABLE flow_runs; DROP TRIGGER remove_session_memory; DROP INDEX messages_seq;
         DROP TABLE memory_seen; DROP TABLE memory_proposals; DROP TABLE memory_terms;
         DROP TABLE memory_entries; DROP TABLE memory_host; DROP TABLE summaries;
         DROP TABLE context_state; DROP TABLE context_calls; DROP TABLE context_turns;

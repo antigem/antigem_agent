@@ -187,3 +187,69 @@ fn retries_fence_old_frames_and_uploaded_attempts() {
     assert!(s.retry(&retry, now).is_err());
     s.fail(Error::DeliveryUnknown, now).unwrap();
 }
+
+#[test]
+fn workflow_steps_have_distinct_owner_decisions_and_expiry() {
+    let (mut s, owner, cmd) = setup(131072);
+    let mut now = Clock::default();
+    let receipt = s.submit(&owner, &cmd, now).unwrap();
+    s.expose(vec!["execute_workflow".into()], vec![]).unwrap();
+    let attempt = s.dispatch(now).unwrap();
+    let mut command = call();
+    command.name = "execute_workflow".into();
+    s.receive(&attempt, Frame::Calls(vec![command.clone()]), now)
+        .unwrap();
+    s.review(&mut Approval, now).unwrap();
+    let State::Waiting(parent) = s.state() else {
+        panic!()
+    };
+    let cmd = Command {
+        client_request_id: RequestId::new("allow").unwrap(),
+        action: Action::Decide {
+            run_id: receipt.run_id,
+            decision_id: parent.clone(),
+            allow: true,
+        },
+        ..cmd
+    };
+    s.submit(&owner, &cmd, now).unwrap();
+    let permit = s.begin(now).unwrap();
+    let mut steps = steps::Steps::start(&permit, 5, 30, now).unwrap();
+    assert!(steps.inspect(1, &command, &mut Approval, now).is_err());
+    let first = steps.inspect(1, &call(), &mut Approval, now).unwrap();
+    let old = first.decision().clone();
+    assert!(matches!(
+        first.authorize(&owner, Some((&parent, true)), now),
+        Err(Error::Denied)
+    ));
+    assert!(steps.inspect(1, &call(), &mut Approval, now).is_err());
+    let second = steps.inspect(2, &call(), &mut Approval, now).unwrap();
+    assert_ne!(second.decision(), &old);
+    assert!(matches!(
+        second.authorize(&owner, Some((&old, true)), now),
+        Err(Error::Denied)
+    ));
+    let third = steps.inspect(3, &call(), &mut Approval, now).unwrap();
+    let token = third.decision().clone();
+    assert!(matches!(
+        third.authorize(
+            &ActorId::new("unrelated").unwrap(),
+            Some((&token, true)),
+            now
+        ),
+        Err(Error::WrongBinding)
+    ));
+    let fourth = steps.inspect(4, &call(), &mut Approval, now).unwrap();
+    let token = fourth.decision().clone();
+    now.advance(30);
+    assert!(matches!(
+        fourth.authorize(&owner, Some((&token, true)), now),
+        Err(Error::Expired)
+    ));
+    let fifth = steps.inspect(5, &call(), &mut Approval, now).unwrap();
+    let token = fifth.decision().clone();
+    let scoped = fifth.authorize(&owner, Some((&token, true)), now).unwrap();
+    assert!(scoped.permit().approved(now));
+    assert_ne!(scoped.permit().effect(), permit.effect());
+    assert!(steps.inspect(6, &call(), &mut Approval, now).is_err());
+}

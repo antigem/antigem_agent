@@ -219,13 +219,13 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P09**. Implement [workflow limits](docs/05-tools.md).
 
-- [ ] **P10.1** Prototype a restricted embedded Rhai engine and a small structured alternative against a shared corpus. Start with read-only, bounded workflows and a synthetic tool registry.
-- [ ] **P10.2** Add execution limits, cancellation, step receipts, typed transformations and bounded parallelism. Gate writes on ordinary per-step authorization. Keep schema and examples short.
-- [ ] **P10.3** Measure output correctness, invalid syntax, startup, binary growth, data movement, cost and retries. Keep Native as the fallback where actual model reliability is unknown.
+- [x] **P10.1** Prototype a restricted embedded Rhai engine and a small structured alternative against a shared corpus. Start with read-only, bounded workflows and a synthetic tool registry.
+- [x] **P10.2** Add execution limits, cancellation, step receipts, typed transformations and bounded parallelism. Gate writes on ordinary per-step authorization. Keep schema and examples short.
+- [x] **P10.3** Measure output correctness, invalid syntax, startup, binary growth, data movement, cost and retries. Keep Native as the fallback where actual model reliability is unknown.
 
-- [ ] **P10.T · Offline check** — Replay fixed Native, Code and Hybrid call plans over the same data. Compare results, model requests and side effects. Inject bad syntax, recursion, limit exhaustion and a denied step after a successful write.
+- [x] **P10.T · Offline check** — Replay fixed Native, Code and Hybrid call plans over the same data. Compare results, model requests and side effects. Inject bad syntax, recursion, limit exhaustion and a denied step after a successful write.
 
-- [ ] **P10.E · Exit review** — A05, A20 and B06. No bypass or duplicate side effect. **Recovery**. Native mode remains usable with the interpreter compiled out.
+- [x] **P10.E · Exit review** — A05, A20 and B06. No bypass or duplicate side effect. **Recovery**. Native mode remains usable with the interpreter compiled out.
 
 <a id="p11"></a>
 

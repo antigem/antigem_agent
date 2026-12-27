@@ -55,20 +55,14 @@ For huge pictures, offer downsample, crop or tile preview. Use host image codecs
 
 Ordinary calls are the baseline. In **Code** mode expose workflow tools plus essential discovery and user interaction. **Hybrid** keeps frequent direct calls beside a single workflow entry. A user can lock any mode per model. Start with Native and enable Hybrid by default only for model/host combinations where measurements justify it.
 
-A workflow combines discovery results, data selection and calls in one model response. Individual service calls and billable operations still count. Example of proposed Rhai input using a previously authorized symbol and a read-only search:
+The [workflow guide](workflows.md) covers the standalone policy, structured plans, tested Rhai subset and step recovery. A workflow combines discovery results, data selection and calls in one model response. Individual service calls and billable operations still count. For a local example compare [structured search](../examples/workflow-search.json) with [the matching script](../examples/workflow-search.rhai).
 
 ```rhai
-let hits = call("workspace.search", #{ text: "SessionId", limit: 30 });
-let paths = [];
-for hit in hits.matches {
-    if hit.path.ends_with(".rs") && !paths.contains(hit.path) {
-        paths.push(hit.path);
-    }
-}
-return paths;
+let hits = tool("search", #{text: "SessionId", limit: 30});
+let rows = get(hits, "/matches");
+let rust = suffix(rows, "path", ".rs");
+return unique(project(rust, "path"));
 ```
-
-This is illustrative syntax. Pin and test the actual standard library and exposed functions before publishing examples. Keep error reporting small, attach source spans and return work already completed. Use a built-in Rust operation for expensive transforms. Compare against a bounded structured JSON plan with typed filters and conditions if models produce invalid scripts.
 
 ### Runtime limits
 

@@ -13,6 +13,7 @@ pub mod knowledge;
 pub mod recall;
 mod recovery;
 mod session;
+pub mod workflow;
 use antigem_contract::*;
 use antigem_engine::budget::{Budget, Kind, Lease, MIB, Settings};
 pub use artifact::*;
@@ -28,7 +29,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA: u32 = 5;
+pub const SCHEMA: u32 = 6;
 pub(crate) trait Sql<T> {
     fn sql(self) -> Result<T>;
 }
@@ -125,6 +126,9 @@ fn migrate(conn: &mut Connection) -> Result<()> {
     if version < 5 {
         tx.execute_batch(include_str!("context.sql")).sql()?;
         context::index_existing(&tx)?;
+    }
+    if version < 6 {
+        tx.execute_batch(workflow::MIGRATE).sql()?;
     }
     tx.commit().sql()
 }

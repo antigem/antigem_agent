@@ -1,0 +1,16 @@
+{
+  "language":"structured",
+  "workflow_id":"session-references",
+  "steps":[
+    {"op":"call","tool":"search","args":{"text":"SessionId","limit":30},"as":"hits"}
+  ],
+  "output":{
+    "$":"hits",
+    "path":"/matches",
+    "pipe":[
+      {"op":"suffix","key":"path","suffix":".rs"},
+      {"op":"project","key":"path"},
+      {"op":"unique"}
+    ]
+  }
+}

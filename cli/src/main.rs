@@ -92,7 +92,7 @@ fn replay(input: Recording) -> Result<()> {
 
 fn run() -> Result<()> {
     let mut args = std::env::args().skip(1).collect::<Vec<_>>();
-    let (mut media, mut side, mut mcp) = (None, None, None);
+    let (mut media, mut side, mut mcp, mut workflows) = (None, None, None, None);
     if matches!(
         args.first().map(String::as_str),
         Some("code" | "resume" | "chat")
@@ -101,6 +101,7 @@ fn run() -> Result<()> {
             let selected = match args[args.len() - 2].as_str() {
                 "--images" if args[0] != "chat" => &mut media,
                 "--side" => &mut side,
+                "--workflows" if args[0] != "chat" => &mut workflows,
                 "--mcp" if args[0] != "chat" => &mut mcp,
                 _ => break,
             };
@@ -114,7 +115,7 @@ fn run() -> Result<()> {
     #[cfg(not(feature = "network"))]
     let _ = side;
     #[cfg(not(all(feature = "network", target_os = "linux")))]
-    let _ = (media, mcp);
+    let _ = (media, mcp, workflows);
     match args.first().map(String::as_str) {
         None | Some("--help" | "-h") => println!(
             "AntiGem Agent\n  antigem replay < recording.json   Offline event replay, all effects disabled
@@ -127,12 +128,12 @@ fn run() -> Result<()> {
   antigem recovery PROFILE interactive|no_retries|slow_reasoning
   antigem preview PROFILE [ONE_REQUEST_RULE] < message.txt
   antigem decode PROFILE < response.sse
-  antigem code PROFILE ROOT [PRIVATE [POLICY]] [--images MEDIA_PROFILE] [--side PROFILE] [--mcp FILE]   Linux, review each send and effect
+  antigem code PROFILE ROOT [PRIVATE [POLICY]] [--images MEDIA_PROFILE] [--side PROFILE] [--mcp FILE] [--workflows FILE]   Linux, review each send and effect
   antigem policy preset|capabilities|digest|check ...    Linux jobs build
-  antigem resume PRIVATE ID PROFILE ROOT [POLICY] [--images MEDIA_PROFILE] [--side PROFILE] [--mcp FILE]
+  antigem resume PRIVATE ID PROFILE ROOT [POLICY] [--images MEDIA_PROFILE] [--side PROFILE] [--mcp FILE] [--workflows FILE]
   antigem media new|import|mask|thumbnail|preview|save|release|plan|run|receipt|poll PRIVATE ...
   antigem catalog search|info|models|profile|plugins|license|inspect|install|rollback ...
-  antigem sessions PRIVATE list|inspect|history|event|export|fork|delete|resolve|collect|check ...
+  antigem sessions PRIVATE list|inspect|history|event|workflow|export|fork|delete|resolve|collect|check ...
   antigem memory PRIVATE ID settings|configure|review|add|correct|show|list|search|forget|compact|snapshot|export ...
   antigem resources PRIVATE show|preset|set|reset ...
   antigem chat PROFILE [--side PROFILE]   Requires network build, terminal and explicit authorization"
@@ -141,7 +142,7 @@ fn run() -> Result<()> {
         #[cfg(feature="network")]
         Some("chat") if (2..=3).contains(&args.len())=>live::chat(&args[1],args.get(2).map(String::as_str),side.as_deref())?,
         #[cfg(all(feature="network",target_os="linux"))]
-        Some("code") if (3..=5).contains(&args.len())=>code::open(&args[1],&args[2],args.get(3).map(String::as_str),args.get(4).map(String::as_str),code::Extensions{images:media,side,mcp})?,
+        Some("code") if (3..=5).contains(&args.len())=>code::open(&args[1],&args[2],args.get(3).map(String::as_str),args.get(4).map(String::as_str),code::Extensions{images:media,side,mcp,workflows})?,
         #[cfg(all(feature="jobs",target_os="linux"))]
         Some("policy")=>policy::run(&args[1..])?,
         #[cfg(feature="media")] Some("media")=>media::run(&args[1..])?,
@@ -150,7 +151,7 @@ fn run() -> Result<()> {
         Some("memory")=>memory::run(&args[1..])?,
         Some("resources")=>database::resources(&args[1..])?,
         #[cfg(all(feature="network",target_os="linux"))]
-        Some("resume") if (5..=6).contains(&args.len())=>code::resume(&args[1],&args[2],&args[3],&args[4],args.get(5).map(String::as_str),code::Extensions{images:media,side,mcp})?,
+        Some("resume") if (5..=6).contains(&args.len())=>code::resume(&args[1],&args[2],&args[3],&args[4],args.get(5).map(String::as_str),code::Extensions{images:media,side,mcp,workflows})?,
         Some("replay") if args.len() == 1 => {
             eprintln!("Ready for offline replay");
             let mut input = Vec::new();
