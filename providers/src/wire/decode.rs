@@ -26,6 +26,7 @@ struct Block {
     arguments_done: bool,
 }
 struct Stream {
+    client_search: bool,
     prior_calls: usize,
     limits: antigem_engine::budget::Provider,
     left: usize,
@@ -107,6 +108,7 @@ impl Decoder {
             route: route.clone(),
             chat: inner,
             state: Stream {
+                client_search: route.client_search,
                 prior_calls: 0,
                 limits,
                 left: max.min(limits.max_response_bytes as usize),
@@ -636,6 +638,10 @@ impl Stream {
             if !block.ended
                 || block.item["id"] != item["id"]
                 || block.item["type"] != item["type"]
+                || item["type"] == "tool_search_call"
+                    && (block.item["arguments"] != item["arguments"]
+                        || block.item["call_id"] != item["call_id"]
+                        || block.item["execution"] != item["execution"])
                 || item["type"] == "function_call"
                     && (block.item["arguments"] != item["arguments"]
                         || block.item["call_id"] != item["call_id"]
@@ -671,7 +677,17 @@ impl Stream {
                         }
                     }
                 }
+                Some("tool_search_call") if self.client_search && item["execution"] == "client" => {
+                    self.add_call(
+                        &field(item, "call_id")?,
+                        NATIVE_SEARCH,
+                        item["arguments"].clone(),
+                    )?;
+                }
                 Some("function_call") => {
+                    if item["name"] == NATIVE_SEARCH {
+                        return Err(Error::Denied);
+                    }
                     self.add_call(
                         &field(item, "call_id")?,
                         &field(item, "name")?,
@@ -698,7 +714,7 @@ impl Stream {
                 output: required(u, "output_tokens")?,
                 cached: num(&u["input_tokens_details"], "cached_tokens")?,
                 reasoning: num(&u["output_tokens_details"], "reasoning_tokens")?,
-                cache_write: 0,
+                cache_write: num(&u["input_tokens_details"], "cache_write_tokens")?,
             })?;
         }
         self.done = true;

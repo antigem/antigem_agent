@@ -205,13 +205,13 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P05 and P06**. Implement [MCP and prefix management](docs/04-mcp-cache.md).
 
-- [ ] **P09.1** Separate catalog data, transport readiness, session exposure and current authorization. Start with a deterministic fake server. Add approved stdio and HTTP transports with revision-specific negotiation, auth and resource limits.
-- [ ] **P09.2** Implement eager and on-demand discovery, search, description and versioned invocation. Add live notification handling, refresh coalescing, resource and prompt grants, reconnect and stale-state handling.
-- [ ] **P09.3** Compare stable portable discovery to native search and eager schemas. Surface the first changed prefix segment and reported cache usage.
+- [x] **P09.1** Separate catalog data, transport readiness, session exposure and current authorization. Start with a deterministic fake server. Add approved stdio and HTTP transports with revision-specific negotiation, auth and resource limits.
+- [x] **P09.2** Implement eager and on-demand discovery, search, description and versioned invocation. Add live notification handling, refresh coalescing, resource and prompt grants, reconnect and stale-state handling.
+- [x] **P09.3** Compare stable portable discovery to native search and eager schemas. Surface the first changed prefix segment and reported cache usage.
 
-- [ ] **P09.T · Offline check** — Connect fake paginated MCP peers. Add Notes and revoke Deploy mid-stream. Delay an old refresh, disconnect and reconnect. Compare actual outgoing prefix bytes and verify the old call cannot run. Label simulated cache counters explicitly.
+- [x] **P09.T · Offline check** — Connect fake paginated MCP peers. Add Notes and revoke Deploy mid-stream. Delay an old refresh, disconnect and reconnect. Compare actual outgoing prefix bytes and verify the old call cannot run. Label simulated cache counters explicitly.
 
-- [ ] **P09.E · Exit review** — A08 and B04–B05. Revocation during streaming prevents dispatch. Disconnected tools cannot fake availability. **Recovery**. Disable the affected connection or revert its exposure to explicit user-selected schemas.
+- [x] **P09.E · Exit review** — A08 and B04–B05. Revocation during streaming prevents dispatch. Disconnected tools cannot fake availability. **Recovery**. Disable the affected connection or revert its exposure to explicit user-selected schemas.
 
 <a id="p10"></a>
 

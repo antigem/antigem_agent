@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-27 · P08 standalone accepted**
+**2026-12-27 · P09 standalone accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **9 / 21** for standalone scope |
-| Local phase commits | **9** phase completions plus one P00 design addendum. Owner handles all pushes. |
-| Numbered work steps completed | **29 / 66** |
-| Implementation and release steps after P00 | **25 / 62** |
-| Offline checks | P00 design documented. **8 / 20** executable phase checks passed. |
+| Phases accepted | **10 / 21** for standalone scope |
+| Local phase commits | **10** phase completions plus one P00 design addendum. Owner handles all pushes. |
+| Numbered work steps completed | **32 / 66** |
+| Implementation and release steps after P00 | **28 / 62** |
+| Offline checks | P00 design documented. **9 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P09.1 · Separate MCP catalog, connection state, session exposure and current authorization with a paginated synthetic peer.
+**Next** — P10.1 · Implement separately selectable Native, Code and Hybrid workflow surfaces.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -36,7 +36,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P06](ROADMAP.md#p06) | Hooks, commands and jobs | 3/3 | [Passed](evidence.md#run-006) | Reviewed | Accepted |
 | [P07](ROADMAP.md#p07) | Image input, generation and editing | 3/3 | [Passed](evidence.md#run-007) | Reviewed | Accepted |
 | [P08](ROADMAP.md#p08) | Memory, context and /btw | 3/3 | [Passed](evidence.md#run-008) | Reviewed | Accepted |
-| [P09](ROADMAP.md#p09) | Live MCP and cache behavior | 0/3 | Pending | Open | Planned |
+| [P09](ROADMAP.md#p09) | Live MCP and cache behavior | 3/3 | [Passed](evidence.md#run-009) | Reviewed | Accepted |
 | [P10](ROADMAP.md#p10) | Code and Hybrid modes | 0/3 | Pending | Open | Planned |
 | [P11](ROADMAP.md#p11) | Skills and plugin imports | 0/3 | Pending | Open | Planned |
 | [P12](ROADMAP.md#p12) | Rust children and coordinator | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,19 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-27 · P09 standalone accepted
+
+- **Completed** — P09.1, P09.2, P09.3, P09.T, P09.E (0/3 to 3/3). Added an optional [MCP client](docs/mcp-client.md), private HTTP and Linux stdio connections, modern and legacy negotiation, bearer and pre-registered OAuth support, catalog refresh, versioned tool dispatch, resource and prompt grants, portable, eager and client search, and byte-level prefix reports.
+- **Evidence** — [RUN-009](evidence.md#run-009). Scripted peers and fixtures only. The supported schema subset, OAuth restrictions, transport scope and disabled callbacks are listed in the client guide. No vendor login, third-party service, real cache behavior, external process sandbox or device result is claimed.
+- **Recovery** — Revoke the affected service, then reconnect and review fresh descriptors. For a model with unreliable search, select explicit eager definitions. Reconcile an uncertain effect at the service before any retry.
+- **Local commit** — `P09: Add live MCP discovery, scoped transports and prefix inspection`. No push.
+- **Next** — P10.1 · Implement separately selectable Native, Code and Hybrid workflow surfaces.
+
+### 2026-12-27 · P09 development checks
+
+- **Work** — Added the optional `mcp` crate, transport policy, Linux program verification, request exposure, Responses client tool search, the CLI connection controls, MCP fixtures and local terminal harness. [RUN-009a](evidence.md#run-009a) records development feedback.
+- **Pending at this point** — Finish optimized simulations, cumulative regressions, documentation and exit review before the P09 local commit. If interrupted, check the live checkout and rerun outstanding verifications. No real provider, browser, account or device is required.
 
 ### 2026-12-27 · P08 standalone accepted
 

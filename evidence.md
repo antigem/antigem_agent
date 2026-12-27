@@ -6,6 +6,33 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-009"></a>
+
+### RUN-009 · 2026-12-27 · P09 standalone exit
+
+**Passed offline** on Linux x86_64 with Rust 1.97.0, working tree for `P09: Add live MCP discovery, scoped transports and prefix inspection`. Added an optional [MCP client](docs/mcp-client.md), private HTTP and Linux stdio connections, modern and legacy negotiation, bearer and pre-registered OAuth support, catalog refresh, versioned tool dispatch, resource and prompt grants, portable, eager and client search, and byte-level prefix reports.
+
+- The locked offline workspace passed 63 tests plus documentation targets. Formatting, all-target checks, strict Clippy, Rustdoc, separate CLI feature checks and MCP tests with transports on and off passed. Release simulations passed 26/26 for P09, 60/60 cumulative and 63/63 with stress. The six P09 cases passed 30 additional executions. Verified cleanup, zero external attempts and report privacy. [Development feedback](#run-009a).
+- A05, A08, A21, A22. Confirmed stdio, JSON and fragmented SSE, paginated discovery, subscription identity, revision-specific fallback, process loss and credential expiry. The synthetic OAuth client rejected excess scope and wrong issuer without a token request. Reconnection required fresh discovery. Revocation before dispatch sent zero calls. A lost or unsafe write response stayed uncertain. A test paused dispatch until after the approval expiry and confirmed zero uploads. All nine terminal variants passed, including alias denial, live revocation, stale restart and an image converted to a private artifact. File, credential, jobs, media, side, policy, catalog and 336 malformed-input regressions passed.
+- B04 and B05. The 1,000-tool case paged four services 32 times, kept the portable model request at 2,237 bytes, and coalesced 100 change notifications into one eight-page refresh. Five interleaved Linux runs observed 14,356 KiB maximum VmHWM for discovery, 12,840 KiB for prefix comparison and 11,876 KiB for live changes. The range for 50 searches was 273–650 µs with a median of 300.5 µs. The 240,000-byte history preserved the portable request across a late Deploy removal and Notes addition. The delayed call made zero Deploy operations and one authorized Notes read. Compared eager, native and portable requests and reported synthetic cache counters separately. No production cache hits were inferred.
+- A23 and B11. The updated optimized binary ran 15 matched B11 processes with settled medians of 12,380, 12,308 and 12,176 KiB for 1K, 100K and 1M messages. The maximum Linux process peak was 12,504 KiB. Tracked capacity peaked at 13,127,158 bytes with no outstanding leases on close.
+- The Linux CLI measured 11,734,056 bytes without MCP and 13,901,224 bytes with it. The completed-replay median readiness across 11 samples was 1,108 µs, one thread at readiness. The dependency tree confirmed the optional client was absent when disabled. Android API 24 probes linked with 16 KiB alignment. Lean and portable CLI sizes were 3,759,300 and 5,841,364 bytes for ARMv7, 4,965,216 and 8,160,008 for ARM64 and 5,320,552 and 8,882,248 for x86_64. No install or device run.
+
+**Limits** — Scripted peers and fixtures only. The supported schema subset, OAuth restrictions, transport scope and disabled callbacks are listed in the client guide. No vendor login, third-party service, real cache behavior, external process sandbox or device result is claimed.
+
+**Recovery** — Revoke the affected service, then reconnect and review fresh descriptors. For a model with unreliable search, select explicit eager definitions. Reconcile an uncertain effect at the service before any retry.
+
+<a id="run-009a"></a>
+
+### RUN-009a · 2026-12-27 · P09 development feedback
+
+- A bound test initially used 99,999, which failed u16 decoding before limit validation. Separate cases now cover the overflow and the above-limit value 4,097. The final verification repeated the entire optimized release after adding deadline checks at the actual upload boundary and conservative recovery for a filtered write reply.
+
+- Injected-peer tests passed before external transport integration. Checked modern discovery, legacy initialization, authorization and version errors, dynamic grants, repeated cursors, invalid schemas and denial both before and after the upload boundary.
+- The first combined debug build after moving program verification failed because the P06 monitor inherited imports from its parent. It now imports its own descriptor flags. The combined build and the six individual debug MCP simulations passed.
+- The CLI harness used separate synthetic MCP and model servers. Portable, eager, lazy and Responses client search each made one operation. A denial on the resolved alias and a revocation while waiting for approval each resulted in zero MCP operations. Killing the process after a search result and reopening it without MCP retired the prior authorization without replay.
+- The OAuth simulation rejected an issuer mismatch and excess scope without a token exchange. Its one valid, pre-registered client used a loopback callback. Expiry invalidated the pending operation. These are local protocol checks only.
+
 <a id="run-008"></a>
 
 ### RUN-008 · 2026-12-27 · P08 standalone exit

@@ -27,6 +27,7 @@ pub enum Kind {
     Media,
     Queue,
     Cache,
+    Discovery,
 }
 #[derive(Debug, Default, Clone, Serialize)]
 pub struct Stats {
@@ -144,6 +145,7 @@ impl State {
             Kind::Control => p.control_reserve_mib * MIB,
             Kind::Sqlite => (p.sqlite.cache_total_mib + p.sqlite.mapped_mib) * MIB,
             Kind::Job => p.tools.job_buffers_mib * MIB,
+            Kind::Discovery => p.context.schema_cache_mib * MIB,
             Kind::Inactive => p.inactive_total_mib * MIB,
             _ => (p.budget_mib - p.control_reserve_mib) * MIB,
         }

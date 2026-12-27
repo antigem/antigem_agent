@@ -644,6 +644,8 @@ impl Tools for Workspace {
 /// tool policy has inspected the model arguments. Confirmation remains owned
 /// by the session. The reviewer is consumed at the effect boundary.
 pub struct ServiceReview {
+    origin: String,
+    resolved: Option<Proposal>,
     proposal: Proposal,
     preview: Option<String>,
     approval_ms: u64,
@@ -688,8 +690,18 @@ impl Tools for ServiceReview {
                 "Deny"
             }
             .into(),
-            rules: a.rules.clone(),
-            hooks: a.hooks.clone(),
+            rules: a
+                .rules
+                .iter()
+                .chain(self.resolved.iter().flat_map(|p| p.audit().rules.iter()))
+                .cloned()
+                .collect(),
+            hooks: a
+                .hooks
+                .iter()
+                .chain(self.resolved.iter().flat_map(|p| p.audit().hooks.iter()))
+                .cloned()
+                .collect(),
             changed: a.changed,
             reason: a.reason.into(),
         })
@@ -697,15 +709,70 @@ impl Tools for ServiceReview {
 }
 impl Workspace {
     pub fn review_service(&mut self, call: &Call, now: Clock) -> Result<ServiceReview> {
-        let proposal = self.gate.review(&self.principal(), call, now.unix_ms)?;
+        self.review_service_from(call, "native", now)
+    }
+    pub fn review_service_from(
+        &mut self,
+        call: &Call,
+        origin: &str,
+        now: Clock,
+    ) -> Result<ServiceReview> {
+        let mut principal = self.principal();
+        principal.origin = origin.to_owned();
+        let proposal = self.gate.review(&principal, call, now.unix_ms)?;
         if proposal.decision() != Decision::Ask || self.cancel.load(Ordering::Acquire) {
             return Err(Error::Denied);
         }
         Ok(ServiceReview {
+            origin: origin.into(),
+            resolved: None,
             proposal,
             preview: None,
             approval_ms: self.approval_ms(),
         })
+    }
+    /// A generic caller must pass policy twice, once as the visible function
+    /// and once with the final alias and flat, validated remote arguments.
+    pub fn resolve_service(
+        &mut self,
+        review: &mut ServiceReview,
+        call: &Call,
+        now: Clock,
+    ) -> Result<()> {
+        if review.proposal.call().id != call.id || review.resolved.is_some() {
+            return Err(Error::WrongBinding);
+        }
+        if review.proposal.call() == call {
+            return Ok(());
+        }
+        let mut principal = self.principal();
+        principal.origin = review.origin.clone();
+        let proposal = self.gate.review(&principal, call, now.unix_ms)?;
+        if proposal.decision() != Decision::Ask || proposal.call() != call {
+            return Err(Error::Denied);
+        }
+        review.resolved = Some(proposal);
+        Ok(())
+    }
+    pub fn filter_service(
+        &self,
+        origin: &str,
+        call: &Call,
+        text: &str,
+        success: bool,
+    ) -> Result<String> {
+        let mut who = self.principal();
+        who.origin = origin.into();
+        self.gate.filter(
+            if success {
+                Trigger::PostTool
+            } else {
+                Trigger::ToolFailure
+            },
+            &who,
+            call,
+            text,
+        )
     }
     pub fn authorize_service(
         &mut self,
@@ -721,9 +788,16 @@ impl Workspace {
             return Err(Error::Denied);
         }
         self.root.recheck()?;
+        let mut who = self.principal();
+        who.origin = review.origin;
+        if let Some(resolved) = review.resolved {
+            let original = resolved.original().clone();
+            self.gate
+                .authorize(resolved, &who, &original, permit.approved(now), now.unix_ms)?;
+        }
         self.gate.authorize(
             review.proposal,
-            &self.principal(),
+            &who,
             permit.call(),
             permit.approved(now),
             now.unix_ms,

@@ -1,4 +1,5 @@
 use super::*;
+use rustix::fs::{self, OFlags as O};
 use rustix::{
     event::{PollFd, PollFlags, Timespec, poll},
     process::{self, Pid, Signal},

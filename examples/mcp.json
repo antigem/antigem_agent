@@ -1,0 +1,42 @@
+{
+  "servers": [
+    {
+      "id": "notes",
+      "label": "Project notes",
+      "endpoint": {
+        "kind": "http",
+        "url": "https://notes.example.invalid/mcp",
+        "bearer": true
+      },
+      "connect": "disabled",
+      "exposure": "portable",
+      "protocol": "auto",
+      "notifications": true,
+      "grants": {
+        "tools": {
+          "lookup": {
+            "alias": "mcp_notes_lookup",
+            "effect": "read",
+            "pinned": true,
+            "restrict": {"collection": "project"},
+            "headers": ["Region"]
+          }
+        },
+        "resources": ["notes://project/index"],
+        "prompts": ["summarize"]
+      },
+      "limits": {
+        "descriptors": 256,
+        "pages": 16,
+        "response_bytes": 262144,
+        "result_bytes": 32768,
+        "schema_depth": 12,
+        "schema_bytes": 16384,
+        "description_bytes": 1024,
+        "timeout_ms": 15000,
+        "refresh_ms": 30000,
+        "idle_ms": 300000
+      }
+    }
+  ]
+}

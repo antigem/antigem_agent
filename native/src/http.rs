@@ -229,7 +229,14 @@ async fn acquire(p: &Plan, pool: &Pool) -> Result<Connection> {
             return Ok(conn);
         }
     }
-    let uri = destination(p.endpoint())?;
+    connect(dial(p.endpoint(), p.route().private_network).await?, p).await
+}
+pub trait Socket: AsyncRead + AsyncWrite + Unpin + Send {}
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> Socket for T {}
+/// Exact address screening and TLS verification shared by independently
+/// authorized transports. The caller owns endpoint approval and credentials.
+pub async fn dial(endpoint: &str, private_network: bool) -> Result<Box<dyn Socket>> {
+    let uri = destination(endpoint)?;
     let tls = uri.scheme_str() == Some("https");
     let host = uri
         .host()
@@ -243,7 +250,7 @@ async fn acquire(p: &Plan, pool: &Pool) -> Result<Connection> {
         .map_err(|_| Error::InvalidMessage)?
         .take(32)
         .collect::<Vec<_>>();
-    addresses.retain(|a| destination_allowed(host, a.ip(), p.route().private_network));
+    addresses.retain(|a| destination_allowed(host, a.ip(), private_network));
     if addresses.is_empty() {
         return Err(Error::Denied);
     }
@@ -267,9 +274,9 @@ async fn acquire(p: &Plan, pool: &Pool) -> Result<Connection> {
             .connect(name, tcp)
             .await
             .map_err(|_| Error::Denied)?;
-        connect(socket, p).await
+        Ok(Box::new(socket))
     } else {
-        connect(tcp, p).await
+        Ok(Box::new(tcp))
     }
 }
 

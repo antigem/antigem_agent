@@ -9,3 +9,6 @@ pub mod jobs;
 pub mod policy;
 #[cfg(target_os = "linux")]
 pub mod workspace;
+
+#[cfg(all(target_os = "linux", any(feature = "jobs", feature = "http-client")))]
+pub mod program;

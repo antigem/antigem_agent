@@ -140,3 +140,20 @@ Run `cargo build --workspace --locked --offline` before `python3 sim/media_termi
 Run `cargo sim phase P08` for scoped memory, selection, paired side-request isolation and pressure. The `cold-budget` tag runs a case in a fresh copy of the optimized simulator. This avoids inheriting a previous fixture’s intentional pressure hold. The separate `volatile-pressure` case deliberately exhausts ordinary capacity and checks that no side payload is spilled. The long-chat stress case also exercises topic-independent history search, compaction and a real loopback side request in every measured process.
 
 Build the default CLI with `cargo build --workspace --offline --locked` before `python3 sim/side_terminal.py`. This harness uses temporary private databases, synthetic data, a pseudoterminal and a loopback peer. It checks the private input route, an alternate Responses-shaped peer, cancellation, expiry, process death, deliberate selection into main and fork queues, memory proposal approval and refusal, post-consent extraction and explicit summary confirmation. Terminal output is transient in the harness. See [operation and retention boundaries](context-cli.md).
+
+## P09 MCP checks
+
+`cargo sim phase P09` covers six MCP cases and their prerequisites. The [client guide](mcp-client.md) describes the two pinned protocol paths and trust boundaries. The fixtures are independent of any installed MCP server. They use the production validator, session grants, protocol clients and request projection.
+
+| Fixture | Behavior |
+| --- | --- |
+| `mcp-stdio` | Run only this simulator as a digest-pinned helper with a synthetic credential and disposable directory. Test both handshake paths, paginated discovery, notification, cancellation, exit and overlong frame handling. |
+| `mcp-http` | Exercise loopback JSON, fragmented SSE, modern subscription and legacy listener, headers, authentication refusal, session deletion and cancellation. |
+| `mcp-oauth` | Simulate challenge, resource and issuer metadata, public-client login callback, code challenge validation, access-token issuance and expiration. No browser or public authorization service. |
+| `mcp-live-change` | Hold the second Deploy page, pause a streamed call, revoke and connect Notes. The script must make one Notes read and zero Deploy calls. |
+| `mcp-scale` | Four servers and 1,000 visible operations. Record ten search timings, result sizes, discovery calls and tracked allocation. A burst of 100 invalidations triggers one complete refresh. |
+| `mcp-search-prefix` | Compare 240,000 bytes of stable synthetic history, client search, eager schemas, account change, early instruction edit and a compacted source. Report synthetic cache usage separately from observed equality of bytes. |
+
+Run `cargo test -p antigem-mcp --all-features --locked --offline` and repeat with `--no-default-features` for host-transport coverage. Run `python3 -B sim/mcp_terminal.py` after the default CLI build and `cargo sim phase P09`. This last harness launches two different loopback HTTP peers and checks manual approval, both direct and deferred exposure, a policy denial, revocation during approval, process death after a search result, filtered replies after a write and an image artifact.
+
+For a separate Linux B04 and B05 measurement run `python3 -B sim/mcp_bench.py` after building the release simulator. The outer process observes the matching executable's `VmHWM` at five-millisecond intervals across five interleaved rounds. The synthetic search case also records ten individual call timings per round. The measurements stay under `target/mcp-bench.json`. Run it separately from other commands that write `target/sim/case.json`.

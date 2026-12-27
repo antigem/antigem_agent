@@ -1,0 +1,8 @@
+[
+ {"id":"mcp-stdio","phase":"P09","revision":1,"tags":["A08","A21","A23"],"requires":["recording-executor"],"expect":{"handshakes":2,"external":0}},
+ {"id":"mcp-http","phase":"P09","revision":1,"tags":["A08","A21","A22"],"requires":["http-peer"],"expect":{"modern":1,"legacy":1,"fallbackOn401":0}},
+ {"id":"mcp-live-change","phase":"P09","revision":1,"tags":["quick","A05","A08","B05"],"requires":["chat-splits","call-continuation"],"expect":{"deploy":0,"notes":1}},
+ {"id":"mcp-scale","phase":"P09","revision":1,"tags":["A08","A23","B04"],"requires":["tool-projection","catalog"],"expect":{"services":4,"descriptors":1000}},
+ {"id":"mcp-search-prefix","phase":"P09","revision":1,"tags":["A08","B05"],"requires":["mcp-live-change"],"expect":{"tokens":80000,"simulated":true}},
+ {"id":"mcp-oauth","phase":"P09","revision":1,"tags":["A08","A21","A22"],"requires":["mcp-http"],"expect":{"tokenGrants":1,"redirectEscapes":0}}
+]

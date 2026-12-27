@@ -106,3 +106,19 @@ fn exported_profiles_require_new_authority() {
             .success()
     );
 }
+
+#[test]
+fn capability_edits_stay_opt_in() {
+    for (flag, dialect) in [("client_search", "responses"), ("cache_system", "messages")] {
+        assert!(
+            !run(&["set", PROFILE, &format!("/route/{flag}"), "true"], "")
+                .status
+                .success()
+        );
+        let operations = json!([{"op":"replace","path":"/route/dialect","value":dialect},{"op":"replace","path":format!("/route/{flag}"),"value":true}]);
+        let out = run(&["edit", PROFILE], &operations.to_string());
+        assert!(out.status.success());
+        let updated: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(updated["route"][flag], true);
+    }
+}

@@ -1,6 +1,6 @@
 # 04 · MCP changes without unnecessary cache loss
 
-[Overview](../README.md) · [Tool runtime](05-tools.md) · [Protocol roles](10-protocols.md)
+[Overview](../README.md) · [Standalone client](mcp-client.md) · [Tool runtime](05-tools.md) · [Protocol roles](10-protocols.md)
 
 ## The hard case
 

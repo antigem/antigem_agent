@@ -309,6 +309,48 @@ impl<S: SessionStore> Session<S> {
     pub fn cursor(&self) -> u64 {
         self.seq
     }
+    /// Update the next unsent projection. Loaded names have already been
+    /// supplied through an authenticated search result, so they may be
+    /// proposed without repeating their schemas in the prefix. The dispatcher
+    /// rechecks current authority on every proposal.
+    pub fn expose(&mut self, visible: Vec<String>, loaded: Vec<String>) -> Result<()> {
+        let mut run = self.active()?;
+        if run.state != State::Ready {
+            return Err(Error::Busy);
+        }
+        let count = visible.len() + loaded.len();
+        if count > 256
+            || visible
+                .iter()
+                .chain(&loaded)
+                .any(|s| s.is_empty() || s.len() > 128)
+            || visible.iter().chain(&loaded).collect::<BTreeSet<_>>().len() != count
+        {
+            return Err(Error::InvalidMessage);
+        }
+        if run.request.tools == visible && self.tools.iter().eq(visible.iter().chain(&loaded)) {
+            return Ok(());
+        }
+        let pool = self.store.budget();
+        let _scratch = pool.reserve(
+            budget::Kind::Request,
+            Some(&self.binding.session_id),
+            MAX_MESSAGE as u64 * 3,
+        )?;
+        let mut names = visible.clone();
+        names.extend(loaded);
+        Arc::make_mut(&mut run.request).tools = visible;
+        let bytes = encode(run.request.as_ref())?.len();
+        let lease = pool.reserve(
+            budget::Kind::Request,
+            Some(&self.binding.session_id),
+            bytes as u64 * 4 + 8192 + count as u64 * 160,
+        )?;
+        self.tools = names;
+        self.run = Some(run);
+        self.run_lease = Some(lease);
+        Ok(())
+    }
     pub fn proposed(&self) -> Option<&Call> {
         self.run
             .as_ref()

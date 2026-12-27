@@ -307,6 +307,13 @@ impl SqlStore {
         tx.commit().sql()?;
         Ok(next)
     }
+    pub fn revoke_history(&self) -> Result<()> {
+        let tx = self.db.conn().unchecked_transaction().sql()?;
+        self.summary()?;
+        self.cut_history(&tx)?;
+        self.bump_epoch(&tx)?;
+        tx.commit().sql()
+    }
     pub(crate) fn cut_history(&self, tx: &Connection) -> Result<()> {
         tx.execute("INSERT INTO context_state(session,cut,dirty_run) SELECT id,coalesce((SELECT max(position) FROM messages WHERE session=id),0),run FROM sessions WHERE id=? ON CONFLICT(session) DO UPDATE SET cut=excluded.cut,dirty_run=excluded.dirty_run,claim=NULL", [self.id()]).sql()?;
         tx.execute("DELETE FROM summaries WHERE session=?", [self.id()])

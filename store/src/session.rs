@@ -177,6 +177,28 @@ impl SqlStore {
         }
         Ok(summary)
     }
+    /// The exact prior projection is needed to reopen an unsent request.
+    /// The host must re-establish any volatile service authority before use.
+    pub fn unsent_tools(&self) -> Result<Option<Vec<String>>> {
+        if self.summary()?.phase != Phase::Ready {
+            return Ok(None);
+        }
+        let _lease = self.budget().reserve(
+            Kind::Request,
+            Some(&self.binding.session_id),
+            MAX_MESSAGE as u64 * 4,
+        )?;
+        let bytes: Vec<u8> = self
+            .db
+            .conn()
+            .query_row(
+                "SELECT ready FROM sessions WHERE id=? AND generation=? AND phase='ready'",
+                params![self.id(), self.binding.owner_generation],
+                |r| r.get(0),
+            )
+            .sql()?;
+        Ok(Some(decode::<Request>(&bytes)?.tools))
+    }
     pub fn engine(&self, tools: Vec<String>, max_requests: u16) -> Result<Session<Self>> {
         let info = self.summary()?;
         if !matches!(info.phase, Phase::Idle | Phase::Ready) {

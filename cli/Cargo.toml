@@ -10,6 +10,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+antigem-mcp = {workspace=true,features=["transport"],optional=true}
+zeroize = {workspace=true,optional=true}
+base64 = {version="0.22",optional=true}
 antigem-media = { optional = true, workspace = true }
 antigem-store.workspace = true
 console = { optional = true, version = "0.16", default-features = false, features = ["std"] }
@@ -26,7 +29,8 @@ name = "antigem"
 path = "src/main.rs"
 
 [features]
-default = ["network","jobs","media"]
+default = ["network","jobs","media","mcp"]
+mcp = ["network","dep:antigem-mcp","dep:zeroize","dep:base64","dep:rustix"]
 media = ["network","dep:antigem-media"]
 jobs = ["network","antigem-native/jobs","dep:rustix"]
 network = ["dep:console", "dep:tokio", "dep:antigem-native"]

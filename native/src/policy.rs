@@ -572,6 +572,10 @@ impl Gate {
                 }
                 Decision::Ask
             }
+            "search_tools" | "describe_tools" | "call_tool" | "antigem_tool_search" => {
+                Decision::Ask
+            }
+            name if name.starts_with("mcp_") => Decision::Ask,
             "generate_image" | "edit_image" | "view_image" => Decision::Ask,
             "memory_propose" | "memory_correct" | "memory_search" | "memory_get"
             | "search_history" | "get_decisions" | "get_changed_files" | "read_message" => {

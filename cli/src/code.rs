@@ -19,6 +19,10 @@ use std::{
 use tokio::sync::mpsc;
 
 struct Input {
+    #[cfg(feature = "mcp")]
+    mcp: Option<crate::mcp::Connections>,
+    #[cfg(feature = "mcp")]
+    store: Option<SqlStore>,
     panel: crate::side::Panel,
     db: Option<antigem_store::Database>,
     rx: mpsc::Receiver<String>,
@@ -46,6 +50,10 @@ impl Input {
         });
         eprintln!("Use /resources to inspect memory and /reload to apply saved host limits.");
         Self {
+            #[cfg(feature = "mcp")]
+            mcp: None,
+            #[cfg(feature = "mcp")]
+            store: None,
             rx,
             cancel,
             db,
@@ -55,6 +63,12 @@ impl Input {
     fn control(&mut self, value: &str, workspace: &Workspace) -> Result<bool> {
         if self.panel.handle(value) {
             return Ok(true);
+        }
+        #[cfg(feature = "mcp")]
+        if let Some(service) = &self.mcp {
+            if service.control(value, self.store.as_ref())? {
+                return Ok(true);
+            }
         }
         #[cfg(not(feature = "jobs"))]
         let _ = workspace;
@@ -116,6 +130,7 @@ impl Input {
             match self.control(&text, workspace) {
                 Ok(true) => continue,
                 Ok(false) => break text,
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Err(e) => {
                     eprintln!("Control unavailable {e}");
                     continue;
@@ -157,6 +172,8 @@ impl Input {
         } else {
             None
         };
+        #[cfg(feature = "mcp")]
+        let mut timing = antigem_mcp::prefix::Timing::default();
         let outcome = {
             let run = client.run(
                 auth,
@@ -170,6 +187,10 @@ impl Input {
                         Notice::Progress(antigem_providers::recovery::Stage::Upload)
                     ) {
                         budget.dispatch()
+                    }
+                    #[cfg(feature = "mcp")]
+                    if matches!(notice, Notice::Response { .. }) {
+                        timing.received();
                     }
                     observer.apply(session, &notice, now(client))?;
                     if let (Some(store), Notice::Frame(frame)) = (&inspector, &notice) {
@@ -188,7 +209,7 @@ impl Input {
                     result=&mut run=>break result?,
                     text=self.rx.recv(),if !stopping=>{
                         if let Some(value)=text.as_deref(){
-                            match self.control(value,workspace){Ok(true)=>continue,Err(e)=>{eprintln!("Settings unavailable {e}");continue},_=>{}}
+                            match self.control(value,workspace){Ok(true)=>continue,Err(Error::Cancelled)=>{let _=tx.try_send(Control::Cancel);stopping=true;continue},Err(e)=>{eprintln!("Settings unavailable {e}");continue},_=>{}}
                         }
                         let command=match text.as_deref(){
                             None=>{stopping=true;Control::Cancel}
@@ -202,6 +223,10 @@ impl Input {
                 }
             }
         };
+        #[cfg(feature = "mcp")]
+        if self.mcp.is_some() {
+            print_json(&timing.finish(outcome.usage, outcome.cost_micros, false))?;
+        }
         budget.settle(
             if outcome.delivery == antigem_providers::recovery::Delivery::Unsent {
                 Some(0)
@@ -216,15 +241,19 @@ impl Input {
         outcome.error.map_or(Ok(outcome), Err)
     }
 }
+pub struct Extensions {
+    pub images: Option<String>,
+    pub side: Option<String>,
+    pub mcp: Option<String>,
+}
 pub fn open(
     path: &str,
     root: &str,
     private: Option<&str>,
     policy: Option<&str>,
-    images: Option<&str>,
-    side: Option<&str>,
+    extensions: Extensions,
 ) -> Result<()> {
-    launch(path, root, private, None, policy, images, side)
+    launch(path, root, private, None, policy, extensions)
 }
 pub fn resume(
     private: &str,
@@ -232,12 +261,11 @@ pub fn resume(
     path: &str,
     root: &str,
     policy: Option<&str>,
-    images: Option<&str>,
-    side: Option<&str>,
+    extensions: Extensions,
 ) -> Result<()> {
     let store =
         crate::database::open(private)?.attach(&ActorId::new("operator")?, &SessionId::new(id)?)?;
-    launch(path, root, Some(private), Some(store), policy, images, side)
+    launch(path, root, Some(private), Some(store), policy, extensions)
 }
 fn launch(
     path: &str,
@@ -245,9 +273,13 @@ fn launch(
     private: Option<&str>,
     existing: Option<SqlStore>,
     policy: Option<&str>,
-    images: Option<&str>,
-    side: Option<&str>,
+    extensions: Extensions,
 ) -> Result<()> {
+    let Extensions { images, side, mcp } = extensions;
+    let images = images.as_deref();
+    if mcp.is_some() && (!cfg!(feature = "mcp") || private.is_none()) {
+        return Err(Error::Unsupported);
+    }
     if images.is_some() && (private.is_none() || !cfg!(feature = "media")) {
         return Err(Error::Unsupported);
     }
@@ -362,10 +394,20 @@ fn launch(
         if profile.preset == Preset::Coding {
             store.context_tools(&mut registry)?
         }
-        let session = store.engine(registry.into_keys().collect(), 16)?;
+        let names = store
+            .unsent_tools()?
+            .unwrap_or_else(|| registry.into_keys().collect());
+        let session = store.engine(names, 16)?;
         let mut host = Host {
             store: Some(store.clone()),
-            side: side.map(str::to_owned),
+            side,
+            #[cfg(feature = "mcp")]
+            mcp,
+            #[cfg(feature = "mcp")]
+            project: Path::new(root)
+                .canonicalize()
+                .map_err(|_| Error::Unavailable)?,
+
             history: false,
             #[cfg(feature = "media")]
             images,
@@ -395,7 +437,14 @@ fn launch(
     )?;
     let mut host = Host {
         store: None,
-        side: side.map(str::to_owned),
+        side,
+        #[cfg(feature = "mcp")]
+        mcp: None,
+        #[cfg(feature = "mcp")]
+        project: Path::new(root)
+            .canonicalize()
+            .map_err(|_| Error::Unavailable)?,
+
         history: false,
         #[cfg(feature = "media")]
         images: None,
@@ -409,6 +458,10 @@ fn launch(
     tokio::task::LocalSet::new().block_on(&runtime()?, host.turn())
 }
 struct Host<S> {
+    #[cfg(feature = "mcp")]
+    mcp: Option<String>,
+    #[cfg(feature = "mcp")]
+    project: std::path::PathBuf,
     #[cfg(feature = "media")]
     images: Option<crate::media::coding::Tools>,
     store: Option<SqlStore>,
@@ -450,6 +503,25 @@ impl<S: SessionStore> Host<S> {
             .ok_or(Error::CursorGap)
     }
     async fn turn(&mut self) -> Result<()> {
+        #[cfg(feature = "mcp")]
+        let connections = if let Some(path) = &self.mcp {
+            if !self.ws.can_edit() {
+                return Err(Error::Denied);
+            }
+            Some(
+                crate::mcp::Connections::open(
+                    path,
+                    &self.project,
+                    &self.profile,
+                    &self.actor,
+                    self.session.binding(),
+                    &mut self.privacy,
+                )
+                .await?,
+            )
+        } else {
+            None
+        };
         let panel = crate::side::Panel::new(
             &self.profile,
             &self.privacy,
@@ -462,6 +534,11 @@ impl<S: SessionStore> Host<S> {
             self.store.as_ref().map(|s| s.db().clone()),
             panel,
         );
+        #[cfg(feature = "mcp")]
+        {
+            input.mcp = connections;
+            input.store = self.store.clone();
+        }
         let result = self.active_turn(&mut input).await;
         #[cfg(feature = "jobs")]
         for job in self.ws.shutdown_jobs() {
@@ -487,11 +564,23 @@ impl<S: SessionStore> Host<S> {
     }
     async fn active_turn(&mut self, input: &mut Input) -> Result<()> {
         if self.session.state() == State::Ready {
-            if self.profile.route.dialect.caps().continuation
-                && self.session.request().is_some_and(|r| !r.pairs.is_empty())
-            {
+            if self.session.request().is_some_and(|r| {
+                !r.pairs.is_empty()
+                    && (self.profile.route.dialect.caps().continuation
+                        || r.pairs.iter().any(|pair| {
+                            let name = &pair.call.name;
+                            name.starts_with("mcp_")
+                                || matches!(
+                                    name.as_str(),
+                                    "antigem_tool_search"
+                                        | "search_tools"
+                                        | "describe_tools"
+                                        | "call_tool"
+                                )
+                        }))
+            }) {
                 eprintln!(
-                    "The prior provider state is volatile. Begin a new reviewed turn to avoid replaying unsigned tool history."
+                    "The provider or service authorization was volatile. Begin a fresh turn to avoid replaying stale tool history."
                 );
                 let run_id = self.last()?.run_id;
                 self.submit(Action::Stop { run_id })?;
@@ -499,7 +588,7 @@ impl<S: SessionStore> Host<S> {
             }
             let run = self.last()?.run_id;
             eprintln!("Unsent request restored. Review the payload before sending.");
-            return self.drive(input, &run).await;
+            return self.drive_checked(input, run).await;
         }
         if let Some(store) = &self.store {
             let library = store.library(&self.privacy, now(&self.client).unix_ms);
@@ -568,13 +657,14 @@ impl<S: SessionStore> Host<S> {
             input.panel.committed(&text, self.history);
             receipt
         };
-        let result = self.drive(input, &receipt.run_id).await;
+        self.drive_checked(input, receipt.run_id).await
+    }
+    async fn drive_checked(&mut self, input: &mut Input, run_id: RunId) -> Result<()> {
+        let result = self.drive(input, &run_id).await;
         if let Err(e) = result {
             if self.session.state() != State::Finished {
                 if e == Error::Cancelled {
-                    self.submit(Action::Stop {
-                        run_id: receipt.run_id,
-                    })?;
+                    self.submit(Action::Stop { run_id })?;
                 } else {
                     self.session.fail(e, now(&self.client))?;
                 }
@@ -617,6 +707,12 @@ impl<S: SessionStore> Host<S> {
                 text: Some(addition),
             });
         }
+        #[cfg(feature = "mcp")]
+        let mut remote: Option<crate::mcp::Pending> = None;
+        #[cfg(feature = "mcp")]
+        let mut surface = antigem_mcp::catalog::Surface::default();
+        #[cfg(feature = "mcp")]
+        let mut prefix: Option<antigem_mcp::prefix::Prefix> = None;
         let mut continuation = antigem_providers::wire::Continuation::default();
         loop {
             if input.cancel.load(Ordering::Acquire) {
@@ -624,6 +720,25 @@ impl<S: SessionStore> Host<S> {
             }
             match self.session.state() {
                 State::Ready => {
+                    #[cfg(feature = "mcp")]
+                    let mut deferred = vec![];
+                    #[cfg(not(feature = "mcp"))]
+                    let deferred = vec![];
+                    #[cfg(feature = "mcp")]
+                    if let Some(service) = &input.mcp {
+                        for name in surface.schemas.keys() {
+                            registry.remove(name);
+                        }
+                        surface = service.surface(&self.profile)?;
+                        for (key, schema) in &surface.schemas {
+                            if registry.insert(key.clone(), schema.clone()).is_some() {
+                                return Err(Error::RequestConflict);
+                            }
+                        }
+                        deferred = surface.deferred().cloned().collect();
+                    }
+                    self.session
+                        .expose(registry.keys().cloned().collect(), deferred)?;
                     let request = self.session.request().ok_or(Error::Protocol)?;
                     self.ws.validate_disclosure(request)?;
                     let prep = Preparation {
@@ -662,6 +777,14 @@ impl<S: SessionStore> Host<S> {
                     if let Some(store) = &self.store {
                         store.db().spool(&mut plan)?;
                     }
+                    #[cfg(feature = "mcp")]
+                    if input.mcp.is_some() {
+                        let projected = antigem_mcp::prefix::Prefix::capture(&plan)?;
+                        if let Some(last) = prefix.as_ref() {
+                            print_json(&last.compare(&projected)?)?
+                        }
+                        prefix = Some(projected);
+                    }
                     print_json(&plan)?;
                     if plan.body().is_none() {
                         plan.payload().copy(std::io::stdout().lock())?;
@@ -669,6 +792,10 @@ impl<S: SessionStore> Host<S> {
                     }
                     if input.prompt("Review the destination and entire payload. Type send to authorize this transfer and its unknown cost. Anything else stops.",&self.ws).await?!="send"{return Err(Error::Cancelled)}
                     self.ws.validate_disclosure(request)?;
+                    #[cfg(feature = "mcp")]
+                    if let Some(service) = &input.mcp {
+                        service.check(&surface)?
+                    }
                     if let (Some(store), Some(report)) = (&self.store, &report) {
                         store.commit_disclosure(report, now(&self.client).unix_ms)?;
                     }
@@ -691,6 +818,27 @@ impl<S: SessionStore> Host<S> {
                 State::Proposed => {
                     knowledge = None;
                     let call = self.session.proposed().ok_or(Error::Protocol)?;
+                    #[cfg(feature = "mcp")]
+                    if let Some(service) =
+                        input.mcp.as_ref().filter(|_| crate::mcp::name(&call.name))
+                    {
+                        remote = None;
+                        match service.review(&surface, &mut self.ws, call, now(&self.client)) {
+                            Ok(mut op) => {
+                                self.session.review(&mut op.review, now(&self.client))?;
+                                remote = Some(op)
+                            }
+                            Err(e) => {
+                                eprintln!("MCP operation unavailable or revoked {e}");
+                                self.session.review(&mut DenyAll, now(&self.client))?;
+                            }
+                        }
+                        continue;
+                    }
+                    #[cfg(feature = "mcp")]
+                    {
+                        remote = None;
+                    }
                     if let Some(store) = self
                         .store
                         .as_ref()
@@ -744,6 +892,50 @@ impl<S: SessionStore> Host<S> {
                     }
                 }
                 State::Authorized => {
+                    #[cfg(feature = "mcp")]
+                    if let Some(action) = remote.take() {
+                        let permit = self.session.begin(now(&self.client))?;
+                        let service = input.mcp.as_ref().ok_or(Error::Unavailable)?.clone();
+                        let result = {
+                            let run = service.execute(
+                                action,
+                                &mut self.ws,
+                                &permit,
+                                now(&self.client),
+                                self.store.as_ref(),
+                            );
+                            tokio::pin!(run);
+                            loop {
+                                tokio::select! {
+                                    outcome=&mut run=>break outcome,
+                                    text=input.rx.recv()=>{
+                                        let Some(text)=text else{break Err(Error::DeliveryUnknown)};
+                                        if input.panel.handle(&text){continue}
+                                        match service.control(&text,self.store.as_ref()){
+                                            Ok(true)=>{}
+                                            Ok(false)=>eprintln!("Use stop to cancel the MCP operation."),
+                                            Err(Error::Cancelled)=>break Err(Error::DeliveryUnknown),
+                                            Err(e)=>eprintln!("MCP control failed {e}"),
+                                        }
+                                    }
+                                }
+                            }
+                        };
+                        let (status, content) = match result {
+                            Ok(v) => v,
+                            Err(Error::DeliveryUnknown) => {
+                                (Status::Uncertain, "MCP delivery uncertain".to_owned())
+                            }
+                            Err(e) => (Status::Blocked, e.to_string()),
+                        };
+                        eprintln!("MCP {status:?} {content:?}");
+                        self.session
+                            .finish(permit, status, content, None, now(&self.client))?;
+                        if status == Status::Uncertain {
+                            return Err(Error::DeliveryUnknown);
+                        }
+                        continue;
+                    }
                     if let Some((review, intent)) = knowledge.take() {
                         let store = self.store.as_ref().ok_or(Error::Unavailable)?;
                         let permit = self.session.begin(now(&self.client))?;

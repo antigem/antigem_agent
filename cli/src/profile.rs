@@ -64,6 +64,9 @@ pub fn prepare_once(
 fn editable(p: &Profile) -> Value {
     let mut value = serde_json::to_value(p).unwrap();
     value["route"] = serde_json::json!(p.route);
+    // Preserve old profile fingerprints while making both opt-ins editable.
+    value["route"]["client_search"] = Value::Bool(p.route.client_search);
+    value["route"]["cache_system"] = Value::Bool(p.route.cache_system);
     value
 }
 fn update(p: &Profile, v: Value) -> Result<()> {

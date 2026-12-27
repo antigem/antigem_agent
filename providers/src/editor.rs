@@ -359,6 +359,11 @@ pub enum Framing {
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Route {
+    /// Explicit route capability. Never inferred from a provider name.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub client_search: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cache_system: bool,
     pub framing: Framing,
     pub dialect: Dialect,
     pub auth: Auth,
@@ -579,6 +584,11 @@ impl Route {
         }
         if self.framing != Framing::Sse
             && (!p.stream || !matches!(self.dialect, Dialect::Custom | Dialect::Gemini))
+        {
+            return Err(Error::Unsupported);
+        }
+        if self.client_search && (self.dialect != Dialect::Responses || !self.aliases.is_empty())
+            || self.cache_system && self.dialect != Dialect::Messages
         {
             return Err(Error::Unsupported);
         }

@@ -1,6 +1,7 @@
 //! Project prepared, policy-checked messages onto one selected dialect.
 //! Continuation material stays off the public event and persistence surfaces.
 pub mod decode;
+pub const NATIVE_SEARCH: &str = "antigem_tool_search";
 use crate::{
     editor::{Dialect, Route},
     plan::{Plan, Profile},
@@ -140,6 +141,8 @@ fn convert_tools(r: &Route, tools: &[Value]) -> Result<Vec<Value>> {
         let schema = &f["parameters"];
         out.push(match r.dialect{
             Dialect::ChatCompletions=>{let mut t=value.clone();t["function"]["name"]=json!(name);t}
+            Dialect::Responses if name==NATIVE_SEARCH && r.client_search=>json!({"type":"tool_search","execution":"client","description":desc,"parameters":schema}),
+            Dialect::Responses if name==NATIVE_SEARCH=>return Err(Error::Unsupported),
             Dialect::Responses=>json!({"type":"function","name":name,"description":desc,"parameters":schema,"strict":false}),
             Dialect::Messages=>json!({"name":name,"description":desc,"input_schema":schema}),
             Dialect::Gemini=>json!({"name":name,"description":desc,"parameters":schema}),
@@ -239,9 +242,38 @@ pub(crate) fn project(p: &Profile, mut raw: Value, prior: Option<&Continuation>)
                     if let Some(items) = opaque {
                         calls.extend(items.iter().cloned())
                     }
-                    calls.push(json!({"type":"function_call","call_id":id,"name":name,"arguments":f["arguments"]}));
-                    results
-                        .push(json!({"type":"function_call_output","call_id":id,"output":content}));
+                    if name == NATIVE_SEARCH {
+                        if !r.client_search {
+                            return Err(Error::Unsupported);
+                        }
+                        let tools = match content.as_str() {
+                            "blocked" | "denied" => vec![],
+                            _ => {
+                                let payload = crate::json::parse(content.as_bytes())?;
+                                let tools = payload["tools"].as_array().ok_or(Error::Protocol)?;
+                                if tools.len() > 64
+                                    || tools.iter().any(|t| {
+                                        t["type"] != "function"
+                                            || !t["name"]
+                                                .as_str()
+                                                .is_some_and(|n| n.starts_with("mcp_"))
+                                            || !t["parameters"].is_object()
+                                            || t.get("defer_loading").is_some()
+                                    })
+                                {
+                                    return Err(Error::Denied);
+                                }
+                                tools.clone()
+                            }
+                        };
+                        calls.push(json!({"type":"tool_search_call","execution":"client","status":"completed","call_id":id,"arguments":args}));
+                        results.push(json!({"type":"tool_search_output","execution":"client","status":"completed","call_id":id,"tools":tools}));
+                    } else {
+                        calls.push(json!({"type":"function_call","call_id":id,"name":name,"arguments":f["arguments"]}));
+                        results.push(
+                            json!({"type":"function_call_output","call_id":id,"output":content}),
+                        );
+                    }
                 }
                 Dialect::Messages => {
                     if let Some(parts) = opaque {
@@ -306,6 +338,10 @@ pub(crate) fn project(p: &Profile, mut raw: Value, prior: Option<&Continuation>)
             out["input"] = Value::Array(messages);
         }
         Dialect::Messages => {
+            if r.cache_system {
+                let tail = system.last_mut().ok_or(Error::Unavailable)?;
+                tail["cache_control"] = json!({"type":"ephemeral"});
+            }
             if !system.is_empty() {
                 out["system"] = Value::Array(system)
             }

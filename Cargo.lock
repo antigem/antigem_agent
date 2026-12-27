@@ -36,15 +36,18 @@ version = "0.1.0"
 dependencies = [
  "antigem-contract",
  "antigem-engine",
+ "antigem-mcp",
  "antigem-media",
  "antigem-native",
  "antigem-providers",
  "antigem-store",
+ "base64",
  "console",
  "rustix",
  "serde",
  "serde_json",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]
@@ -62,6 +65,30 @@ dependencies = [
  "antigem-contract",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "antigem-mcp"
+version = "0.1.0"
+dependencies = [
+ "antigem-contract",
+ "antigem-engine",
+ "antigem-native",
+ "antigem-providers",
+ "base64",
+ "getrandom 0.3.4",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "regex-lite",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "zeroize",
 ]
 
 [[package]]
@@ -131,6 +158,7 @@ version = "0.1.0"
 dependencies = [
  "antigem-contract",
  "antigem-engine",
+ "antigem-mcp",
  "antigem-media",
  "antigem-native",
  "antigem-providers",
