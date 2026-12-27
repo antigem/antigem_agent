@@ -10,6 +10,7 @@ pub use catalog::UpdateReview;
 pub mod context;
 mod history;
 pub mod knowledge;
+pub mod packages;
 pub mod recall;
 mod recovery;
 mod session;
@@ -29,7 +30,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA: u32 = 6;
+pub const SCHEMA: u32 = 7;
 pub(crate) trait Sql<T> {
     fn sql(self) -> Result<T>;
 }
@@ -130,6 +131,9 @@ fn migrate(conn: &mut Connection) -> Result<()> {
     if version < 6 {
         tx.execute_batch(workflow::MIGRATE).sql()?;
     }
+    if version < 7 {
+        tx.execute_batch(include_str!("packages.sql")).sql()?;
+    }
     tx.commit().sql()
 }
 impl Database {
@@ -215,6 +219,16 @@ impl Database {
         self.conn().execute_batch("PRAGMA shrink_memory;").sql()?;
         self.0.pool.evicted();
         Ok(())
+    }
+    /// Unnamed file on the owner's private volume. The caller must enforce
+    /// the approved write ceiling as bytes arrive. Drop closes the last link.
+    pub fn private_scratch(&self, max_bytes: u64) -> Result<fs::File> {
+        let policy = self.budget().policy().disk;
+        if max_bytes > policy.job_spool_mib.min(policy.total_spool_mib) * MIB {
+            return Err(Error::Budget);
+        }
+        self.require_space(max_bytes)?;
+        tempfile::tempfile_in(&self.0.root).map_err(|_| Error::Storage)
     }
     pub fn disk_bytes(&self) -> Result<u64> {
         let mut bytes = 0u64;

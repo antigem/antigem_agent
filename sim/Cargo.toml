@@ -10,6 +10,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+antigem-packages.workspace=true
+tar={version="0.4.47",default-features=false}
 antigem-flow={workspace=true,features=["scripting"]}
 antigem-mcp = {workspace=true,features=["transport"]}
 antigem-media.workspace = true

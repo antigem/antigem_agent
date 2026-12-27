@@ -171,3 +171,21 @@ python3 -B sim/workflow_mcp.py
 ```
 
 The terminal drivers verify per-step approvals, denial through either origin, secret blocking, one-write recovery, old workflow keys and explicitly reviewed transfer to a separate local service. Without the interpreter, use the default build and omit `--rhai` on the terminal driver. See [reproducing the comparison](workflows.md#reproduce-the-comparison).
+
+## P11 package checks
+
+Run `cargo sim phase P11` after fetching the locked dependencies. All sources and peers for these tests are synthetic. Each case checks database integrity and unexpected child processes and files. The [package guide](packages.md) describes the supported subset.
+
+| Case | Coverage |
+| --- | --- |
+| `package-layouts` | Inspect eleven local layouts including native, portable, vendor and host-only components. Check pasted syntax, reserved names and zero activation. |
+| `package-archive` | Reject dangerous tar paths, device types, links, invalid signatures, shell syntax and embedded credentials. |
+| `marketplace-review` | Review Claude and Codex entries, pin an approved branch through an in-memory repository peer and block cycles and unauthorized resolution. |
+| `package-rollback` | Compare changed endpoints, abort a publish inside SQLite, race two owners, revoke stale tickets, roll back offline and quarantine the suspect revision. |
+| `package-index` | Stage 1,000 skills, measure host integration startup and paged search, and inspect the selected body. Record peak memory and serialized page sizes. |
+
+Run `cargo test -p antigem-packages --no-default-features --locked --offline` for additional ZIP, tar, signature, parser, migration and registry checks. With the default workspace binaries built, run `python3 -B sim/packages_terminal.py` to cover the actual management CLI, scoped skill reads, model discovery, a declarative hook, a separately approved loopback MCP service and revocation from another owner while a turn is waiting. The simulated transfer cannot establish real repository or marketplace interoperability.
+
+After building the default release CLI, run `python3 -B sim/packages_example.py` to repeat the published example in temporary directories. It pins the current revision, tries an update, removes the original directory, restores the old revision from local storage and verifies separate permissions, quarantine and removal.
+
+Run `python3 -B sim/packages_archives.py` with the release CLI for 204 truncated or mutated ZIP, tar and gzip tar probes. Some bit changes can preserve valid archives. Check that parsing never crashes, activates a revision or publishes extracted paths in the working directory.

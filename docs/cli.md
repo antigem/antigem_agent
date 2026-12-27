@@ -85,6 +85,10 @@ Use `--mcp SERVERS` with a durable Linux coding session. The [MCP client guide](
 
 The [context CLI](context-cli.md) covers context selection, history tools, compaction, memory review, deletion and optional extraction. The built-in memory mode is off. Use `--side SIDE_PROFILE` with `chat`, `code` or `resume` to select a separate model for `/btw`. Side content stays volatile until an explicit selection and promotion.
 
+## Packages
+
+The [package guide](packages.md) walks through local and remote inspection, scoped installation, skill discovery, per-component approval, revocation and rollback. A coding session uses a package library only when launched with an explicit `--packages` selection. Keep that library in the same private state directory.
+
 ## Media
 
 The [image guide](media.md) covers local import, projection, masking, generation, editing, receipts and reviewed recovery.

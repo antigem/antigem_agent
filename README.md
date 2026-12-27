@@ -44,7 +44,7 @@ The [first coding turn](examples/first-turn.md) describes the target for the fir
 | Block dangerous commands, redact secrets, configure hooks | [Linux policy guide](docs/policy-guide.md) · [06 · Permissions, hooks and privacy](docs/06-safety.md) |
 | Model-written memory, context compaction and ephemeral side questions | [Context CLI](docs/context-cli.md) · [07 · Memory and /btw](docs/07-memory.md) |
 | Choose every child model, delegate, switch and return | [08 · Orchestration](docs/08-agents.md) |
-| Paste a GitHub URL or install command, select plugin components | [09 · Skills and plugins](docs/09-extensions.md) |
+| Paste a GitHub URL or install command, select plugin components | [Package CLI](docs/packages.md) · [09 · Skills and plugins](docs/09-extensions.md) |
 | Expose ACP, consume ACP and delegate via MCP | [10 · Interoperability](docs/10-protocols.md) |
 | Connect to the Kotlin app, native agents and existing Go bridge | [11 · AntiGem integration](docs/11-integration.md) |
 | Measure size, latency, battery, token use and failures | [12 · Performance and acceptance](docs/12-acceptance.md) |

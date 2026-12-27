@@ -68,6 +68,7 @@ impl Input {
         }
         #[cfg(feature = "mcp")]
         if let Some(service) = &self.mcp {
+            workspace.check_grants()?;
             if service.control(value, self.store.as_ref())? {
                 return Ok(true);
             }
@@ -132,7 +133,7 @@ impl Input {
             match self.control(&text, workspace) {
                 Ok(true) => continue,
                 Ok(false) => break text,
-                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(e @ (Error::Cancelled | Error::RevisionConflict)) => return Err(e),
                 Err(e) => {
                     eprintln!("Control unavailable {e}");
                     continue;
@@ -188,6 +189,7 @@ impl Input {
                         notice,
                         Notice::Progress(antigem_providers::recovery::Stage::Upload)
                     ) {
+                        workspace.check_grants()?;
                         budget.dispatch()
                     }
                     #[cfg(feature = "mcp")]
@@ -211,7 +213,7 @@ impl Input {
                     result=&mut run=>break result?,
                     text=self.rx.recv(),if !stopping=>{
                         if let Some(value)=text.as_deref(){
-                            match self.control(value,workspace){Ok(true)=>continue,Err(Error::Cancelled)=>{let _=tx.try_send(Control::Cancel);stopping=true;continue},Err(e)=>{eprintln!("Settings unavailable {e}");continue},_=>{}}
+                            match self.control(value,workspace){Ok(true)=>continue,Err(Error::Cancelled|Error::RevisionConflict)=>{let _=tx.try_send(Control::Cancel);stopping=true;continue},Err(e)=>{eprintln!("Settings unavailable {e}");continue},_=>{}}
                         }
                         let command=match text.as_deref(){
                             None=>{stopping=true;Control::Cancel}
@@ -244,6 +246,7 @@ impl Input {
     }
 }
 pub struct Extensions {
+    pub packages: Option<String>,
     pub workflows: Option<String>,
     pub images: Option<String>,
     pub side: Option<String>,
@@ -283,7 +286,11 @@ fn launch(
         side,
         mcp,
         workflows,
+        packages,
     } = extensions;
+    if packages.is_some() && (!cfg!(feature = "packages") || private.is_none()) {
+        return Err(Error::Unsupported);
+    }
     if workflows.is_some() && (!cfg!(feature = "workflow") || private.is_none()) {
         return Err(Error::Unsupported);
     }
@@ -353,7 +360,7 @@ fn launch(
         privacy.clone(),
         vec![],
     )?;
-    #[cfg(feature = "jobs")]
+    #[cfg(any(feature = "jobs", feature = "packages"))]
     let mut ws = ws;
     if let Some(policy) = policy {
         #[cfg(feature = "jobs")]
@@ -389,6 +396,17 @@ fn launch(
             store
         };
         eprintln!("Session {}", store.id());
+        #[cfg(feature = "packages")]
+        let packages = if let Some(mode) = &packages {
+            if profile.preset != Preset::Coding {
+                return Err(Error::Denied);
+            }
+            Some(crate::packages::coding::Active::open(
+                &store, &mut ws, mode, &privacy,
+            )?)
+        } else {
+            None
+        };
         #[cfg(feature = "media")]
         let images = images
             .map(|path| {
@@ -411,12 +429,18 @@ fn launch(
         if profile.preset == Preset::Coding {
             store.context_tools(&mut registry)?
         }
+        #[cfg(feature = "packages")]
+        if let Some(active) = &packages {
+            active.register(&mut registry)
+        }
         let names = store
             .unsent_tools()?
             .unwrap_or_else(|| registry.into_keys().collect());
         let session = store.engine(names, 16)?;
         let mut host = Host {
             store: Some(store.clone()),
+            #[cfg(feature = "packages")]
+            packages,
             #[cfg(feature = "workflow")]
             workflows,
             side,
@@ -456,6 +480,8 @@ fn launch(
     )?;
     let mut host = Host {
         store: None,
+        #[cfg(feature = "packages")]
+        packages: None,
         #[cfg(feature = "workflow")]
         workflows: None,
         side,
@@ -479,6 +505,8 @@ fn launch(
     tokio::task::LocalSet::new().block_on(&runtime()?, host.turn())
 }
 struct Host<S> {
+    #[cfg(feature = "packages")]
+    packages: Option<crate::packages::coding::Active>,
     #[cfg(feature = "workflow")]
     workflows: Option<antigem_flow::Policy>,
     #[cfg(feature = "mcp")]
@@ -526,14 +554,23 @@ impl<S: SessionStore> Host<S> {
             .ok_or(Error::CursorGap)
     }
     async fn turn(&mut self) -> Result<()> {
+        #[cfg(feature = "packages")]
+        let imported = self
+            .packages
+            .as_mut()
+            .map(|s| std::mem::take(&mut s.servers))
+            .unwrap_or_default();
+        #[cfg(all(feature = "mcp", not(feature = "packages")))]
+        let imported = vec![];
         #[cfg(feature = "mcp")]
-        let connections = if let Some(path) = &self.mcp {
+        let connections = if self.mcp.is_some() || !imported.is_empty() {
             if !self.ws.can_edit() {
                 return Err(Error::Denied);
             }
             Some(
                 crate::mcp::Connections::open(
-                    path,
+                    self.mcp.as_deref(),
+                    imported,
                     &self.project,
                     &self.profile,
                     &self.actor,
@@ -592,7 +629,8 @@ impl<S: SessionStore> Host<S> {
                     && (self.profile.route.dialect.caps().continuation
                         || r.pairs.iter().any(|pair| {
                             let name = &pair.call.name;
-                            name.starts_with("mcp_")
+                            matches!(name.as_str(), "load_skill" | "search_skills")
+                                || name.starts_with("mcp_")
                                 || matches!(
                                     name.as_str(),
                                     "antigem_tool_search"
@@ -672,6 +710,15 @@ impl<S: SessionStore> Host<S> {
                 .submit(&self.actor, &command, now(&self.client))?
         } else {
             let raw = input.prompt("Message ", &self.ws).await?;
+            if raw.split_whitespace().next() == Some("/skill") {
+                #[cfg(feature = "packages")]
+                self.packages
+                    .as_ref()
+                    .ok_or(Error::Unavailable)?
+                    .expand(&mut self.profile, &raw)?;
+                #[cfg(not(feature = "packages"))]
+                return Err(Error::Unsupported);
+            }
             let text = self.privacy.clean(&self.ws.filter(Trigger::Submit, &raw)?);
             let receipt = self.submit(Action::Send {
                 profile_revision: self.profile.revision,
@@ -715,6 +762,12 @@ impl<S: SessionStore> Host<S> {
         {
             store.context_tools(&mut registry)?;
         }
+        #[cfg(feature = "packages")]
+        if let Some(active) = &self.packages {
+            active.register(&mut registry)
+        }
+        #[cfg(feature = "packages")]
+        let mut package_pending: Option<crate::packages::coding::Pending> = None;
         let mut knowledge: Option<(
             antigem_native::workspace::ServiceReview,
             antigem_store::recall::Intent,
@@ -745,6 +798,7 @@ impl<S: SessionStore> Host<S> {
             if input.cancel.load(Ordering::Acquire) {
                 return Err(Error::Cancelled);
             }
+            self.ws.check_grants()?;
             match self.session.state() {
                 State::Ready => {
                     #[cfg(feature = "mcp")]
@@ -869,6 +923,25 @@ impl<S: SessionStore> Host<S> {
                 State::Proposed => {
                     knowledge = None;
                     let call = self.session.proposed().ok_or(Error::Protocol)?;
+                    #[cfg(feature = "packages")]
+                    {
+                        package_pending = None;
+                        if let Some(active) = self.packages.as_ref().filter(|_| {
+                            matches!(call.name.as_str(), "load_skill" | "search_skills")
+                        }) {
+                            match active.prepare(call, &mut self.ws, now(&self.client)) {
+                                Ok(mut op) => {
+                                    self.session.review(&mut op.review, now(&self.client))?;
+                                    package_pending = Some(op)
+                                }
+                                Err(e) => {
+                                    eprintln!("Package unavailable {e}");
+                                    self.session.review(&mut DenyAll, now(&self.client))?;
+                                }
+                            }
+                            continue;
+                        }
+                    }
                     #[cfg(feature = "workflow")]
                     {
                         flow_pending = None;
@@ -972,6 +1045,22 @@ impl<S: SessionStore> Host<S> {
                     }
                 }
                 State::Authorized => {
+                    #[cfg(feature = "packages")]
+                    if let Some(pending) = package_pending.take() {
+                        let permit = self.session.begin(now(&self.client))?;
+                        let (status, content) = match self
+                            .packages
+                            .as_ref()
+                            .ok_or(Error::Unavailable)?
+                            .execute(pending, &mut self.ws, &permit, now(&self.client))
+                        {
+                            Ok(text) => (Status::Success, text),
+                            Err(e) => (Status::Blocked, e.to_string()),
+                        };
+                        self.session
+                            .finish(permit, status, content, None, now(&self.client))?;
+                        continue;
+                    }
                     #[cfg(feature = "workflow")]
                     if let Some(pending) = flow_pending.take() {
                         let permit = self.session.begin(now(&self.client))?;

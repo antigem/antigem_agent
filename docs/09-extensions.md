@@ -1,6 +1,6 @@
 # 09 · Skills, plugins and package management
 
-[Overview](../README.md) · [Hook policy](06-safety.md) · [App integration](11-integration.md)
+[Overview](../README.md) · [Standalone implementation and supported layouts](packages.md) · [Hook policy](06-safety.md) · [App integration](11-integration.md)
 
 ## Product flow
 

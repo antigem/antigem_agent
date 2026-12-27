@@ -491,6 +491,19 @@ impl Gate {
             log: VecDeque::new(),
         })
     }
+    pub fn add_reviewed_hooks(&mut self, hooks: Vec<Hook>) -> Result<()> {
+        if hooks.is_empty() {
+            return Ok(());
+        }
+        if !self.log.is_empty() || !self.counts.is_empty() {
+            return Err(Error::Busy);
+        }
+        let mut policy = self.policy.clone();
+        policy.hooks.extend(hooks);
+        policy.revision = policy.revision.checked_add(1).ok_or(Error::Budget)?;
+        *self = Self::new(policy, self.privacy.clone(), self.capabilities)?;
+        Ok(())
+    }
     pub fn policy(&self) -> &Policy {
         &self.policy
     }
@@ -583,7 +596,7 @@ impl Gate {
             }
             name if name.starts_with("mcp_") => Decision::Ask,
             "generate_image" | "edit_image" | "view_image" => Decision::Ask,
-            "execute_workflow" => Decision::Ask,
+            "execute_workflow" | "search_skills" | "load_skill" => Decision::Ask,
             "memory_propose" | "memory_correct" | "memory_search" | "memory_get"
             | "search_history" | "get_decisions" | "get_changed_files" | "read_message" => {
                 Decision::Ask

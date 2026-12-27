@@ -1,0 +1,11 @@
+{
+  "schema_version": 2,
+  "name": "project-review",
+  "version": "1.0.0",
+  "description": "Local review instructions and optional edit confirmation",
+  "license": "GPL-3.0-or-later",
+  "components": [
+    {"kind": "skill", "path": "skills/review"},
+    {"kind": "hook", "path": "edit-review.json"}
+  ]
+}

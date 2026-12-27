@@ -124,6 +124,7 @@ impl State {
         if self.closed.load(Ordering::Acquire) {
             return Err(Error::Unavailable);
         }
+        self.auth.recheck()?;
         p.before_send()?;
         // Cancellation part-way through a line would otherwise join the next
         // message to a fragment. Retire that channel instead.
@@ -212,6 +213,7 @@ impl StdioPeer {
         if let (Some(name), Some(credential)) = (credential_env, &auth.credential) {
             command.env(name, credential.value.as_str());
         }
+        auth.recheck()?;
         let child = command.spawn().map_err(|e| match e.kind() {
             ErrorKind::PermissionDenied => Error::Denied,
             _ => Error::Unavailable,

@@ -140,6 +140,7 @@ pub struct Workspace {
     cancel: Arc<AtomicBool>,
     write_revoked: bool,
     workflow: bool,
+    grants: Option<Box<dyn Fn() -> Result<()>>>,
 }
 pub struct Report {
     pub status: Status,
@@ -177,6 +178,7 @@ impl Workspace {
             cancel: Arc::default(),
             write_revoked: false,
             workflow: false,
+            grants: None,
         })
     }
     pub fn configure(&mut self, policy: Policy) -> Result<()> {
@@ -197,6 +199,27 @@ impl Workspace {
         self.pending = None;
         Ok(())
     }
+    /// Attach the hosting scope's revocation check before the first action.
+    /// All action paths, including workflow steps, re-enter this guard.
+    pub fn attach_grants(
+        &mut self,
+        hooks: Vec<crate::policy::Hook>,
+        check: impl Fn() -> Result<()> + 'static,
+    ) -> Result<()> {
+        if self.grants.is_some() {
+            return Err(Error::RequestConflict);
+        }
+        check()?;
+        self.gate.add_reviewed_hooks(hooks)?;
+        self.grants = Some(Box::new(check));
+        Ok(())
+    }
+    pub fn check_grants(&self) -> Result<()> {
+        if let Some(guard) = &self.grants {
+            guard()?
+        }
+        Ok(())
+    }
     pub fn principal(&self) -> Principal {
         let mut who = Principal::local(self.actor.clone(), self.binding.clone());
         if self.workflow {
@@ -214,6 +237,7 @@ impl Workspace {
         map
     }
     pub fn filter(&self, event: Trigger, text: &str) -> Result<String> {
+        self.check_grants()?;
         let call = Call {
             id: CallId::new("lifecycle")?,
             name: "session".into(),
@@ -225,6 +249,7 @@ impl Workspace {
         &self.binding
     }
     pub fn validate_disclosure(&self, request: &antigem_engine::Request) -> Result<()> {
+        self.check_grants()?;
         self.root.recheck()?;
         for pair in &request.pairs {
             if let Some(path) = pair.call.arguments.get("path").and_then(|v| v.as_str()) {
@@ -262,6 +287,7 @@ impl Workspace {
         Ok((intent, receipt))
     }
     fn prepare(&mut self, original: &Call, now: Clock) -> Result<Review> {
+        self.check_grants()?;
         let start = std::time::Instant::now();
         let proposal = self
             .gate
@@ -477,6 +503,7 @@ impl Workspace {
         clock: &impl Fn() -> Clock,
         observer: &mut impl FnMut(Boundary, &ArtifactId) -> Result<()>,
     ) -> Result<(Value, Option<ArtifactId>)> {
+        self.check_grants()?;
         if self.cancel.load(Ordering::Relaxed) {
             return Err(Error::Cancelled);
         }
@@ -780,6 +807,7 @@ impl Workspace {
         origin: &str,
         now: Clock,
     ) -> Result<ServiceReview> {
+        self.check_grants()?;
         let mut principal = self.principal();
         principal.origin = self.service_origin(origin);
         let proposal = self.gate.review(&principal, call, now.unix_ms)?;
@@ -802,6 +830,7 @@ impl Workspace {
         call: &Call,
         now: Clock,
     ) -> Result<()> {
+        self.check_grants()?;
         if review.proposal.call().id != call.id || review.resolved.is_some() {
             return Err(Error::WrongBinding);
         }
@@ -824,6 +853,7 @@ impl Workspace {
         text: &str,
         success: bool,
     ) -> Result<String> {
+        self.check_grants()?;
         let mut who = self.principal();
         who.origin = self.service_origin(origin);
         self.gate.filter(
@@ -843,6 +873,7 @@ impl Workspace {
         permit: &Permit,
         now: Clock,
     ) -> Result<Call> {
+        self.check_grants()?;
         if review.preview.is_none()
             || permit.actor() != &self.actor
             || permit.binding() != &self.binding
@@ -929,6 +960,7 @@ impl Workspace {
         step: &antigem_engine::steps::StepPermit<'_>,
         now: Clock,
     ) -> Result<PreparedRead> {
+        self.check_grants()?;
         if !self.workflow {
             return Err(Error::Denied);
         }
@@ -968,6 +1000,7 @@ impl Workspace {
         })
     }
     pub fn accept_read(&mut self, result: ReadResult) -> Result<Report> {
+        self.check_grants()?;
         if self.binding != result.binding {
             return Err(Error::WrongBinding);
         }

@@ -1,0 +1,11 @@
+{
+  "name": "confirm-edits",
+  "description": "Require confirmation before applying a patch",
+  "definition": {
+    "id": "confirm",
+    "event": "pre_tool",
+    "priority": 1,
+    "when": {"tool": "apply_patch"},
+    "action": {"kind": "ask"}
+  }
+}

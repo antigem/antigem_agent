@@ -76,6 +76,7 @@ impl Shared {
         if self.expired() {
             return Err(Error::Expired);
         }
+        self.auth.recheck()?;
         if self.closed.load(Ordering::Acquire) && method != Method::DELETE {
             return Err(Error::Unavailable);
         }
@@ -140,6 +141,7 @@ impl Shared {
         let driver = Driver(tokio::spawn(async move {
             let _ = driver.await;
         }));
+        self.auth.recheck()?;
         if let Some(p) = packet {
             if self.closed.load(Ordering::Acquire) {
                 return Err(Error::Cancelled);

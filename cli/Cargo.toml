@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+antigem-packages={workspace=true,features=["network"],optional=true}
 antigem-flow={workspace=true,optional=true}
 antigem-mcp = {workspace=true,features=["transport"],optional=true}
 zeroize = {workspace=true,optional=true}
@@ -30,7 +31,8 @@ name = "antigem"
 path = "src/main.rs"
 
 [features]
-default = ["network","jobs","media","mcp","workflow"]
+default = ["network","jobs","media","mcp","workflow","packages"]
+packages = ["dep:antigem-packages","mcp"]
 workflow = ["network","dep:antigem-flow","dep:rustix"]
 rhai = ["workflow","antigem-flow/scripting"]
 mcp = ["network","dep:antigem-mcp","dep:zeroize","dep:base64","dep:rustix"]

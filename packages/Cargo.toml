@@ -1,0 +1,48 @@
+[package]
+name = "antigem-packages"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+antigem-contract.workspace = true
+antigem-engine.workspace = true
+antigem-providers.workspace = true
+antigem-store.workspace = true
+antigem-native.workspace = true
+antigem-mcp.workspace = true
+antigem-flow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+base64 = "0.22"
+ring = "0.17"
+tar = {version = "0.4.47", default-features=false}
+flate2 = {version="1",default-features=false,features=["rust_backend"]}
+zip = {version="7.3.0", default-features=false,features=["deflate-flate2"]}
+yaml-rust2 = { version="0.13.2", default-features=false }
+semver = "1"
+unicode-normalization = "0.1"
+http.workspace = true
+tokio = {workspace=true,optional=true}
+hyper = {version="1",features=["client","http1"],optional=true}
+hyper-util = {version="0.1",features=["tokio"],optional=true}
+http-body-util = {version="0.1",optional=true}
+zeroize.workspace = true
+
+[features]
+default=[]
+network=["dep:tokio","dep:hyper","dep:hyper-util","dep:http-body-util","antigem-native/http-client"]
+
+[target.'cfg(unix)'.dependencies]
+rustix={version="1",features=["fs","process"]}
+
+[dev-dependencies]
+rusqlite = "0.32"
+tempfile = "3"
+tokio.workspace=true

@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-28 · P10 standalone accepted**
+**2026-12-28 · P11 standalone accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **11 / 21** for standalone scope |
-| Local phase commits | **11** phase completions plus one P00 design addendum. Owner handles all pushes. |
-| Numbered work steps completed | **35 / 66** |
-| Implementation and release steps after P00 | **31 / 62** |
-| Offline checks | P00 design documented. **10 / 20** executable phase checks passed. |
+| Phases accepted | **12 / 21** for standalone scope |
+| Local phase commits | **12** phase completions plus one P00 design addendum. Owner handles all pushes. |
+| Numbered work steps completed | **38 / 66** |
+| Implementation and release steps after P00 | **34 / 62** |
+| Offline checks | P00 design documented. **11 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P11.1 · Implement reproducible package inspection, safe extraction and revision locking.
+**Next** — P12.1 · Add exact selection, mention and automatic-job rules, account-aware limits and spend reporting.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -38,7 +38,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P08](ROADMAP.md#p08) | Memory, context and /btw | 3/3 | [Passed](evidence.md#run-008) | Reviewed | Accepted |
 | [P09](ROADMAP.md#p09) | Live MCP and cache behavior | 3/3 | [Passed](evidence.md#run-009) | Reviewed | Accepted |
 | [P10](ROADMAP.md#p10) | Code and Hybrid modes | 3/3 | [Passed](evidence.md#run-010) | Reviewed | Accepted |
-| [P11](ROADMAP.md#p11) | Skills and plugin imports | 0/3 | Pending | Open | Planned |
+| [P11](ROADMAP.md#p11) | Skills and plugin imports | 3/3 | [Passed](evidence.md#run-011) | Reviewed | Accepted |
 | [P12](ROADMAP.md#p12) | Rust children and coordinator | 0/3 | Pending | Open | Planned |
 | [P13](ROADMAP.md#p13) | ACP agent for external editors | 0/3 | Pending | Open | Planned |
 | [P14](ROADMAP.md#p14) | Embedded AntiGem backend | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,19 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-28 · P11 standalone accepted
+
+- **Completed** — P11.1, P11.2, P11.3, P11.T, P11.E (0/3 to 3/3). Added the optional [package CLI](docs/packages.md), data-only layout conversion, private archive staging, repository approval, revision locks, schema v7 package storage, skill loading, reviewed declarative hooks and MCP imports. Unknown code and unbound roles remain inactive.
+- **Evidence** — [RUN-011](evidence.md#run-011). Only the documented subsets were tested. Remote repository replies, vendor packages and peers were synthetic. No actual marketplace, vendor CLI, install process, browser, app or device was exercised. Imported roles require a separate P12 route.
+- **Recovery** — Disable the affected key or quarantine the revision, inspect the prior cached files and roll back offline. Reissue explicit grants after review. Unrelated aliases retain their selections. Restart the coding host to refresh any stale views.
+- **Local commit** — `P11: Add scoped package inspection, skill grants and offline rollback`. No push.
+- **Next** — P12.1 · Add exact selection, mention and automatic-job rules, account-aware limits and spend reporting.
+
+### 2026-12-28 · P11 development checks
+
+- **Work** — Added `packages/` for data-only parsing, staged local and repository inputs, compatibility reports, marketplace selection, approvals and revisioned access. `store/src/packages.rs` and schema v7 hold package objects, active pointers and grants. [RUN-011a](evidence.md#run-011a).
+- **Pending at this point** — Complete activation and layout tests, CLI integration, simulator cases and exit evidence. A cached revision is inactive until the owner's explicit selection and grant. Do not load native roles until P12 routing exists.
 
 ### 2026-12-28 · P10 standalone accepted
 

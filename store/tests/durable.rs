@@ -175,7 +175,7 @@ fn migration_rolls_back_and_rejects_future_schema() {
     drop(db);
     let path = root.path().join("agent.sqlite");
     let raw = Connection::open(&path).unwrap();
-    raw.execute_batch("DROP TABLE flow_steps; DROP TABLE flow_runs; DROP TRIGGER remove_session_memory; DROP INDEX messages_seq; DROP TABLE memory_seen; DROP TABLE memory_proposals; DROP TABLE memory_terms; DROP TABLE memory_entries; DROP TABLE memory_host; DROP TABLE summaries; DROP TABLE context_state; DROP TABLE context_calls; DROP TABLE context_turns; DROP TABLE media_jobs; DROP TABLE inspector; DROP TABLE catalog_origin; DROP TABLE catalog_head; DROP TABLE catalog_shards; DROP TABLE refs; DROP TABLE requests; DROP TABLE pins; DROP TABLE artifacts; PRAGMA user_version=1;").unwrap();
+    raw.execute_batch("DROP TABLE pkg_grants; DROP TABLE pkg_selected; DROP TABLE pkg_heads; DROP TABLE pkg_items; DROP TABLE pkg_paths; DROP TABLE pkg_locks; DROP TABLE pkg_epochs; DROP TABLE pkg_chunks; DROP TABLE pkg_user; DROP TABLE flow_steps; DROP TABLE flow_runs; DROP TRIGGER remove_session_memory; DROP INDEX messages_seq; DROP TABLE memory_seen; DROP TABLE memory_proposals; DROP TABLE memory_terms; DROP TABLE memory_entries; DROP TABLE memory_host; DROP TABLE summaries; DROP TABLE context_state; DROP TABLE context_calls; DROP TABLE context_turns; DROP TABLE media_jobs; DROP TABLE inspector; DROP TABLE catalog_origin; DROP TABLE catalog_head; DROP TABLE catalog_shards; DROP TABLE refs; DROP TABLE requests; DROP TABLE pins; DROP TABLE artifacts; PRAGMA user_version=1;").unwrap();
     drop(raw);
     // Existing settings collide near the end of migration. Partial schema
     // additions from the failed transaction must not survive.

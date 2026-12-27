@@ -233,13 +233,13 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P09** for MCP activation. Markdown-only discovery can begin after P06.
 
-- [ ] **P11.1** Implement [package inspection](docs/09-extensions.md), input grammar, immutable provenance, safe extraction, revision locking, component report and atomic rollback.
-- [ ] **P11.2** Support Agent Skills and portable declarations first. Add Claude marketplace and plugin layouts, Antigravity, Codex and data-only imports for other agents. Keep unknown executable components disabled.
-- [ ] **P11.3** Add update diff, selected-component enablement, trust changes, offline rollback and schema migration. Any imported role requiring P12 stays inactive until routing exists.
+- [x] **P11.1** Implement [package inspection](docs/09-extensions.md), input grammar, immutable provenance, safe extraction, revision locking, component report and atomic rollback.
+- [x] **P11.2** Support Agent Skills and portable declarations first. Add Claude marketplace and plugin layouts, Antigravity, Codex and data-only imports for other agents. Keep unknown executable components disabled.
+- [x] **P11.3** Add update diff, selected-component enablement, trust changes, offline rollback and schema migration. Any imported role requiring P12 stays inactive until routing exists.
 
-- [ ] **P11.T · Offline check** — Use local synthetic repositories, archives and marketplace replies for each supported layout. Inspect a pasted command, reject unsafe content and roll back a failed update. Assert no installer, hook or external network request ran during inspection.
+- [x] **P11.T · Offline check** — Use local synthetic repositories, archives and marketplace replies for each supported layout. Inspect a pasted command, reject unsafe content and roll back a failed update. Assert no installer, hook or external network request ran during inspection.
 
-- [ ] **P11.E · Exit review** — A13, A05, A07 and metadata part of B04. A pasted command cannot execute. **Recovery**. Quarantine the affected revision and preserve unrelated trusted packages.
+- [x] **P11.E · Exit review** — A13, A05, A07 and metadata part of B04. A pasted command cannot execute. **Recovery**. Quarantine the affected revision and preserve unrelated trusted packages.
 
 <a id="p12"></a>
 

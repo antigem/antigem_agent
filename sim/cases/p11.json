@@ -1,0 +1,7 @@
+[
+ {"id":"package-layouts","phase":"P11","revision":1,"tags":["quick","A13","A07"],"requires":["preview"],"expect":{"vendorProcesses":0,"installerCalls":0}},
+ {"id":"package-archive","phase":"P11","revision":1,"tags":["A13","A05","A23"],"requires":["storage-failure"],"expect":{"escapedPaths":0,"shell":0}},
+ {"id":"marketplace-review","phase":"P11","revision":1,"tags":["A13","A05","A07"],"requires":["package-layouts"],"expect":{"resolutions":2,"external":0}},
+ {"id":"package-rollback","phase":"P11","revision":1,"tags":["A13","A05","A07","A17"],"requires":["package-archive","marketplace-review","mcp-live-change"],"expect":{"retainedTrust":0,"concurrentWinners":1}},
+ {"id":"package-index","phase":"P11","revision":1,"tags":["B04","A23","cold-budget"],"requires":["package-layouts","catalog"],"expect":{"skills":1000,"workers":0}}
+]

@@ -33,6 +33,7 @@ struct File {
     servers: Vec<Server>,
 }
 struct Grant {
+    fence: Option<antigem_store::packages::Fence>,
     signal: protocol::Signal,
     token: Option<Zeroizing<String>>,
     generation: Cell<u64>,
@@ -99,7 +100,8 @@ pub fn name(name: &str) -> bool {
 }
 impl Connections {
     pub async fn open(
-        path: &str,
+        path: Option<&str>,
+        imported: Vec<(Server, antigem_store::packages::Fence)>,
         project: &Path,
         profile: &Profile,
         actor: &ActorId,
@@ -120,10 +122,23 @@ impl Connections {
             Budget::process(),
             RequestId::new(random_id("mcp")?)?,
         )?;
-        let servers = load(path, project)?;
+        let mut servers = imported
+            .into_iter()
+            .map(|(server, fence)| (server, Some(fence)))
+            .collect::<Vec<_>>();
+        if let Some(path) = path {
+            servers.extend(
+                load(path, project)?
+                    .into_iter()
+                    .map(|server| (server, None)),
+            )
+        }
+        if servers.len() > 32 {
+            return Err(Error::Budget);
+        }
         let mut grants = BTreeMap::new();
         let mut eager = vec![];
-        for server in servers {
+        for (server, fence) in servers {
             let id = server.id.clone();
             let mode = server.connect;
             let requires = server.endpoint.requires_secret()
@@ -165,6 +180,7 @@ impl Connections {
             grants.insert(
                 id.clone(),
                 Rc::new(Grant {
+                    fence,
                     signal: protocol::Signal::default(),
                     token,
                     generation: Cell::new(0),
@@ -215,6 +231,11 @@ impl Connections {
             session.clone(),
             &self.owner.privacy,
         )?;
+        let review = if let Some(fence) = grant.fence.clone() {
+            review.guarded(std::sync::Arc::new(move || fence.check()))?
+        } else {
+            review
+        };
         let stamp = review.stamp().to_owned();
         let token = if matches!(
             &self.owner.hub.server(id)?.endpoint,

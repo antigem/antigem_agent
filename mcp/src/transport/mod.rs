@@ -9,7 +9,9 @@ pub mod oauth;
 mod stdio;
 mod web;
 
+pub type Recheck = Arc<dyn Fn() -> Result<()> + Send + Sync>;
 pub struct Review {
+    guard: Option<Recheck>,
     server: Arc<Server>,
     session: Session,
     stamp: String,
@@ -38,11 +40,17 @@ impl Review {
                 else{"Start this exact trusted process with account-level file and network access. Only listed environment variables and a separately selected credential are supplied."}
         }))?).map_err(|_|Error::Protocol)?;
         Ok(Self {
+            guard: None,
             server,
             session,
             stamp,
             preview,
         })
+    }
+    pub fn guarded(mut self, guard: Recheck) -> Result<Self> {
+        guard()?;
+        self.guard = Some(guard);
+        Ok(self)
     }
     pub fn preview(&self) -> &str {
         &self.preview
@@ -77,6 +85,9 @@ impl Review {
         budget: &Budget,
     ) -> Result<Arc<dyn Peer>> {
         self.session.check(session)?;
+        if let Some(check) = &self.guard {
+            check()?
+        }
         if self.stamp != stamp {
             return Err(Error::Denied);
         }
@@ -91,6 +102,7 @@ impl Review {
             self.server.limits.response_bytes as u64 * 3 + 65536,
         )?;
         let authority = Authority {
+            guard: self.guard,
             stamp: self.stamp,
             credential,
             _lease,
@@ -120,13 +132,24 @@ pub struct Credential {
     expires: Option<tokio::time::Instant>,
 }
 struct Authority {
+    guard: Option<Recheck>,
     stamp: String,
     credential: Option<Credential>,
     _lease: Lease,
     signal: Mutex<Option<Signal>>,
 }
 impl Authority {
+    fn recheck(&self) -> Result<()> {
+        if let Some(guard) = &self.guard {
+            if let Err(e) = guard() {
+                self.close();
+                return Err(e);
+            }
+        }
+        Ok(())
+    }
     fn verify(&self, server: &Server, session: &Session, privacy: &mut Privacy) -> Result<()> {
+        self.recheck()?;
         if self.stamp != key(server, session)?
             || self
                 .signal

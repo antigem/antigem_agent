@@ -6,6 +6,28 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-011"></a>
+
+### RUN-011 · 2026-12-28 · P11 standalone exit
+
+**Passed offline** on Linux x86_64 with Rust 1.97.0, working tree for `P11: Add scoped package inspection, skill grants and offline rollback`. Added the optional [package CLI](docs/packages.md), data-only layout conversion, private archive staging, repository approval, revision locks, schema v7 package storage, skill loading, reviewed declarative hooks and MCP imports. Unknown code and unbound roles remain inactive.
+
+- The locked offline workspace passed 86 tests with defaults and 86 with all features. All 12 standalone package tests passed with the network reader disabled. Formatting, strict Clippy, Rustdoc, documentation tests, lean, network and package configurations passed. The bare CLI dependency tree excludes the archive readers. The optimized P11 selection passed 22/22, cumulative 69/69 and release 72/72. Five more seeds each passed the five new [package cases](docs/14-offline-testing.md#p11-package-checks). All reports showed cleanup and zero external attempts.
+- A13, A05 and A07. Eleven synthetic layouts, two marketplace formats, pinned and moving refs, ambiguous paths, token stripping, hostile ZIP and tar inputs, unsafe commands, metadata collisions, optional and missing requirements, signature and digest mismatches and scope limits passed. The interrupted pointer change preserved all prior grants, concurrent activation had one winner and rollback transferred zero authorizations. The release CLI exercised the example through removal of its source and offline recovery. The archive harness completed 204 mutated and truncated inputs without a crash or activation. The terminal driver checked explicit and model selection, unshared references, approved hook and MCP use and concurrent revocation. Existing terminal, credential, job, media, side, MCP, workflow, policy, catalog and 336 protocol probes passed.
+- Metadata portion of B04. Five additional optimized `package-index` processes with seeds 15 through 19 each imported 1,000 skills and loaded one selected body. Median initial integration lookup was 94 µs. The first page took 792 µs at the median. Pages held at most 20 entries and 4,705 serialized bytes without body text. Peak resident memory reached 14,184 KiB including setup. The tracked reservation peak was 18,786,986 bytes.
+- A23 and B11. The 15 matched trials had settled medians of 12,784/12,780/12,796 KiB for 1K/100K/1M messages, peak 13,148 KiB, tracked peak 13,127,158 bytes and no retained reservations at close.
+- Linux default CLI size was 16,865,960 bytes. Ready time in the completed replay had a median of 777 µs over eleven launches with one thread and no children. API 24 Android lean and portable builds passed the 24 segment alignment checks. ARMv7 sizes were 3,788,588 and 7,381,900 bytes, ARM64 5,022,144 and 10,489,096 bytes, x86_64 5,375,288 and 11,523,096 bytes.
+
+**Limits** — Only the documented subsets were tested. Remote repository replies, vendor packages and peers were synthetic. No actual marketplace, vendor CLI, install process, browser, app or device was exercised. Imported roles require a separate P12 route.
+
+**Recovery** — Disable the affected key or quarantine the revision, inspect the prior cached files and roll back offline. Reissue explicit grants after review. Unrelated aliases retain their selections. Restart the coding host to refresh any stale views.
+
+<a id="run-011a"></a>
+
+### RUN-011a · 2026-12-28 · P11 development feedback
+
+Four source tests passed, including the grammar, identical folder and archive digest, hostile paths, bounded extraction, ref ambiguity, synthetic redirects and credential isolation. The first 15 storage regressions passed after moving the downgrade fixtures to schema v7. The focused package build passed strict Clippy. No live repository access, installation or vendor agent was used for these checks.
+
 <a id="run-010"></a>
 
 ### RUN-010 · 2026-12-28 · P10 standalone exit
