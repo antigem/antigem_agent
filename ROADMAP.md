@@ -27,6 +27,8 @@ The [offline testing guide](docs/14-offline-testing.md) defines the proposed one
 
 ## Dependencies
 
+**Long-chat memory requirement** — Follow [the memory budget](docs/16-memory-budget.md) across all subsequent phases. P03 keeps result bodies bounded. P04 introduces the shared allocation budget, spill-to-disk, settings and measured history-size comparison. Every later producer must use that same budget. Include [A23 and B11](examples/long-chat.md) for each applicable surface. Do not multiply the process budget by the number of chats or children.
+
 ```mermaid
 flowchart LR
     A[P00 Decisions] --> B[P01 Contracts]
@@ -115,7 +117,7 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 **After P02**. Implement the non-optional [policy path](docs/06-safety.md) before enabling real effects. Use the [coding workflow](docs/13-coding.md) for project selection, revision checks and patch review.
 
 - [ ] **P03.1** Resolve one explicit workspace root, path rules, protected content filters, file versions, synthetic approval UI and durable effect intent. Use a minimal persistent journal before enabling writes.
-- [ ] **P03.2** Add file list, text search, range read, user question and version-checked patch with a diff and checkpoint. Limit result bytes, validate all tool arguments and preserve call IDs.
+- [ ] **P03.2** Add file list, text search, range read, user question and version-checked patch with a diff and checkpoint. Limit result bytes during collection, validate all tool arguments and preserve call IDs. Use bounded readers and previews, with explicit overflow handling before the P04 artifact store exists.
 - [ ] **P03.3** Execute one native tool iteration at a time. Show results and support denial or cancellation. No shell, external endpoints beyond the chosen model, automatic installs or plugin runner.
 
 - [ ] **P03.T · Offline check** — Run the first-turn script against a disposable filesystem. Require one exact approved change. Repeat with denial, a changed file and a forbidden read. Inspect the final files independently of the tool's reported success.
@@ -128,13 +130,13 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P03**. Finish the [durability design](docs/01-core.md). This is the first internal milestone.
 
-- [ ] **P04.1** Implement stable sessions, Rust-owned SQLite and migrations, streaming snapshots, crash states, artifact lifecycle, reattach, pagination, queue acceptance and one-owner reconciliation. Add list, resume, fork, inspect, delete and export controls.
+- [ ] **P04.1** Implement stable sessions, Rust-owned SQLite and migrations, streaming snapshots, crash states, artifact lifecycle, reattach, pagination, queue acceptance and one-owner reconciliation. Add list, resume, fork, inspect, delete and export controls. Complete the [memory budget checklist](docs/16-memory-budget.md#p04-checklist) for implemented features before accepting this step.
 - [ ] **P04.2** Complete the demo from a fresh profile through a patch and a restart. Simulate failure immediately after the write and after request dispatch. Preserve retry counts, confirmed receipts, cooldowns and remaining time across restarts. Require explicit recovery for unknown outcomes.
 - [ ] **P04.3** With separate authorization, measure the minimal dependency graph and Android cross-target feasibility. Prototype batched event transport and a host service mock. Compare portable versus platform-provided networking and measure Rust-owned SQLite on each available target. No production app UI required.
 
-- [ ] **P04.T · Offline check** — Reopen a private SQLite store at every dispatch and edit boundary. Inject disk exhaustion, a crash, a stale viewer and a missing receipt. Confirm a single accepted turn and no automatic duplicate effect. Add the A22 restart case. Run B10 as well as the normal history workload.
+- [ ] **P04.T · Offline check** — Reopen a private SQLite store at every dispatch and edit boundary. Inject disk exhaustion, a crash, a stale viewer and a missing receipt. Confirm a single accepted turn and no automatic duplicate effect. Add the A22 restart case. Run B10 and the [A23 and B11 memory scenarios](examples/long-chat.md) alongside the normal history workload.
 
-- [ ] **P04.E · Exit review** — A01, A02, A17, A22, B01–B03 and B10 have evidence for the first host. Record ARM evidence gaps. Freeze the first compatible event envelope. **Recovery**. Drop optional dependencies or change host adapters before exposing a stable public API.
+- [ ] **P04.E · Exit review** — A01, A02, A17, A22–A23, B01–B03 and B10–B11 have evidence for the first host. Record real process peak and retained memory versus history length. Record ARM evidence gaps. Freeze the first compatible event envelope. **Recovery**. Drop optional dependencies or change host adapters before exposing a stable public API.
 
 ## Milestone 2 • practical customization
 
@@ -187,7 +189,7 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P05**. Use [memory and side questions](docs/07-memory.md).
 
-- [ ] **P08.1** Add deterministically selected context, call-group preservation, source budgets, manual compaction and explicit summary controls.
+- [ ] **P08.1** Add deterministically selected context, call-group preservation, source budgets, manual compaction and explicit summary controls. Read bounded ranges for context and summaries. Repeat A23/B11 with retrieval, compaction and side questions.
 - [ ] **P08.2** Implement structured memory proposals, approve, correct, expire, delete, retrieve and export. Add background extraction only after consent, budget and privacy controls are available.
 - [ ] **P08.3** Implement volatile side requests, independent cancellation and optional explicit promotion. Test main state isolation before adding alternate providers.
 
@@ -246,7 +248,7 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 **After P05 and P06**. Follow [model selection](docs/08-agents.md).
 
 - [ ] **P12.1** Add exact target selection, mentions, always-ask and eligible pool rules. Include a global kill switch for automatic model jobs and disclose spend by category.
-- [ ] **P12.2** Implement task-only delegation, direct in-process Rust child sessions, event subscription, wait, report, approval routing, cancellation and conflict detection. Share transport pools and immutable data only within compatible scopes.
+- [ ] **P12.2** Implement task-only delegation, direct in-process Rust child sessions, event subscription, wait, report, approval routing, cancellation and conflict detection. Share transport pools and immutable data only within compatible scopes. Reserve child memory from the same process budget and repeat A23/B11 under concurrency.
 - [ ] **P12.3** Add lineage, tree-wide reservations, concurrency, limits, partial recovery, optional worktrees and capability projection. Add snapshot context and memory after P08. Add direct image routing after P07.
 
 - [ ] **P12.T · Offline check** — Script a pinned reviewer, selectable explorer and unavailable role. Race two children for the remaining budget, cancel a branch and reject cycles. Check A22 shared cooldowns and retry reservations with unrelated accounts. In stress mode queue 100 simulated children while enforcing the configured active limit.
@@ -275,7 +277,7 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P04 and explicit platform decisions**. Requires work in the sibling app under its own instructions. See [integration map](docs/11-integration.md).
 
-- [ ] **P14.1** Exercise batched native operations and cancellation under rotation, background, memory pressure, vault lock and process death. Measure the minimum Android library before enabling additional features.
+- [ ] **P14.1** Exercise batched native operations and cancellation under rotation, background, memory pressure, vault lock and process death. Measure the minimum Android library before enabling additional features. Expose the same memory controls, propagate host pressure and repeat A23/B11 including native and managed allocations.
 - [ ] **P14.2** Introduce a feature-gated agent identity, thin backend, queue receipts, paging, artifact rendering, approval and host settings. Adapt profiles, instruction sources, memory, skill inspection and in-process tools as each becomes ready. Expose [Timeouts and retries](docs/15-api-recovery.md) using the CLI policy schema, with an active countdown, stop and one-time extension in chat.
 - [ ] **P14.3** Audit old chat restore, Local isolation, caller history, project targeting, setup flows, Settings search, guide generation and accessibility. Keep existing agents selectable when the library is unavailable.
 
@@ -366,7 +368,7 @@ Apply this gate at every public milestone, including a CLI-only release. [Measur
 - [ ] **P20.T · Offline check** — The proposed `cargo sim release` runs the cumulative offline suite and the separate stress profile for the release scope. Include regressions from earlier phases. Require zero external calls, zero real spend and no silent skips. Save the local evidence summary with unsupported cases and pending real-world checks clearly marked.
 
 - [ ] **P20.1** Freeze target matrix, package contents, minimum dependencies, supported models, provider coverage, protocol versions and feature claims. Re-evaluate notices, account terms and documentation.
-- [ ] **P20.2** Attach evidence for all applicable A01–A22, B01–B10, provider and protocol rows. Record missing data explicitly and remove unsupported claims. A security or data-integrity failure blocks the affected release.
+- [ ] **P20.2** Attach evidence for all applicable A01–A23, B01–B11, provider and protocol rows. Record missing data explicitly and remove unsupported claims. A security or data-integrity failure blocks the affected release.
 - [ ] **P20.3** Verify recovery from interruption and rollback using synthetic stores. Establish how to export a readable history if an old binary cannot write the upgraded store. Keep a way to disable optional integrations.
 - [ ] **P20.4** Publish a user guide for actual implemented behavior, known limitations, compatibility versions and resource costs. Release, distribution and external publication each need separate authorization.
 

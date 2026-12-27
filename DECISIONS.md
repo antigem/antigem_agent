@@ -24,6 +24,7 @@
 | D04 · Storage | Rust owns SQLite on every execution host | The Rust store owns schema, migrations, transactions, paging and recovery for Rust sessions. Kotlin consumes typed pages and events. Go transports approved operations. Existing native sessions and app drafts keep their current owners. |
 | D05 · New coding profile | Allow approved project reads. Ask before edits, commands and external transfers. | Keep protected paths inaccessible. Require explicit approval for outbound content and destination, independent of local read permission. Never infer consent from a selected model or an active device link. |
 | D06 · Distribution | [GPL-3.0-or-later](#project-license) | Retain third-party notices and apply the same SPDX expression in P01 package metadata. |
+| D07 · Long-chat RAM | Balanced defaults, advanced user control and no history-driven growth into hundreds of megabytes | Use [one shared memory budget](docs/16-memory-budget.md) across chats, tools and children. Proposed 64 MiB tracked limit and 128 MiB standalone peak target need [measured evidence](examples/long-chat.md). |
 
 ## Implementation boundaries
 

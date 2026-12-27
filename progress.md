@@ -9,7 +9,7 @@
 | Measure | Current state |
 | --- | --- |
 | Phases accepted | **3 / 21** for standalone scope |
-| Local phase commits | **3** · Owner handles all pushes. |
+| Local phase commits | **3** phase completions plus one P00 design addendum. Owner handles all pushes. |
 | Numbered work steps completed | **10 / 66** |
 | Implementation and release steps after P00 | **6 / 62** |
 | Offline checks | P00 design documented. **2 / 20** executable phase checks passed. |
@@ -18,6 +18,8 @@
 **Next** — P03.1 · Bind a project root, protect sensitive paths and persist effect intent before writes.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
+
+**Long-chat requirement** — Apply the [D07 memory plan](docs/16-memory-budget.md) from P03’s bounded file collection onward. P04.1 owns [M1–M6](docs/16-memory-budget.md#p04-checklist) and the first [A23/B11 runs](examples/long-chat.md). No implementation or benchmark result is implied by this design.
 
 ## Phase ledger
 
@@ -60,6 +62,14 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-27 · P00 design addendum · Long-chat memory
+
+- **Completed** — Recorded D07, Balanced defaults, per-resource controls, eviction behavior and measurement criteria. Phase counts remain 3/21 and numbered steps 10/66. No implementation checkbox changed.
+- **Evidence** — [DESIGN-002](evidence.md#design-002). Reviewed against the P01–P02 source and existing budgets. No executable tests or benchmarks apply to this documentation change. A23 and B11 are planned.
+- **Recovery** — If a target cannot meet the proposed values, keep data and permission guarantees intact. Record measured peaks and adjust the affected preset with evidence.
+- **Local commit** — `P00: Define balanced long-chat memory budgets and stress criteria`. No push.
+- **Next** — Continue the active standalone phase. Collect file output within bounds at P03.2 and implement the shared host policy at P04.1.
 
 ### 2026-12-27 · P02 standalone accepted
 

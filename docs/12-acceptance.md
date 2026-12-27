@@ -31,11 +31,14 @@ Use the [offline runner](14-offline-testing.md) for all applicable automated acc
 | A08–A10, A14 | Scripted MCP refresh, memory and side requests, image bytes and fake billing | Production cache behavior, generated image quality and provider retention |
 | A11–A12, A15–A16 | Synthetic providers, native peers, ACP in both directions, MCP callers and independently checked delivery cursors | Vendor CLI interoperability and real permissions on each host |
 | A17–A18 | Durable restart, simulated host lifecycle, transport loss and owner change | Real operating-system process death, linked devices, packaging and native ABI behavior |
-| B01–B10 | Local resource measurements with fixed synthetic input and real clocks where the target is available | Target hardware, battery, actual network latency and vendor-reported cache or spend |
+| A23 | Shared byte reservations, bounded pages, oversized artifacts, pressure and recovery in the [long-chat cases](../examples/long-chat.md) | Physical device pressure and external runtime behavior |
+| B01–B11 | Local resource measurements with fixed synthetic input and real clocks where the target is available | Target hardware, battery, actual network latency and vendor-reported cache or spend |
 
 For a scripted model, B06 establishes handling of the supplied scripts and results. Actual model-generated script reliability needs a separate model evaluation. Physical device checks can use the same synthetic provider without any API key.
 
 ## Resource budgets
+
+Use [Balanced](16-memory-budget.md#presets-and-measurable-goals) for normal operation. The smaller ordinary text and idle targets below are optimization goals. B11 separately limits the measured long-chat workload and checks growth with history length. The Compact fixture is an explicit low-memory option.
 
 | Measure | First target or decision rule | Method |
 | --- | --- | --- |
@@ -43,6 +46,7 @@ For a scripted model, B06 establishes handling of the supplied scripts and resul
 | Android startup attributable to engine | Under 100 ms median for a local ready state on target hardware | Time from first explicit open through library load, store open, profile resolution and ready event. Separate fresh migration, model wait and app cold startup. |
 | Incremental idle memory | Under 10 MiB | Matched app without engine vs loaded, settled, no active turn. Record PSS, native and managed heap, allocator retention, thread stacks and child processes. |
 | Active API session | Target 15–30 MiB incremental for a defined text workload | Measure peak and steady state separately. Do not hide images, tool output, SQLite cache or additional child usage by redefining “active”. |
+| Balanced long chat | 64 MiB shared tracked ceiling including 4 MiB reserved. Standalone text workload below 128 MiB peak and at most 64 MiB settled. | B11 compares identical active content across 1K, 100K and 1M messages. Measure process memory independently from the allocator budget. |
 | Feature disabled | No extra processes, periodic scans, outbound requests, model calls or persistent workers attributable to it | Compare compiled out, compiled in but off, initialized and active. Check wakeups, allocation sites, bytes and size difference. |
 | Basic enabled tools | No new OS process for native read, search, patch preview, declarative rule, embedded memory or API child | Count launches, wall time, CPU, allocations and thread count. Show exceptions such as shell, external MCP, ACP and native CLI. |
 | Streaming | Start with 32–50 ms visible batching, around 500 ms partial text checkpoints | Immediate delivery for first visible content and durable writes for submissions, approvals, effects and terminal status. Tune against frame jank, I/O and process-death loss. |
@@ -60,7 +64,7 @@ These are initial guardrails for fixture design. Choose final values with real d
 | Simultaneous API children | 1 | 2 | Park in order without retaining unnecessary contexts |
 | Parallel read tools | 2 | 4 | Queue behind a cancellation-aware permit |
 | Tool preview returned to the model | 8 KiB | 32 KiB | Excerpt with line/byte range and scoped handle |
-| Unparsed arguments per call | 128 KiB | 512 KiB | Structured error, no execution |
+| Unparsed arguments per call | 128 KiB | 128 KiB | Respect the current provider decoder and envelope ceilings. Structured error, no execution. |
 | Pending display deltas | 128 KiB | 512 KiB | Coalesce to snapshot and resume from cursor |
 | Detailed trace per scope | Off by default | 32 MiB example with 24-hour expiry when enabled | Evict old trace content, preserve required receipts, display a gap |
 | Workflow intermediate data | 1 MiB | 4 MiB | Stop safely, preserve confirmed effects |
@@ -91,6 +95,7 @@ A preview limit does not authorize persisting infinite output. Impose a separate
 | B08 | Two children, overlapping edits, side question and provider rate limit | Conflict and priority handling, no unauthorized sharing, main session unchanged by side question. |
 | B09 | Repeated start, approval wait, background, reattach, release and provider switch | Thread, process and connection leaks, power cost, terminal delivery, lease regeneration. |
 | B10 | Storage near quota, interrupted update or migration, corrupted optional index | Prior data recoverable, no unsafe effects, rebuild limited to derived data. |
+| B11 | [Long-chat comparison](../examples/long-chat.md) across history sizes and 100 switching cycles | Record real peak, settled footprint and retained growth. At most 8 MiB median settled growth versus 1K. Do not reduce the active task to achieve a pass. |
 
 ## Acceptance scenarios
 
@@ -120,5 +125,6 @@ Each phase must leave evidence for its named cases, including a negative path. R
 | A20 | Script resource limit, blocked nested effect and retry after partial completion | Worker terminates within defined supervision limits. No repeated successful write. |
 | A21 | First-party versus third-party trace and deletion request | Redaction, restricted export, bounded retention and explicit upstream limits. |
 | A22 | [Configurable API timeouts and retries](../examples/offline-scenarios.md#api-recovery) | Correct deadline, retry count, backoff, cancellation, recovery and budget behavior. No unapproved repeat effects or hidden resends. |
+| A23 | [Shared memory pressure and oversized entries](../examples/long-chat.md) | Simultaneous reservations, user limits, overflow, cancellation and recovery preserve the budget, durable records, privacy and terminal events. |
 
 Maintain a release record per target with revision, build features, dependency versions, supported commands, source and fixture revisions, evidence location, failures, risks and rollback. A regression outside reference variation, a duplicate destructive action, a privacy violation, an unsupported platform silently claiming support or an unexplained cost blocks that feature’s release. Preserve unrelated functioning paths. Do not infer device parity from a desktop test.

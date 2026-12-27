@@ -21,6 +21,7 @@ Each named profile has a stable ID and immutable revisions. Clone, compare, expo
 | History | Window, compaction mode, summary model, retrieval tools, memory scope, retention, transcript export and request recording |
 | Safety | Workspace roots, allowed data flows, path and command rules, sandbox requirement, hooks, sensitive values and approval lifespan |
 | Limits | Tree cost, concurrency, time, request count, tool and byte ceilings, idle resource policy and offline mode |
+| [Memory and storage](16-memory-budget.md#user-controls) | Compact, Balanced or Roomy presets, editable per-resource limits, shared ceiling, pressure response, disk quotas and live usage. Keep host capacity independent of memory learning and model context size. |
 
 **Resolution order for preferences**. Built-in defaults → user defaults → trusted workspace preferences → profile revision → conversation overrides → explicit invocation. A saved provider profile supplies the base model route. Model and variant overlays then apply within that route. A project cannot select a credential or change an endpoint without owner approval. Contract validation follows resolution. A missing field inherits, explicit off disables, empty text remains empty, a remove operation deletes a field and an explicit JSON null remains a wire value where supported. Arrays replace unless an operation explicitly appends or removes by stable key.
 

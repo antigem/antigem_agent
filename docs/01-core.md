@@ -59,6 +59,8 @@ A turn may have many provider attempts and several batches of tools. Keep an exp
 
 ### Concurrency and backpressure
 
+Apply the [shared process memory budget](16-memory-budget.md) to every session mailbox, backing buffer, page cache, tool, request and in-process child. Both bytes and item count must fit. Keep independent capacity for control events. Use the [P04 checklist](16-memory-budget.md#p04-checklist) before accepting the durable store.
+
 - One mailbox serializes state changes per active session. A single active main writer accepts ordinary sends in order. Side questions and children take immutable snapshots and independent cancellation handles. Steering follows adapter support, otherwise offer queue or interrupt.
 - Use independent bounded queues for control and bulk data. Reserve capacity for cancellation, approval and terminal events. Backpressure provider reads, coalesce display text, spool large results and cap pending bytes. Slow clients can fetch a snapshot. Disconnect a consumer that cannot catch up without discarding authoritative results.
 - Reads may overlap under resource limits. Serialize writes with overlapping workspace paths. Treat shell, device and opaque MCP effects as conflicting until explicitly classified. Order call results by original call order when building the next request. Stream user progress as it happens.

@@ -4,6 +4,8 @@
 
 ## Five kinds of state
 
+This chapter covers what the model remembers. [Memory and storage](16-memory-budget.md) covers how much RAM the agent uses. A user can disable learned memory and still keep long transcripts available through bounded paging.
+
 | Kind | Example | Who changes it |
 | --- | --- | --- |
 | Instructions | “Ask before editing generated files.” | The user or an explicitly trusted policy source |

@@ -117,6 +117,10 @@ Proposed replay selector is `cargo sim case handoff-round-trip --seed 37`. The n
 
 Variation after P15 uses an ACP peer as the middle agent. Verify the semantics of the visible conversation are preserved and record which actions the peer actually supports.
 
+## Long conversations and memory pressure
+
+The separate [long-chat scenarios](long-chat.md) cover shared memory pressure, large entries and measured growth starting at P04.
+
 ## How a failure should read
 
 Illustrative report for an intentional synthetic defect:

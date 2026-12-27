@@ -92,6 +92,8 @@ For each applicable transport include malformed input, invalid credentials, expi
 
 ## Testing the combinations
 
+Beginning at P04, include [A23 and B11](../examples/long-chat.md). Put small deterministic reservation, paging and pressure cases in the phase suite. Put the full million-message comparison and oversized data in stress and release runs. Keep the fixture generator and the measuring process outside the measured engine. Require actual process observations independently of internal counters. Until the cases are implemented, leave them explicitly planned.
+
 Start with one clean case and one refusal per feature. Run mandatory fault cases for every effectful route. For cold and warm sessions vary provider family, host, authorization, context size, transport, interruption point and optional feature state. Use pairwise selections for low-risk combinations. Enumerate high-risk intersections explicitly, including approval plus policy revocation, crash plus uncertain write, child plus changed account and side question plus pending tool call.
 
 - **Crash sweep**. Interrupt before and after dispatch, intent persistence, effect completion, receipt save, usage settlement and queue release. Reopen from disk with fresh engine state. A separate synthetic peer retains the remote ledger so a duplicate charge is observable. Controlled termination of a disposable test process tests stronger failure semantics than dropping an in-memory object. Label the two separately.

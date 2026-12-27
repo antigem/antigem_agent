@@ -51,6 +51,7 @@ The [first coding turn](examples/first-turn.md) describes the target for the fir
 | How to find relevant code, preserve unsaved work and review a diff | [13 · Coding workflow](docs/13-coding.md) |
 | Test one phase or the whole agent without API keys | [14 · Offline testing](docs/14-offline-testing.md) · [Scenario recipes](examples/offline-scenarios.md) |
 | Configure retries, delays, slow responses and interrupted streams | [15 · API timeouts and retries](docs/15-api-recovery.md) |
+| Keep long chats responsive and adjust RAM, cache and storage limits | [16 · Memory budget](docs/16-memory-budget.md) · [Long-chat test plan](examples/long-chat.md) |
 | Walk through exact settings and outcomes | [Worked examples](examples/walkthroughs.md) |
 | Compare T3 Code, OpenCode, Claude Code, Codex, Goose, Pi, Aider and Cline | [Research notes and pinned sources](research/reference-agents.md) |
 

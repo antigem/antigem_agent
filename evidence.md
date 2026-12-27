@@ -6,6 +6,16 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="design-002"></a>
+
+### DESIGN-002 · 2026-12-27 · P00 design addendum for D07
+
+**Design review complete.** The [memory plan](docs/16-memory-budget.md) addresses long histories, oversized individual entries, concurrent jobs, adjustable limits, disk pressure and independent process measurements. The 64 MiB Balanced pool includes a 4 MiB control reserve. Category limits overlap and do not allocate memory at startup.
+
+Reviewed the P01–P02 [volatile store](engine/src/store.rs), [event framing](contract/src/lib.rs), [request construction](providers/src/plan.rs) and [decoder](providers/src/chat.rs). Existing item and encoded byte checks provide starting limits. They cannot establish resident memory usage as history grows. The plan preserves the current v1 ceilings, bounds new allocations and requires disk-backed history with separate detail retrieval.
+
+**Pending** — M1–M6, A23 and B11 are future implementation and evidence items. [The stress plan](examples/long-chat.md) defines the comparison and the unfilled results table. No performance claim or offline pass was added. The source review used no live data, build or test execution.
+
 <a id="run-002"></a>
 
 ### RUN-002 · 2026-12-27 · P02 standalone exit
@@ -83,4 +93,4 @@ Give the next entry a stable heading such as `RUN-001` or `REVIEW-001`. Keep rep
 | Result | Passed offline, failed, blocked, out of scope or externally confirmed for the exact feature tested. Give measured units and baseline for benchmarks. |
 | Follow-up | Recovery, smallest next action, sanitized artifact reference and previous record if superseded |
 
-Use the [A01–A22 acceptance cases](docs/12-acceptance.md#acceptance-scenarios) and [B01–B10 workloads](docs/12-acceptance.md#workload-set) where applicable. A simulated provider and a real account should have distinct records. Never count a missing required case as a pass. For an exit review name the specific delivered scope and link the supporting records.
+Use the [A01–A23 acceptance cases](docs/12-acceptance.md#acceptance-scenarios) and [B01–B11 workloads](docs/12-acceptance.md#workload-set) where applicable. A simulated provider and a real account should have distinct records. Never count a missing required case as a pass. For an exit review name the specific delivered scope and link the supporting records.
