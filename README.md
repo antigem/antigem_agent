@@ -20,6 +20,8 @@ Replay accepts one bounded JSON recording on stdin and emits JSON events, one pe
 
 The [offline suite](docs/14-offline-testing.md) requires no API tokens or vendor tools. `cargo sim list` shows implemented scenarios. The default CLI build excludes the simulator.
 
+See the [CLI guide](docs/cli.md) for profiles, offline inspection and authorized chat.
+
 ## Build the agent first
 
 Start by proving one complete coding task. A user chooses a provider, opens a project, previews a request, watches a file read, approves a small patch, interrupts the next operation and reopens the chat. The transcript should explain what was sent, what ran, what changed and what still needs a decision. Do this with a tiny CLI and replayable transport. Measure the Android boundary early, before adding the large catalogs and optional runtimes.

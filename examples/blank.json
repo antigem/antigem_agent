@@ -1,0 +1,17 @@
+{
+  "id": "blank",
+  "revision": 1,
+  "preset": "blank",
+  "endpoint": "https://model.example.invalid/v1/chat/completions",
+  "provider": "custom",
+  "account": "default",
+  "model": "fixture",
+  "credential": "prompt",
+  "stream": false,
+  "base": null,
+  "sources": [],
+  "context_tokens": 32768,
+  "output_reserve": 4096,
+  "max_response_bytes": 4194304,
+  "recovery": {"max_retries": 0}
+}

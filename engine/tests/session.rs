@@ -151,3 +151,39 @@ fn repeated_provider_call_or_usage() {
         }
     ));
 }
+
+#[test]
+fn retries_fence_old_frames_and_uploaded_attempts() {
+    let (mut s, actor, cmd) = setup(32768);
+    let now = Clock::default();
+    s.submit(&actor, &cmd, now).unwrap();
+    let id = s.dispatch(now).unwrap();
+    assert_eq!(s.retry(&id, now), Err(Error::StaleReply));
+    s.transport(
+        &id,
+        Data::RetryScheduled {
+            delay_ms: 10,
+            ask: false,
+        },
+        now,
+    )
+    .unwrap();
+    assert_eq!(s.receive(&id, Frame::Done, now), Err(Error::StaleReply));
+    let retry = s.retry(&id, now).unwrap();
+    assert_ne!(id, retry);
+    assert_eq!(s.receive(&id, Frame::Done, now), Err(Error::StaleReply));
+    s.transport(&retry, Data::UploadStarted {}, now).unwrap();
+    assert_eq!(
+        s.transport(
+            &retry,
+            Data::RetryScheduled {
+                delay_ms: 10,
+                ask: false
+            },
+            now
+        ),
+        Err(Error::DeliveryUnknown)
+    );
+    assert!(s.retry(&retry, now).is_err());
+    s.fail(Error::DeliveryUnknown, now).unwrap();
+}

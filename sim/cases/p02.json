@@ -1,0 +1,7 @@
+[
+ {"id":"preview","phase":"P02","revision":1,"tags":["quick","A03","A04","A07"],"requires":["first-turn"],"expect":{"requests":0,"effects":0}},
+ {"id":"chat-splits","phase":"P02","revision":1,"tags":["quick","A02","A07"],"requires":["preview","interruption"],"expect":{"requests":0,"calls":2,"effects":0}},
+ {"id":"http-peer","phase":"P02","revision":1,"tags":["A02","A03","A04","A07","A22"],"requires":["chat-splits","duplicate-send","slow-consumer"],"expect":{"requests":12,"effects":0}},
+ {"id":"api-recovery","phase":"P02","revision":1,"tags":["quick","A22"],"requires":["cancel-approval"],"expect":{"startsMs":[0,1000,3000],"effects":0}},
+ {"id":"chat-first-turn","phase":"P02","revision":1,"tags":["A01","A02","A07"],"requires":["first-turn","http-peer"],"expect":{"requests":3,"reads":1,"writes":1}}
+]

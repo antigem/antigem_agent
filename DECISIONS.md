@@ -72,3 +72,8 @@ P01 will declare `license = "GPL-3.0-or-later"` for the workspace packages, incl
 Do not start with a full agent marketplace, a universal daemon, one SDK per provider, a JavaScript runtime, a language parser per ecosystem, an embedding model, a background model router or an entire second app UI. Give each optional capability a port and a measurable trigger for adoption. A lightweight client can still invoke resource-intensive external agents. Report that cost to the user.
 
 P01 can proceed from the approved baseline when requested. Keep later choices behind the named interfaces. Reopen a decision only when requirements or evidence change, recording the reason, compatibility impact and rollback.
+
+## Implementation notes
+
+- **P01** — v1 events use Unix milliseconds for display time and an authority-local sequence for order. One coalesced wakeup notifies the current viewer to page from a cursor. The memory store returns explicitly volatile receipts.
+- **P02** — Use Hyper HTTP/1 with a single idle slot per native client, Tokio and Rustls behind the network feature. Keep the wire parser, plans and retry decisions independent of sockets. The CLI holds a prompted bearer in memory for one session. The first route has no automatic guarantee after upload. Only a trusted adapter can supply stronger receipt semantics. Revisit transport selection at the P04 measurement gate.

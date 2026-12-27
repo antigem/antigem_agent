@@ -1,0 +1,20 @@
+[package]
+name = "antigem-providers"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+antigem-contract.workspace = true
+antigem-engine.workspace = true
+http.workspace = true
+zeroize.workspace = true
+httpdate = "1"
+regex-lite = "0.1"

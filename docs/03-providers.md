@@ -71,3 +71,9 @@ Start with the [offline provider matrix](14-offline-testing.md#provider-matrix) 
 For each tuple `provider × operation × model × auth × dialect revision × host` track **listed**, **decoded**, **fixture-tested**, **live-confirmed**, **partial**, **blocked** or **unknown** per capability. Record date, sanitized evidence ID, limits and remediation. A live text response does not validate streaming, tools, context size, image edit or auth refresh. Refresh evidence when a route changes. Include failures in coverage counts.
 
 First cover one route per core family with replay data, then representative gateways with explicit owner consent and a spend cap. Expand across the ledger by reusable fixtures and provider-specific exceptions. No burst of hundreds of real requests. Hold advertising of complete compatibility until every targeted feature has dated evidence.
+
+## Implemented Chat Completions subset
+
+[CLI reference](cli.md) · [P02 evidence](../evidence.md#run-002) · [Request reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) · [Synthetic streaming capture](../sim/cases/chat.sse)
+
+P02 fixture revision 1 covers one assistant choice, JSON or SSE, indexed function calls, public content and usage. SSE requires a valid finish reason followed by a complete `[DONE]` event. No draft can authorize execution. Use an explicit model and full URL. Provider-specific extras, continuation and live account behavior have separate evidence gates.

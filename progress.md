@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-27 · P01 standalone accepted**
+**2026-12-27 · P02 standalone accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **2 / 21** for standalone scope |
-| Local phase commits | **2** · Owner handles all pushes. |
-| Numbered work steps completed | **7 / 66** |
-| Implementation and release steps after P00 | **3 / 62** |
-| Offline checks | P00 design documented. **1 / 20** executable phase checks passed. |
+| Phases accepted | **3 / 21** for standalone scope |
+| Local phase commits | **3** · Owner handles all pushes. |
+| Numbered work steps completed | **10 / 66** |
+| Implementation and release steps after P00 | **6 / 62** |
+| Offline checks | P00 design documented. **2 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P02.1 · Add profile revisions, outbound filtering and a frozen Chat Completions preview.
+**Next** — P03.1 · Bind a project root, protect sensitive paths and persist effect intent before writes.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -27,7 +27,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | --- | --- | ---: | --- | --- | --- |
 | [P00](ROADMAP.md#p00) | Scope and ownership | 4/4 | [Designed](evidence.md#design-001) | [Reviewed](evidence.md#review-001) | Accepted |
 | [P01](ROADMAP.md#p01) | Rust workspace and replay engine | 3/3 | [Passed](evidence.md#run-001) | Reviewed | Accepted |
-| [P02](ROADMAP.md#p02) | First codec and request preview | 0/3 | Pending | Open | Planned |
+| [P02](ROADMAP.md#p02) | First codec and request preview | 3/3 | [Passed](evidence.md#run-002) | Reviewed | Accepted |
 | [P03](ROADMAP.md#p03) | Safe reads and patch | 0/3 | Pending | Open | Planned |
 | [P04](ROADMAP.md#p04) | Durable CLI and phone feasibility | 0/3 | Pending | Open | Planned |
 | [P05](ROADMAP.md#p05) | Provider coverage and configuration | 0/4 | Pending | Open | Planned |
@@ -60,6 +60,14 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-27 · P02 standalone accepted
+
+- **Completed** — P02.1, P02.2, P02.3, P02.T, P02.E (0/3 to 3/3). Added the profile editor, portable request plan and decoder, destination-scoped bearer injection, single-attempt native client and interactive controls. CLI instructions are in [the guide](docs/cli.md).
+- **Evidence** — [RUN-002](evidence.md#run-002). Simulations establish local behavior only. No vendor acceptance, live TLS, credential refresh service or billing was tested. This bearer route has no provider-specific safe replay agreement. The first file effects remain synthetic.
+- **Recovery** — Build the CLI without default features to disable network dispatch and retain offline inspection.
+- **Local commit** — `P02: Add Chat Completions previews, streaming and bounded recovery`. No push.
+- **Next** — P03.1 · Bind a project root, protect sensitive paths and persist effect intent before writes.
 
 ### 2026-12-27 · P01 standalone accepted
 

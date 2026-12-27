@@ -1,3 +1,6 @@
+#[cfg(feature = "network")]
+mod live;
+mod profile;
 use antigem_contract::*;
 use antigem_engine::*;
 use serde::Deserialize;
@@ -78,8 +81,16 @@ fn run() -> Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     match args.first().map(String::as_str) {
         None | Some("--help" | "-h") => println!(
-            "AntiGem Agent\n  antigem replay < recording.json   Offline event replay, all effects disabled"
+            "AntiGem Agent\n  antigem replay < recording.json   Offline event replay, all effects disabled
+  antigem profile blank|coding|review URL MODEL
+  antigem set PROFILE /recovery/max_retries 0
+  antigem preview PROFILE < message.txt
+  antigem decode PROFILE < response.sse
+  antigem chat PROFILE   Requires network build, terminal and explicit authorization"
         ),
+        Some("profile"|"set"|"preview"|"decode")=>profile::command(&args)?,
+        #[cfg(feature="network")]
+        Some("chat") if args.len()==2=>live::chat(&args[1])?,
         Some("replay") if args.len() == 1 => {
             eprintln!("Ready for offline replay");
             let mut input = Vec::new();

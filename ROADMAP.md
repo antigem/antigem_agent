@@ -100,13 +100,13 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P01**. Read [control](docs/02-control.md), [providers](docs/03-providers.md) and [API recovery](docs/15-api-recovery.md).
 
-- [ ] **P02.1** Implement profile revisions, the blank and coding prompt paths, per-source toggles, basic context estimates, redaction, a destination-bound credential port, request manifest and immutable preview.
-- [ ] **P02.2** Add the OpenAI-compatible Chat Completions codec, SSE decoder, non-stream response, bounded client, usage and error normalization. Implement staged timeouts, retry count and error-class controls, cancellation, backoff, server cooldowns and delivery checks. Keep one owner for all attempts. Never automatically replay an uncertain paid operation without a valid provider guarantee.
-- [ ] **P02.3** Add CLI actions for selecting a profile, editing timeout and retry settings, previewing effective limits, inspecting the next send, continuing, stopping and reporting usage. Show slow progress, countdown, wait longer and disable remaining retries. Use a safe credential prompt or host reference. Start with replay fixtures. A real send requires explicit access and spending authority.
+- [x] **P02.1** Implement profile revisions, the blank and coding prompt paths, per-source toggles, basic context estimates, redaction, a destination-bound credential port, request manifest and immutable preview.
+- [x] **P02.2** Add the OpenAI-compatible Chat Completions codec, SSE decoder, non-stream response, bounded client, usage and error normalization. Implement staged timeouts, retry count and error-class controls, cancellation, backoff, server cooldowns and delivery checks. Keep one owner for all attempts. Never automatically replay an uncertain paid operation without a valid provider guarantee.
+- [x] **P02.3** Add CLI actions for selecting a profile, editing timeout and retry settings, previewing effective limits, inspecting the next send, continuing, stopping and reporting usage. Show slow progress, countdown, wait longer and disable remaining retries. Use a safe credential prompt or host reference. Start with replay fixtures. A real send requires explicit access and spending authority.
 
-- [ ] **P02.T · Offline check** — Use the production serializer and stream parser against an in-process HTTP peer. Check exact sanitized request, fragmented UTF-8 and tool calls, non-stream replies and the [P02 timeout and retry scenarios](examples/offline-scenarios.md#api-recovery). Assert exact send counts and virtual delays, including zero retries.
+- [x] **P02.T · Offline check** — Use the production serializer and stream parser against an in-process HTTP peer. Check exact sanitized request, fragmented UTF-8 and tool calls, non-stream replies and the [P02 timeout and retry scenarios](examples/offline-scenarios.md#api-recovery). Assert exact send counts and virtual delays, including zero retries.
 
-- [ ] **P02.E · Exit review** — Blank mode sends the minimum envelope. Handle invalid frames, 401, rate limit, slow responses, deadline exhaustion and disconnect safely. A02–A04, A07 and A22 for this surface. **Recovery**. Disable network dispatch independently of history and replay.
+- [x] **P02.E · Exit review** — Blank mode sends the minimum envelope. Handle invalid frames, 401, rate limit, slow responses, deadline exhaustion and disconnect safely. A02–A04, A07 and A22 for this surface. **Recovery**. Disable network dispatch independently of history and replay.
 
 <a id="p03"></a>
 

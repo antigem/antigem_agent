@@ -59,7 +59,7 @@ pub enum Frame {
 /// An owned replay is passive. It cannot resolve credentials or execute tools.
 pub struct Replay(VecDeque<Frame>);
 pub trait Transport<R> {
-    type Stream: Iterator<Item = Frame>;
+    type Stream;
     fn start(&mut self, request: &R, attempt: &AttemptId) -> Result<Self::Stream>;
 }
 impl Replay {
@@ -136,6 +136,8 @@ struct Run {
     attempt: Option<AttemptId>,
     number: u16,
     started: bool,
+    uploading: bool,
+    retry_pending: bool,
     usage: Option<(u64, u64)>,
     request: Arc<Request>,
     pending: VecDeque<Arc<Call>>,
@@ -358,6 +360,8 @@ impl<S: SessionStore> Session<S> {
                     attempt: None,
                     number: 0,
                     started: false,
+                    uploading: false,
+                    retry_pending: false,
                     usage: None,
                     request: Arc::new(Request {
                         text: text.clone(),
@@ -443,6 +447,8 @@ impl<S: SessionStore> Session<S> {
         }
         r.number += 1;
         r.started = false;
+        r.uploading = false;
+        r.retry_pending = false;
         r.usage = None;
         let id = AttemptId::new(self.next_id("attempt"))?;
         r.attempt = Some(id.clone());
@@ -457,6 +463,49 @@ impl<S: SessionStore> Session<S> {
         )?;
         Ok(id)
     }
+    /// Append transport facts to the active attempt. A retry receives a new ID
+    /// but retains the original logical request and tool budget.
+    pub fn transport(&mut self, id: &AttemptId, data: Data, now: Clock) -> Result<()> {
+        let mut r = self.active()?;
+        if r.state != State::Streaming || r.attempt.as_ref() != Some(id) {
+            return Err(Error::StaleReply);
+        }
+        if !matches!(
+            data,
+            Data::UploadStarted {}
+                | Data::ResponseSlow { .. }
+                | Data::AttemptTimedOut { .. }
+                | Data::RetryScheduled { .. }
+                | Data::RetryStopped { .. }
+        ) {
+            return Err(Error::Protocol);
+        }
+        match data {
+            Data::UploadStarted {} if !r.retry_pending => r.uploading = true,
+            Data::RetryScheduled { .. } if !r.uploading && !r.started => r.retry_pending = true,
+            Data::UploadStarted {} | Data::RetryScheduled { .. } => {
+                return Err(Error::DeliveryUnknown);
+            }
+            _ => {}
+        }
+        self.commit(r, vec![data], None, now, None)?;
+        Ok(())
+    }
+    pub fn retry(&mut self, id: &AttemptId, now: Clock) -> Result<AttemptId> {
+        let mut r = self.active()?;
+        if r.state != State::Streaming
+            || r.attempt.as_ref() != Some(id)
+            || r.started
+            || !r.retry_pending
+        {
+            return Err(Error::StaleReply);
+        }
+        let next = AttemptId::new(self.next_id("attempt"))?;
+        r.retry_pending = false;
+        r.attempt = Some(next.clone());
+        self.commit(r, vec![Data::AttemptStarted {}], None, now, None)?;
+        Ok(next)
+    }
     pub fn fail(&mut self, error: Error, now: Clock) -> Result<()> {
         let mut r = self.active()?;
         let outcome = if r.state == State::Executing || error == Error::DeliveryUnknown {
@@ -470,7 +519,7 @@ impl<S: SessionStore> Session<S> {
     }
     pub fn receive(&mut self, id: &AttemptId, frame: Frame, now: Clock) -> Result<()> {
         let mut r = self.active()?;
-        if r.state != State::Streaming || r.attempt.as_ref() != Some(id) {
+        if r.retry_pending || r.state != State::Streaming || r.attempt.as_ref() != Some(id) {
             return Err(Error::StaleReply);
         }
         let mut batch = vec![];

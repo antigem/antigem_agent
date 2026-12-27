@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["contract", "engine", "cli", "sim"]
+members = ["contract", "engine", "cli", "sim", "providers", "native"]
 default-members = ["cli"]
 
 [workspace.package]
@@ -11,6 +11,11 @@ license = "GPL-3.0-or-later"
 publish = false
 
 [workspace.dependencies]
+antigem-providers = { path = "providers" }
+antigem-native = { path = "native", default-features = false }
+tokio = { version = "1", features = ["rt", "net", "sync", "time", "io-util", "macros"] }
+http = "1"
+zeroize = "1"
 antigem-contract = { path = "contract" }
 antigem-engine = { path = "engine" }
 serde = { version = "1", features = ["derive"] }

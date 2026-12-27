@@ -10,6 +10,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+console = { optional = true, version = "0.16", default-features = false, features = ["std"] }
+antigem-providers.workspace = true
+antigem-native = { optional = true, workspace = true, features = ["http-client"] }
+tokio = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 antigem-contract.workspace = true
@@ -18,3 +22,7 @@ antigem-engine.workspace = true
 [[bin]]
 name = "antigem"
 path = "src/main.rs"
+
+[features]
+default = ["network"]
+network = ["dep:console", "dep:tokio", "dep:antigem-native"]

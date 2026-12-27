@@ -1,0 +1,1 @@
+{"id":"one","choices":[{"index":0,"message":{"role":"assistant","content":"Hi 🌱\n"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":8}}

@@ -1,0 +1,2 @@
+# The final empty line dispatches the last SSE event.
+*.sse text eol=lf whitespace=-blank-at-eof

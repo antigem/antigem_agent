@@ -262,6 +262,22 @@ pub enum Data {
         number: u16,
     },
     AttemptStarted {},
+    UploadStarted {},
+    ResponseSlow {
+        stage: String,
+        elapsed_ms: u64,
+    },
+    AttemptTimedOut {
+        stage: String,
+    },
+    RetryScheduled {
+        delay_ms: u64,
+        ask: bool,
+    },
+    RetryStopped {
+        cause: Error,
+        uncertain: bool,
+    },
     ResponseStarted {},
     TextDelta {
         text: String,

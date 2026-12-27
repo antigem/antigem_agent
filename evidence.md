@@ -6,6 +6,20 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-002"></a>
+
+### RUN-002 · 2026-12-27 · P02 standalone exit
+
+**Passed offline** on Linux x86_64 with Rust 1.97.0, working tree for `P02: Add Chat Completions previews, streaming and bounded recovery`. Added the profile editor, portable request plan and decoder, destination-scoped bearer injection, single-attempt native client and interactive controls. CLI instructions are in [the guide](docs/cli.md).
+
+- Rust workspace tests passed (13 plus documentation targets), including two CLI tests repeated without default features. Locked offline release build (3,619,752-byte CLI), formatting check, workspace Clippy with warnings denied and staged whitespace check passed. SSE fixtures explicitly keep the final framing newline.
+- Seed 37, fixture revision 1. `cargo sim phase P02` passed 10/10 and `cargo sim release` 14/14. A02–A04 and A07 covered raw blank JSON, coding changes, stale grants and credentials, malformed input, all 882 single split positions across JSON and SSE, interleaved calls, duplicate usage and split secrets. The three-step HTTP turn observed three usage settlements, one simulated read and one separately approved in-memory edit.
+- A22. The HTTP peer checked 12 single submissions including denial, redirect, disconnect, malformed response, oversize, cancellation and a stalled heartbeat. Only ephemeral numeric loopback was used. A handshake added in review records possible delivery before the first write. The virtual policy harness observed starts at 0, 1,000 and 3,000 ms or a single start with zero retries, respected a 12,000 ms server wait and refused a 75,000 ms hint under a 60,000 ms budget. It checked stage deadlines, jitter, cancellation, synthetic refresh permission, receipt lookup and replay eligibility. External attempts and real spend were zero. No OS network namespace was used.
+
+**Limits** — Simulations establish local behavior only. No vendor acceptance, live TLS, credential refresh service or billing was tested. This bearer route has no provider-specific safe replay agreement. The first file effects remain synthetic.
+
+**Recovery** — Build the CLI without default features to disable network dispatch and retain offline inspection.
+
 <a id="run-001"></a>
 
 ### RUN-001 · 2026-12-27 · P01 standalone exit

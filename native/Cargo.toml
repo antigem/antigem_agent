@@ -1,0 +1,28 @@
+[package]
+name = "antigem-native"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+antigem-contract.workspace = true
+antigem-engine.workspace = true
+http.workspace = true
+zeroize.workspace = true
+antigem-providers.workspace = true
+tokio = { workspace = true, optional = true }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring","tls12"], optional = true }
+webpki-roots = { version = "1", optional = true }
+hyper = { version = "1", features = ["client","http1"], optional = true }
+http-body-util = { version = "0.1", optional = true }
+hyper-util = { version = "0.1", features = ["tokio"], optional = true }
+
+[features]
+http-client = ["dep:tokio","dep:tokio-rustls","dep:webpki-roots","dep:hyper","dep:http-body-util","dep:hyper-util"]
