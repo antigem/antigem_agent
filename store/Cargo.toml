@@ -1,0 +1,24 @@
+[package]
+name = "antigem-store"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+antigem-contract.workspace = true
+antigem-engine.workspace = true
+antigem-providers.workspace = true
+rusqlite = { version = "0.32", features = ["bundled", "limits"] }
+getrandom = "0.3"
+sha2 = "0.10"
+tempfile = "3"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs", "process"] }

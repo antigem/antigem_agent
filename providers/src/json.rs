@@ -57,6 +57,31 @@ impl<'de> Deserialize<'de> for Unique {
     }
 }
 pub fn parse(data: &[u8]) -> Result<Value> {
+    // Bound structural expansion as well as input bytes. Account for tiny
+    // array elements and object keys before allocating the serde tree.
+    let mut quoted = false;
+    let mut escaped = false;
+    let mut nodes = 0;
+    for &b in data {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if quoted && b == b'\\' {
+            escaped = true;
+            continue;
+        }
+        if b == b'"' {
+            quoted = !quoted;
+            continue;
+        }
+        if !quoted && matches!(b, b'[' | b'{' | b',' | b':') {
+            nodes += 1;
+            if nodes > 16384 {
+                return Err(Error::TooLarge);
+            }
+        }
+    }
     serde_json::from_slice::<Unique>(data)
         .map(|v| v.0)
         .map_err(|_| Error::Protocol)

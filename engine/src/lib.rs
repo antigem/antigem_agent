@@ -1,5 +1,7 @@
 //! One mailbox per binding. The owner invokes a single transition at a time.
 //! Effects and transport I/O happen outside this loop, between committed states.
+pub mod budget;
+pub mod host;
 mod store;
 use antigem_contract::*;
 use serde::{Deserialize, Serialize};
@@ -10,7 +12,7 @@ use std::{
         mpsc::{self, Receiver, SyncSender},
     },
 };
-pub use store::{Memory, SessionStore};
+pub use store::{EventPage, Memory, SessionStore};
 
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Clock {
@@ -107,6 +109,7 @@ impl Tools for DenyAll {
 /// An authority must revalidate the intent against its live grants and file state.
 /// Deliberately neither Clone nor Deserialize.
 pub struct Permit {
+    _fence: Option<Box<dyn std::any::Any>>,
     actor: ActorId,
     effect: EffectId,
     call: Arc<Call>,
@@ -145,6 +148,7 @@ struct Run {
     usage: Option<(u64, u64)>,
     request: Arc<Request>,
     pending: VecDeque<Arc<Call>>,
+    pending_lease: Option<budget::Lease>,
     seen: BTreeSet<CallId>,
     deadline: u64,
     question: bool,
@@ -170,6 +174,7 @@ impl Run {
             content,
         });
         self.state = if self.pending.is_empty() {
+            self.pending_lease = None;
             State::Ready
         } else {
             State::Proposed
@@ -189,6 +194,7 @@ pub struct Session<S> {
     seq: u64,
     run: Option<Run>,
     signal: Option<SyncSender<()>>,
+    run_lease: Option<budget::Lease>,
 }
 impl<S: SessionStore> Session<S> {
     pub fn new(
@@ -206,16 +212,63 @@ impl<S: SessionStore> Session<S> {
         {
             return Err(Error::InvalidMessage);
         }
+        let seq = store.cursor()?;
         Ok(Self {
             store,
             binding,
             owner,
             tools,
             max_requests,
-            seq: 0,
+            seq,
+            run_lease: None,
             run: None,
             signal: None,
         })
+    }
+    /// Resume only an already accepted, demonstrably unsent request boundary.
+    /// The store must retain the active run and atomically fence the old writer.
+    pub fn restore_ready(
+        &mut self,
+        request: Request,
+        run: RunId,
+        turn: TurnId,
+        completed_requests: u16,
+    ) -> Result<()> {
+        if self.run.is_some()
+            || self.seq == 0
+            || request.tools != self.tools
+            || completed_requests >= self.max_requests
+        {
+            return Err(Error::WrongBinding);
+        }
+        let bytes = encode(&request)?.len();
+        let seen = request.pairs.iter().map(|p| p.call.id.clone()).collect();
+        self.run_lease = Some(self.store.budget().reserve(
+            budget::Kind::Request,
+            Some(&self.binding.session_id),
+            bytes as u64 * 4 + 8192,
+        )?);
+        self.run = Some(Run {
+            id: run,
+            turn,
+            actor: self.owner.clone(),
+            state: State::Ready,
+            attempt: None,
+            number: completed_requests,
+            started: false,
+            uploading: false,
+            retry_pending: false,
+            usage: None,
+            request: Arc::new(request),
+            pending: VecDeque::new(),
+            pending_lease: None,
+            seen,
+            deadline: 0,
+            question: false,
+            approved: false,
+            effect: None,
+        });
+        Ok(())
     }
     pub fn store(&self) -> &S {
         &self.store
@@ -224,7 +277,23 @@ impl<S: SessionStore> Session<S> {
         &self.binding
     }
     pub fn state(&self) -> State {
-        self.run.as_ref().map_or(State::Idle, |r| r.state.clone())
+        self.run.as_ref().map_or(
+            if self.seq > 0 {
+                State::Finished
+            } else {
+                State::Idle
+            },
+            |r| r.state.clone(),
+        )
+    }
+    pub fn checkpoint(&self, bytes: &[u8]) -> Result<()> {
+        if bytes.len() > MAX_MESSAGE {
+            return Err(Error::TooLarge);
+        }
+        if let Some(run) = &self.run {
+            self.store.checkpoint(&run.id, run.number, bytes)?;
+        }
+        Ok(())
     }
     pub fn cursor(&self) -> u64 {
         self.seq
@@ -253,6 +322,19 @@ impl<S: SessionStore> Session<S> {
         now: Clock,
         command: Option<&Command>,
     ) -> Result<Option<Receipt>> {
+        let control = matches!(
+            run.state,
+            State::Waiting(_) | State::Finished | State::Executing | State::Authorized
+        );
+        let _scratch = self.store.budget().reserve(
+            if control {
+                budget::Kind::Control
+            } else {
+                budget::Kind::Stream
+            },
+            Some(&self.binding.session_id),
+            MAX_MESSAGE as u64 * 2,
+        )?;
         let mut seq = self.seq;
         let mut events = Vec::with_capacity(batch.len());
         for data in batch {
@@ -285,6 +367,22 @@ impl<S: SessionStore> Session<S> {
             cursor: seq,
             durable: self.store.durable(),
         });
+        let ready = (run.state == State::Ready
+            && run
+                .request
+                .pairs
+                .iter()
+                .all(|p| p.status == Status::Success))
+        .then_some((run.request.as_ref(), run.number));
+        let mut lease = None;
+        if run.state == State::Ready {
+            let bytes = encode(run.request.as_ref())?.len();
+            lease = Some(self.store.budget().reserve(
+                budget::Kind::Request,
+                Some(&self.binding.session_id),
+                bytes as u64 * 4 + 8192,
+            )?);
+        }
         self.store.commit(
             self.binding.owner_generation,
             self.seq,
@@ -292,9 +390,18 @@ impl<S: SessionStore> Session<S> {
             command
                 .zip(receipt.as_ref())
                 .map(|(c, r)| (&run.actor, c, r)),
+            ready,
         )?;
         self.seq = seq;
-        self.run = Some(run);
+        if run.state == State::Finished {
+            self.run = None;
+            self.run_lease = None;
+        } else {
+            if lease.is_some() {
+                self.run_lease = lease;
+            }
+            self.run = Some(run);
+        }
         if let Some(tx) = &self.signal {
             let _ = tx.try_send(());
         }
@@ -327,7 +434,10 @@ impl<S: SessionStore> Session<S> {
             return Err(Error::StaleOwner);
         }
         encode(command)?;
-        if let Some((prior, receipt)) = self.store.lookup(actor, &command.client_request_id)? {
+        if let Some((mut prior, receipt)) = self.store.lookup(actor, &command.client_request_id)? {
+            if matches!(prior.action, Action::Send { .. }) {
+                prior.expected_owner_generation = command.expected_owner_generation;
+            }
             return if prior == *command {
                 Ok(receipt)
             } else {
@@ -374,6 +484,7 @@ impl<S: SessionStore> Session<S> {
                         pairs: vec![],
                     }),
                     pending: VecDeque::new(),
+                    pending_lease: None,
                     seen: BTreeSet::new(),
                     deadline: 0,
                     question: false,
@@ -556,6 +667,16 @@ impl<S: SessionStore> Session<S> {
                 {
                     return self.fail(Error::Protocol, now);
                 }
+                let raw = encode(&calls)?;
+                let n = raw.len() as u64;
+                // Include the largest transient copy when a completed pair
+                // detaches the active request from an older snapshot.
+                let request = self.run_lease.as_ref().map_or(0, budget::Lease::bytes);
+                r.pending_lease = Some(self.store.budget().reserve(
+                    budget::Kind::Tool,
+                    Some(&self.binding.session_id),
+                    n * 8 + request + calls.len() as u64 * 65536,
+                )?);
                 for c in calls {
                     if !r.seen.insert(c.id.clone())
                         || c.name.len() > 128
@@ -635,6 +756,7 @@ impl<S: SessionStore> Session<S> {
         let call = r.pending.front().ok_or(Error::StaleReply)?.clone();
         let effect = EffectId::new(self.next_id("effect"))?;
         let permit = Permit {
+            _fence: self.store.fence()?,
             actor: r.actor.clone(),
             effect: effect.clone(),
             call: call.clone(),

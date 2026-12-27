@@ -130,13 +130,13 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P03**. Finish the [durability design](docs/01-core.md). This is the first internal milestone.
 
-- [ ] **P04.1** Implement stable sessions, Rust-owned SQLite and migrations, streaming snapshots, crash states, artifact lifecycle, reattach, pagination, queue acceptance and one-owner reconciliation. Add list, resume, fork, inspect, delete and export controls. Complete the [memory budget checklist](docs/16-memory-budget.md#p04-checklist) for implemented features before accepting this step.
-- [ ] **P04.2** Complete the demo from a fresh profile through a patch and a restart. Simulate failure immediately after the write and after request dispatch. Preserve retry counts, confirmed receipts, cooldowns and remaining time across restarts. Require explicit recovery for unknown outcomes.
-- [ ] **P04.3** With separate authorization, measure the minimal dependency graph and Android cross-target feasibility. Prototype batched event transport and a host service mock. Compare portable versus platform-provided networking and measure Rust-owned SQLite on each available target. No production app UI required.
+- [x] **P04.1** Implement stable sessions, Rust-owned SQLite and migrations, streaming snapshots, crash states, artifact lifecycle, reattach, pagination, queue acceptance and one-owner reconciliation. Add list, resume, fork, inspect, delete and export controls. Complete the [memory budget checklist](docs/16-memory-budget.md#p04-checklist) for implemented features before accepting this step.
+- [x] **P04.2** Complete the demo from a fresh profile through a patch and a restart. Simulate failure immediately after the write and after request dispatch. Preserve retry counts, confirmed receipts, cooldowns and remaining time across restarts. Require explicit recovery for unknown outcomes.
+- [x] **P04.3** With separate authorization, measure the minimal dependency graph and Android cross-target feasibility. Prototype batched event transport and a host service mock. Compare portable versus platform-provided networking and measure Rust-owned SQLite on each available target. No production app UI required.
 
-- [ ] **P04.T · Offline check** — Reopen a private SQLite store at every dispatch and edit boundary. Inject disk exhaustion, a crash, a stale viewer and a missing receipt. Confirm a single accepted turn and no automatic duplicate effect. Add the A22 restart case. Run B10 and the [A23 and B11 memory scenarios](examples/long-chat.md) alongside the normal history workload.
+- [x] **P04.T · Offline check** — Reopen a private SQLite store at every dispatch and edit boundary. Inject disk exhaustion, a crash, a stale viewer and a missing receipt. Confirm a single accepted turn and no automatic duplicate effect. Add the A22 restart case. Run B10 and the [A23 and B11 memory scenarios](examples/long-chat.md) alongside the normal history workload.
 
-- [ ] **P04.E · Exit review** — A01, A02, A17, A22–A23, B01–B03 and B10–B11 have evidence for the first host. Record real process peak and retained memory versus history length. Record ARM evidence gaps. Freeze the first compatible event envelope. **Recovery**. Drop optional dependencies or change host adapters before exposing a stable public API.
+- [x] **P04.E · Exit review** — A01, A02, A17, A22–A23, B01–B03 and B10–B11 have evidence for the first host. Record real process peak and retained memory versus history length. Record ARM evidence gaps. Freeze the first compatible event envelope. **Recovery**. Drop optional dependencies or change host adapters before exposing a stable public API.
 
 ## Milestone 2 • practical customization
 

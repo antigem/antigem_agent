@@ -37,7 +37,12 @@ impl Privacy {
             return "[redacted private key]".into();
         }
         for s in &self.exact {
-            text = text.replace(s.as_str(), "[redacted]")
+            if text.contains(s.as_str()) {
+                if s.len() < 10 {
+                    return "[redacted]".into();
+                }
+                text = text.replace(s.as_str(), "[redacted]");
+            }
         }
         rule.replace_all(&text, "[redacted]").into_owned()
     }
@@ -76,6 +81,33 @@ impl Privacy {
             }
             Value::String(s) => self.require_clean(s)?,
             _ => {}
+        }
+        Ok(())
+    }
+}
+
+impl Privacy {
+    /// Recheck late-injected bearer values across chunk boundaries without a
+    /// second full body tree. Bearers are ASCII and not JSON escape sequences.
+    pub fn check_payload(&self, payload: &crate::payload::Payload) -> Result<()> {
+        let Some(max) = self.exact.iter().map(|k| k.len()).max() else {
+            return Ok(());
+        };
+        let mut buf = vec![0; max + payload.chunk()];
+        let mut carry = 0;
+        for offset in (0..payload.len()).step_by(payload.chunk()) {
+            let n = payload.chunk().min(payload.len() - offset);
+            payload.read(offset, &mut buf[carry..carry + n])?;
+            let size = carry + n;
+            if self
+                .exact
+                .iter()
+                .any(|key| buf[..size].windows(key.len()).any(|w| w == key.as_bytes()))
+            {
+                return Err(Error::Denied);
+            }
+            carry = (max - 1).min(size);
+            buf.copy_within(size - carry..size, 0);
         }
         Ok(())
     }

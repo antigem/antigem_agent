@@ -153,7 +153,7 @@ impl Test {
         }
         .prepare(&p, &r)
         .unwrap();
-        serde_json::from_str(plan.body()).unwrap()
+        serde_json::from_str(plan.body().unwrap()).unwrap()
     }
 }
 pub(super) fn run(case: &Case, root: &Path, o: &mut Observed) -> Check {

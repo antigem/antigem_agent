@@ -64,7 +64,8 @@ fn preview(o: &mut Observed) -> Check {
     let r = request(&p);
     let frozen = plan(&p, &r, &guard).unwrap();
     o.check(
-        frozen.body() == r#"{"messages":[{"content":"hello","role":"user"}],"model":"fixture"}"#,
+        frozen.body().unwrap()
+            == r#"{"messages":[{"content":"hello","role":"user"}],"model":"fixture"}"#,
         "minimal blank body",
     )?;
     o.check(
@@ -89,8 +90,10 @@ fn preview(o: &mut Observed) -> Check {
     let b = plan(&updated, &request(&updated), &guard).unwrap();
     o.check(
         updated.revision == 2
-            && !b.body().contains("promote")
-            && a.body().contains(r#""do not promote","role":"user""#)
+            && !b.body().unwrap().contains("promote")
+            && a.body()
+                .unwrap()
+                .contains(r#""do not promote","role":"user""#)
             && matches!(plan(&updated, &r, &guard), Err(Error::RevisionConflict)),
         "role and revision pin",
     )?;

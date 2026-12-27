@@ -22,8 +22,9 @@ pub fn load(path: &str) -> Result<Profile> {
     Ok(p)
 }
 pub fn print_json(value: &impl serde::Serialize) -> Result<()> {
-    let s = serde_json::to_string_pretty(value).map_err(|_| Error::InvalidMessage)?;
-    println!("{s}");
+    let mut out = std::io::stdout().lock();
+    serde_json::to_writer_pretty(&mut out, value).map_err(|_| Error::Unavailable)?;
+    std::io::Write::write_all(&mut out, b"\n").map_err(|_| Error::Unavailable)?;
     Ok(())
 }
 pub fn request(p: &Profile, text: String) -> Request {

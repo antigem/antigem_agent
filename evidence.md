@@ -6,6 +6,30 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-004"></a>
+
+### RUN-004 · 2026-12-27 · P04 standalone exit
+
+**Passed offline** on Linux x86_64 with Rust 1.97.0, working tree for `P04: Persist recoverable sessions and bound long-chat memory`. Added a Rust SQLite store, private range-addressed artifacts, pinned profiles, bounded history, queue receipts, restart reconciliation and [CLI controls](docs/cli.md). Reviewed M1–M6 and froze the [portable v1 envelope](docs/wire-v1.md).
+
+- Locked offline workspace tests (22 passed plus documentation targets), network-disabled CLI tests (2 passed), default and lean release builds, formatting, Clippy and warning-free Rust documentation passed. The optimized simulator passed 23/23 for P04 and 36/36 cumulatively with stress, seed 37 and revision 1 fixtures. Cleanup succeeded with zero external attempts reported. Only disposable state, numeric loopback peers and harness-owned processes were used. No network namespace.
+- A01, A02, A17, A22, B10. Four terminal paths exercised a confirmed write, denial, withheld disclosure and a lost response. Inspect, reopen, fork, export and deletion ran on a fresh private project. A separate process exited at 14 different queue, dispatch, streaming, approval, journal and completion points. Duplicate delivery returned the same receipt after a generation change. No effect was repeated. SQLite page exhaustion produced no partial receipt. A failed schema upgrade rolled back, a future schema refused writes and a damaged derived index was rebuilt. A 12-second cooldown reopened after 5 seconds with 7 seconds left and its original attempt allowance.
+- A23, B02, B03, B11. All three CLI presets matched the documented settings. Retaining event pages depleted their window share and dropping pages released it. Two contenders for the last reservation had one winner. Control capacity remained available through pressure. A slow viewer recovered 1,048,576 bytes from 8,192 frames, 70 events, plus a separately checked 900,000-byte SSE event. The history test traversed 100K messages, forked and exported them. The oversized test used 768 MiB temporary disk allowance and checked first, middle and last ranges in 100 MiB and 500 MiB artifacts, with a 7,372 KiB process peak. The [15-run Linux comparison](examples/long-chat.md#evidence-to-retain) supersedes [RUN-004A](#run-004a). Peak RSS was at most 8,300 KiB, medians of settled RSS were 3,932, 3,900 and 3,836 KiB. Tracked peak was 12,334,020 bytes. No positive 10-to-100 cycle growth was observed. Side questions and child pressure are subsequent feature gates.
+- B01. Linux release executables were 4,035,112 bytes without default features and 8,251,848 bytes with native HTTP and workspace tools. Cargo normal dependency counts after excluding local packages and deduplicating versions were 11 for the engine, 41 for the lean CLI and 73 for the default CLI. The 33 interleaved replay launches in `python3 sim/baseline.py` showed one thread and no children at readiness, median 890/826/746 µs for empty/completed/cancelled inputs and 3,240–3,772 KiB high-water memory at readiness. Filesystem caches were warm.
+- `bash sim/android-probe.sh` used installed Rust sources, the experimental build-std path and NDK 27.1.12297006 at API 24. Network-disabled versus portable HTTP executable sizes were 2,930,804/4,276,444 bytes for ARMv7, 3,699,976/5,815,080 for ARM64 and 3,865,112/6,234,328 for x86_64. All 24 ELF LOAD segments had 16 KiB alignment. Host transport and cursor simulation delivered 8 events in 1,870 bytes and rejected stale and misordered replies. The smaller build omits native HTTP. Kotlin transport performance and APK size remain unmeasured.
+
+**Limits** — Linux is the measured runtime. Android evidence is compile-only. No live API, device, app ABI or linked host was exercised. Host limits cover tracked allocations and reservations, with process RSS measured separately.
+
+**Recovery** — Keep the private store and checkpoint directory, inspect uncertain effects before resolving them and export with a compatible binary before downgrading. Disable native networking independently.
+
+<a id="run-004a"></a>
+
+### RUN-004A · 2026-12-27 · P04 interim Linux observations
+
+**Partial evidence** on the P04 working tree, Linux x86_64, Rust 1.97.0. The first `cargo sim case long-chat` failed when trial setup copied a database without its referenced tool detail file. Copying the fixture artifact fixed setup. The next 15 fresh engine processes passed. Preliminary median settled RSS was 3,500, 3,396 and 3,884 KiB for 1K, 100K and 1M messages respectively. The highest measured VmHWM was 8,104 KiB. This run predates subsequent changes to event-page accounting. Use final measurements for the phase exit.
+
+The slow-viewer check initially omitted the final decoder batch when counting a non-newline-terminated event. With that batch counted, the 900,000-byte event and the 1 MiB fragmented text workload passed. A separate 14-point helper process termination sweep passed. `python3 sim/terminal.py` exercised three terminal paths and reopened history with no external network access. A retained-page regression test and a durable queue duplicate after a generation change are now included in the 22 passing workspace tests. Final cumulative and cross-build checks are recorded separately when complete.
+
 <a id="run-003"></a>
 
 ### RUN-003 · 2026-12-27 · P03 standalone exit

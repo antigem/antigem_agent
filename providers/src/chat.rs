@@ -6,8 +6,6 @@ use antigem_engine::{Call, Frame};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
-const MAX_EVENT: usize = 1 << 20;
-const MAX_ARGUMENT: usize = 128 << 10;
 #[derive(Default)]
 struct Draft {
     id: Option<CallId>,
@@ -21,6 +19,8 @@ pub struct Batch {
 }
 pub struct Decoder {
     stream: bool,
+    limits: antigem_engine::budget::Provider,
+    draft_bytes: usize,
     left: usize,
     privacy: Privacy,
     line: Vec<u8>,
@@ -37,9 +37,12 @@ pub struct Decoder {
 }
 impl Decoder {
     pub fn new(stream: bool, max_bytes: usize, privacy: Privacy) -> Self {
+        let limits = antigem_engine::budget::Budget::process().policy().provider;
         Self {
+            limits,
+            draft_bytes: 0,
             stream,
-            left: max_bytes.min(16 << 20),
+            left: max_bytes.min(limits.max_response_bytes as usize),
             privacy,
             line: vec![],
             data: vec![],
@@ -54,6 +57,9 @@ impl Decoder {
             poisoned: false,
         }
     }
+    pub fn can_display(&self, s: &str) -> bool {
+        self.privacy.require_clean(s).is_ok()
+    }
     pub fn complete(&self) -> bool {
         self.done && !self.poisoned
     }
@@ -65,6 +71,9 @@ impl Decoder {
         self.left = self.left.checked_sub(bytes.len()).ok_or(Error::TooLarge)?;
         let mut out = Batch::default();
         if !self.stream {
+            if self.data.len() + bytes.len() > self.limits.event_kib as usize * 1024 {
+                return Err(Error::TooLarge);
+            }
             self.data.extend_from_slice(bytes)
         } else {
             for &b in bytes {
@@ -77,7 +86,7 @@ impl Decoder {
                         self.consume_line(&mut out)?;
                     }
                     _ => {
-                        if self.line.len() >= MAX_EVENT {
+                        if self.line.len() >= (self.limits.event_kib as usize * 1024) {
                             return Err(Error::TooLarge);
                         }
                         self.line.push(b);
@@ -104,11 +113,14 @@ impl Decoder {
                 } else {
                     let value = parse(&self.data)?;
                     self.chunk(value, out)?;
+                    if out.frames.len() > 1024 {
+                        return Err(Error::Budget);
+                    }
                 }
                 self.data.clear();
             }
         } else if let Some(data) = line.strip_prefix("data:") {
-            if self.done || self.data.len() + data.len() > MAX_EVENT {
+            if self.done || self.data.len() + data.len() > (self.limits.event_kib as usize * 1024) {
                 return Err(Error::Protocol);
             }
             self.data
@@ -139,7 +151,23 @@ impl Decoder {
             }
             self.text.clear();
             if !clean.is_empty() {
-                out.frames.push(Frame::Text(clean));
+                if let Some(Frame::Text(last)) = out
+                    .frames
+                    .last_mut()
+                    .filter(|f| matches!(f,Frame::Text(s) if s.len()+clean.len()<=32768))
+                {
+                    last.push_str(&clean)
+                } else {
+                    let mut tail = clean.as_str();
+                    while !tail.is_empty() {
+                        let mut size = tail.len().min(32768);
+                        while !tail.is_char_boundary(size) {
+                            size -= 1;
+                        }
+                        out.frames.push(Frame::Text(tail[..size].to_owned()));
+                        tail = &tail[size..];
+                    }
+                }
             }
         }
     }
@@ -199,10 +227,10 @@ impl Decoder {
             }
             // Scan only complete records so a secret split across frames cannot leak.
             for segment in text.split_inclusive('\n') {
-                self.text.push_str(segment);
-                if self.text.len() > 128 << 10 {
+                if self.text.len() + segment.len() > self.limits.event_kib as usize * 1024 {
                     return Err(Error::TooLarge);
                 }
+                self.text.push_str(segment);
                 if segment.ends_with('\n') {
                     self.flush_text(out)
                 }
@@ -246,7 +274,11 @@ impl Decoder {
                 }
                 if let Some(arg) = f.get("arguments").filter(|v| !v.is_null()) {
                     let arg = arg.as_str().ok_or(Error::Protocol)?;
-                    if d.args.len() + arg.len() > MAX_ARGUMENT {
+                    if d.args.len() + arg.len() > (self.limits.draft_kib as usize * 1024) {
+                        return Err(Error::TooLarge);
+                    }
+                    self.draft_bytes += arg.len();
+                    if self.draft_bytes > self.limits.draft_total_kib as usize * 1024 {
                         return Err(Error::TooLarge);
                     }
                     d.args.push_str(arg);

@@ -1,16 +1,19 @@
 //! One HTTP/1 attempt per start. No redirects, implicit proxy, cookies,
 //! decompression or SDK retries. A single idle connection is retained per client.
 use antigem_contract::*;
+use antigem_engine::budget::{Budget, Kind, MIB};
 use antigem_engine::{Frame, Transport};
+use antigem_providers::payload::Payload;
 use antigem_providers::{
     chat::Decoder,
     plan::{Authorized, Plan, Scope, destination},
     privacy::Privacy,
     recovery::*,
 };
-use http_body_util::{BodyExt, Full};
+use http_body_util::BodyExt;
 use hyper::{body::Bytes, client::conn::http1, header::HeaderValue};
 use hyper_util::rt::TokioIo;
+use std::future::Future;
 use std::{
     io,
     pin::Pin,
@@ -41,7 +44,12 @@ pub struct EphemeralVault {
 impl EphemeralVault {
     pub fn set(&mut self, scope: Scope, version: u64, key: String) -> Result<()> {
         let key = Zeroizing::new(key);
-        if key.is_empty() || key.len() > 8192 || !key.bytes().all(|b| b.is_ascii_graphic()) {
+        if key.is_empty()
+            || key.len() > 8192
+            || !key
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.~+/=".contains(&b))
+        {
             return Err(Error::Authentication);
         }
         self.key = Some((scope, version, key));
@@ -67,6 +75,7 @@ impl Vault for EphemeralVault {
 
 #[derive(Debug)]
 pub enum Notice {
+    Checkpoint(Box<AttemptSnapshot>),
     Started { attempt: AttemptId, number: u16 },
     Progress(Stage),
     Slow { stage: Stage, elapsed_ms: u64 },
@@ -105,7 +114,7 @@ struct Connection {
     scope: Option<Scope>,
     version: Option<u64>,
     idle: Instant,
-    sender: http1::SendRequest<Full<Bytes>>,
+    sender: http1::SendRequest<Upload>,
     _driver: Driver,
     progress: watch::Receiver<usize>,
 }
@@ -218,7 +227,7 @@ enum Wire {
     BeforeUpload(tokio::sync::oneshot::Sender<()>),
     Upload,
     Uploaded,
-    Headers(u16, Hint),
+    Headers(u16, Hint, Option<RequestId>),
     Data(Bytes),
     End,
     Fault(Error),
@@ -242,8 +251,8 @@ impl Transport<Authorized> for Dispatch<'_> {
         let authority = uri.authority().ok_or(Error::InvalidMessage)?;
         let mut builder = http::Request::post(uri.path_and_query().map_or("/", |pq| pq.as_str()))
             .header("host", authority.as_str())
-            .header("content-length", p.body().len());
-        let mut size = format!("POST {} HTTP/1.1\r\n", uri.path()).len() + 2 + p.body().len();
+            .header("content-length", p.payload().len());
+        let mut size = format!("POST {} HTTP/1.1\r\n", uri.path()).len() + 2 + p.payload().len();
         for (k, v) in p.headers() {
             if k != "authorization" {
                 builder = builder.header(k, v);
@@ -256,8 +265,7 @@ impl Transport<Authorized> for Dispatch<'_> {
                 &mut privacy,
             )?;
             privacy.require_clean(p.endpoint())?;
-            privacy.require_clean(p.body())?;
-            privacy.validate_json(&antigem_providers::json::parse(p.body().as_bytes())?)?;
+            privacy.check_payload(p.payload())?;
             for (name, v) in p.headers() {
                 if name != "authorization" {
                     privacy.require_clean(v)?
@@ -266,7 +274,11 @@ impl Transport<Authorized> for Dispatch<'_> {
             builder = builder.header("authorization", header);
         }
         let req = builder
-            .body(Full::new(Bytes::copy_from_slice(p.body().as_bytes())))
+            .body(Upload {
+                payload: p.payload().clone(),
+                offset: 0,
+                reading: None,
+            })
             .map_err(|_| Error::InvalidMessage)?;
         for (k, v) in req.headers() {
             size += k.as_str().len() + v.len() + 4;
@@ -295,7 +307,7 @@ async fn exchange(
     p: &Plan,
     pool: Pool,
     tx: &mpsc::Sender<Wire>,
-    req: http::Request<Full<Bytes>>,
+    req: http::Request<Upload>,
     size: usize,
     origin: Instant,
 ) -> Result<()> {
@@ -337,7 +349,12 @@ async fn exchange(
             .and_then(|v| v.to_str().ok()),
         SystemTime::now(),
     );
-    send(tx, Wire::Headers(reply.status().as_u16(), hint)).await?;
+    let receipt = reply
+        .headers()
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| RequestId::new(s).ok());
+    send(tx, Wire::Headers(reply.status().as_u16(), hint, receipt)).await?;
     if reply
         .headers()
         .get("content-encoding")
@@ -396,6 +413,17 @@ impl Client {
         mut observe: impl FnMut(Notice) -> Result<()>,
     ) -> Result<Outcome> {
         let plan = auth.plan();
+        let pool = Budget::process();
+        let settings = pool.policy();
+        let _lease = pool.reserve(
+            Kind::Stream,
+            None,
+            (settings.provider.event_kib * 4
+                + settings.provider.draft_total_kib * 2
+                + settings.provider.chunk_kib * 6)
+                * 1024
+                + MIB,
+        )?;
         let start = self.now();
         let seed = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
@@ -409,6 +437,20 @@ impl Client {
         let mut delivery = Delivery::Unsent;
         let mut failure = None;
         let mut channel = true;
+        let mut receipt = None;
+        let checkpoint = |op: &Operation, delivery, receipt| {
+            Notice::Checkpoint(Box::new(
+                op.checkpoint(
+                    self.now(),
+                    SystemTime::now()
+                        .duration_since(SystemTime::UNIX_EPOCH)
+                        .unwrap_or_default()
+                        .as_millis() as u64,
+                    delivery,
+                    receipt,
+                ),
+            ))
+        };
         'attempts: loop {
             while let Ok(control) = controls.try_recv() {
                 match control {
@@ -442,7 +484,7 @@ impl Client {
                             if self.now()<at{observe(Notice::Countdown{remaining_ms:at.saturating_sub(self.now())})?}
                         }
                         ctl=controls.recv(),if channel=>match ctl{
-                            Some(Control::ApproveRetry)=>op.approve_retry()?,
+                            Some(Control::ApproveRetry)=>{let _=op.approve_retry();},
                             Some(Control::DisableRetries)=>op.disable_retries(),
                             Some(Control::Revoke)=>op.revoke(),
                             Some(Control::Cancel)=>op.cancel(),
@@ -460,6 +502,7 @@ impl Client {
                 attempt: attempt.clone(),
                 number,
             })?;
+            observe(checkpoint(&op, delivery, receipt.clone()))?;
             let mut stream = match dispatch.start(&auth, &attempt) {
                 Ok(stream) => stream,
                 Err(cause) => {
@@ -512,6 +555,7 @@ impl Client {
                         delivery = Delivery::Unknown;
                         op.progress(Stage::Upload, now);
                         observe(Notice::Progress(Stage::Upload))?;
+                        observe(checkpoint(&op, delivery, receipt.clone()))?;
                         if ready.send(()).is_err() {
                             break Some(Error::Interrupted);
                         }
@@ -524,7 +568,11 @@ impl Client {
                         op.progress(Stage::Headers, now);
                         observe(Notice::Progress(Stage::Headers))?;
                     }
-                    Wire::Headers(code, h) => {
+                    Wire::Headers(code, h, reference) => {
+                        if let Some(value) = reference.filter(|v| decoder.can_display(v.as_str())) {
+                            receipt = Some(value);
+                            observe(checkpoint(&op, delivery, receipt.clone()))?;
+                        }
                         hint = h;
                         response = Some(code);
                         op.progress(Stage::FirstEvent, now);
@@ -585,6 +633,7 @@ impl Client {
                 match decoder.finish() {
                     Ok(batch) => {
                         delivery = Delivery::Accepted;
+                        observe(checkpoint(&op, delivery, receipt.clone()))?;
                         for frame in batch.frames {
                             if let Frame::Failed(e) = frame {
                                 failure = Some(e)
@@ -610,6 +659,7 @@ impl Client {
             }
             match op.failure(f, self.now()) {
                 Next::Retry { at, ask, .. } => {
+                    observe(checkpoint(&op, delivery, receipt.clone()))?;
                     observe(Notice::Retry {
                         delay_ms: at.saturating_sub(self.now()),
                         ask,
@@ -623,6 +673,7 @@ impl Client {
             }
         }
         if let Some(cause) = failure {
+            observe(checkpoint(&op, delivery, receipt.clone()))?;
             observe(Notice::Stopped { cause, delivery })?;
         }
         Ok(Outcome {
@@ -638,6 +689,10 @@ impl Client {
 /// intent aborts the transport before it can send anything.
 #[derive(Default)]
 pub struct TurnObserver {
+    pending: String,
+    last_save: Option<u64>,
+    _lease: Option<antigem_engine::budget::Lease>,
+    fence: Option<Box<dyn std::any::Any>>,
     attempt: Option<AttemptId>,
     upload_seen: bool,
 }
@@ -649,11 +704,13 @@ impl TurnObserver {
         now: antigem_engine::Clock,
     ) -> Result<()> {
         if let Notice::Started { .. } = notice {
+            self.fence = session.store().fence()?;
             self.attempt = Some(if let Some(old) = &self.attempt {
                 session.retry(old, now)?
             } else {
                 session.dispatch(now)?
             });
+            self.last_save = None;
             self.upload_seen = false;
             return Ok(());
         }
@@ -663,6 +720,40 @@ impl TurnObserver {
             }
             return Ok(());
         };
+        if let Notice::Frame(Frame::Text(text)) = notice {
+            let pool = session.store().budget();
+            let queues = pool.policy().queues;
+            let cap = queues.display_kib.min(32) as usize * 1024;
+            if self
+                .last_save
+                .is_some_and(|t| now.monotonic_ms.saturating_sub(t) < queues.save_ms)
+                && text.len() + self.pending.len() <= cap
+            {
+                if self._lease.is_none() {
+                    self._lease = Some(pool.reserve(
+                        Kind::Queue,
+                        Some(&session.binding().session_id),
+                        cap as u64,
+                    )?);
+                }
+                self.pending.push_str(text);
+                return Ok(());
+            }
+            self.last_save = Some(now.monotonic_ms);
+        }
+        if !self.pending.is_empty() {
+            session.receive(id, Frame::Text(std::mem::take(&mut self.pending)), now)?;
+            self._lease = None;
+            self.last_save = Some(now.monotonic_ms);
+        }
+        if matches!(
+            notice,
+            Notice::Retry { .. }
+                | Notice::Stopped { .. }
+                | Notice::Frame(Frame::Calls(_) | Frame::Done | Frame::Failed(_))
+        ) {
+            self.fence = None;
+        }
         let data = match notice {
             Notice::Progress(Stage::Upload) if !self.upload_seen => {
                 self.upload_seen = true;
@@ -700,9 +791,53 @@ impl TurnObserver {
                     now,
                 );
             }
+            Notice::Checkpoint(snapshot) => return session.checkpoint(&encode(snapshot.as_ref())?),
             Notice::Frame(frame) => return session.receive(id, frame.clone(), now),
             _ => return Ok(()),
         };
         session.transport(id, data, now)
+    }
+}
+
+struct Upload {
+    payload: Payload,
+    offset: usize,
+    reading: Option<JoinHandle<Result<Bytes>>>,
+}
+impl hyper::body::Body for Upload {
+    type Data = Bytes;
+    type Error = Error;
+    fn size_hint(&self) -> hyper::body::SizeHint {
+        hyper::body::SizeHint::with_exact((self.payload.len() - self.offset) as u64)
+    }
+    fn is_end_stream(&self) -> bool {
+        self.payload.len() == self.offset
+    }
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<hyper::body::Frame<Bytes>>>> {
+        let offset = self.offset;
+        if offset == self.payload.len() {
+            return Poll::Ready(None);
+        }
+        let n = self.payload.chunk().min(self.payload.len() - offset);
+        let bytes = if let Some(text) = self.payload.resident() {
+            Bytes::copy_from_slice(&text.as_bytes()[offset..offset + n])
+        } else {
+            if self.reading.is_none() {
+                let payload = self.payload.clone();
+                self.reading = Some(tokio::task::spawn_blocking(move || {
+                    let mut data = vec![0; n];
+                    payload.read(offset, &mut data)?;
+                    Ok(Bytes::from(data))
+                }));
+            }
+            let result = std::task::ready!(Pin::new(self.reading.as_mut().unwrap()).poll(cx));
+            self.reading = None;
+            result.map_err(|_| Error::Storage)??
+        };
+        self.offset += n;
+        Poll::Ready(Some(Ok(hyper::body::Frame::data(bytes))))
     }
 }

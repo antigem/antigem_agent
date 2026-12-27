@@ -23,6 +23,10 @@ Use the workspace-local Cargo alias named `sim` targeting a development-only Rus
 
 Use the same case IDs in local development and future CI. A default invocation without arguments should select **quick**. No flag on this runner should switch to a real API. A separate, explicitly authorized evaluation path may later exercise a local model or a live provider.
 
+The simulator uses the optimized release profile for comparable process measurements. Run `cargo sim all` for the cumulative non-stress cases or `cargo sim case long-chat` for the separate [B11 comparison](../examples/long-chat.md). The latter includes five matched waves and over six minutes of deliberate real-clock settlement. On Linux allow at least 1,200 MiB of free temporary space. The separate huge-entry test streams 600 MiB of synthetic data into private files. A memory-backed temporary filesystem counts against host capacity.
+
+Phase P04 uses simulated failure callbacks, controlled helper exits and a real SQLite page ceiling. The release runner starts isolated copies of its own executable for measurement and termination tests. It never dispatches arbitrary commands from fixtures. The [terminal smoke test](cli.md#review-a-coding-turn-on-linux) and [Android cross-compilation probe](../sim/android-probe.sh) are separate. Neither is device evidence.
+
 ### Adding a feature
 
 1. Register the scenario under its owning phase with a stable ID, prerequisites, build features, transport and relevant [acceptance or workload IDs](12-acceptance.md). Reuse a [worked recipe](../examples/offline-scenarios.md) where possible.

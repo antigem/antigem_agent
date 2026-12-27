@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+antigem-store.workspace = true
 console = { optional = true, version = "0.16", default-features = false, features = ["std"] }
 antigem-providers.workspace = true
 antigem-native = { optional = true, workspace = true, features = ["http-client"] }

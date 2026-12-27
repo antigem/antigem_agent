@@ -1,6 +1,8 @@
+use crate::payload::{Payload, Spool};
 use crate::{privacy::Privacy, recovery::Policy};
 use antigem_contract::*;
 use antigem_engine::Request;
+use antigem_engine::budget::{Budget, Kind, MIB};
 use http::Uri;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -177,6 +179,8 @@ pub struct Manifest {
     pub estimated_input_tokens: u64,
     pub output_reserve: u32,
     pub known_price: bool,
+    pub requested_response_bytes: usize,
+    pub effective_response_bytes: usize,
     pub max_attempts: u16,
     pub recovery: Policy,
     pub grant_generation: u64,
@@ -189,7 +193,7 @@ pub struct Plan {
     method: &'static str,
     endpoint: String,
     headers: BTreeMap<String, String>,
-    body: String,
+    body: Payload,
     manifest: Manifest,
     #[serde(skip)]
     scope: Option<Scope>,
@@ -204,8 +208,14 @@ impl Plan {
     pub fn endpoint(&self) -> &str {
         &self.endpoint
     }
-    pub fn body(&self) -> &str {
+    pub fn body(&self) -> Option<&str> {
+        self.body.resident()
+    }
+    pub fn payload(&self) -> &Payload {
         &self.body
+    }
+    pub fn spill(&mut self, spool: std::sync::Arc<dyn Spool>) -> Result<()> {
+        self.body.spill(spool)
     }
     pub fn headers(&self) -> &BTreeMap<String, String> {
         &self.headers
@@ -255,6 +265,41 @@ pub struct Preparation<'a> {
 }
 impl Preparation<'_> {
     pub fn prepare(&self, p: &Profile, r: &Request) -> Result<Plan> {
+        self.prepare_for(p, r, &Budget::process(), None)
+    }
+    pub fn prepare_for(
+        &self,
+        p: &Profile,
+        r: &Request,
+        pool: &Budget,
+        chat: Option<&SessionId>,
+    ) -> Result<Plan> {
+        let policy = pool.policy().provider;
+        let max = (policy.scratch_mib * MIB) as usize;
+        let _scratch = pool.reserve(Kind::Request, chat, max as u64 * 2 + 65536)?;
+        let mut estimate = r
+            .text
+            .len()
+            .checked_add(p.model.len())
+            .ok_or(Error::Budget)?;
+        if r.pairs.len() > 128 || r.tools.len() > 256 {
+            return Err(Error::TooLarge);
+        }
+        for source in p
+            .sources
+            .iter()
+            .filter(|s| s.enabled && p.preset != Preset::Blank)
+        {
+            estimate = estimate
+                .checked_add(source.text.as_ref().map_or(0, String::len))
+                .ok_or(Error::Budget)?;
+        }
+        estimate = estimate
+            .checked_add(p.base.as_ref().map_or(0, String::len))
+            .ok_or(Error::Budget)?;
+        if estimate > max {
+            return Err(Error::Budget);
+        }
         let scope = p.scope()?;
         if scope.is_some() != self.credential_version.is_some() {
             return Err(Error::Authentication);
@@ -334,23 +379,49 @@ impl Preparation<'_> {
             estimated_input_tokens: 0,
             output_reserve: p.output_reserve,
             known_price: false,
+            requested_response_bytes: p.max_response_bytes,
+            effective_response_bytes: p.max_response_bytes.min(policy.max_response_bytes as usize),
             max_attempts: p.recovery.max_attempts(),
             recovery: p.recovery.clone(),
             grant_generation: self.grant_generation,
             expires_at: self.now.saturating_add(300000),
         };
-        let mut messages = vec![];
-        let mut add = |id: &str, role: &str, text: &str| {
+        let mut bytes = Vec::new();
+        bytes
+            .try_reserve_exact(estimate.min(max))
+            .map_err(|_| Error::Budget)?;
+        let mut push = |raw: &[u8]| -> Result<()> {
+            if raw.len() > max - bytes.len() {
+                return Err(Error::TooLarge);
+            }
+            if bytes.capacity() - bytes.len() < raw.len() {
+                let total = max.min((bytes.len() + raw.len()).max(bytes.capacity() * 2));
+                bytes
+                    .try_reserve_exact(total - bytes.len())
+                    .map_err(|_| Error::Budget)?;
+            }
+            bytes.extend_from_slice(raw);
+            Ok(())
+        };
+        push(br#"{"messages":["#)?;
+        let mut first = true;
+        let mut add = |id: &str, role: &str, text: &str| -> Result<()> {
             let clean = guard.clean(text);
             if clean != text {
                 manifest.redactions.push(id.into());
             }
-            messages.push(json!({"role":role,"content":clean}));
+            if !first {
+                push(b",")?
+            }
+            first = false;
+            guard.require_clean(&clean)?;
+            push(&bounded_json(&json!({"role":role,"content":clean}), max)?)?;
             manifest.included.push(id.to_string());
+            Ok(())
         };
         let mut ids = BTreeSet::from(["base", "input"]);
         if let Some(base) = p.base.as_ref().filter(|_| !blank) {
-            add("base", "system", base)
+            add("base", "system", base)?
         } else {
             manifest.omitted.push("base".into());
         }
@@ -379,10 +450,39 @@ impl Preparation<'_> {
                     "user"
                 },
                 text,
-            );
+            )?;
         }
-        add("input", "user", &r.text);
-        let mut tools = vec![];
+        add("input", "user", &r.text)?;
+        let mut calls = BTreeSet::new();
+        for pair in &r.pairs {
+            let c = &pair.call;
+            if !calls.insert(&c.id) {
+                return Err(Error::Protocol);
+            }
+            guard.validate_json(&c.arguments)?;
+            guard.require_clean(&c.name)?;
+            guard.require_clean(&pair.content)?;
+            let args = String::from_utf8(bounded_json(&c.arguments, 128 << 10)?)
+                .map_err(|_| Error::Protocol)?;
+            push(b",")?;
+            push(&bounded_json(
+                &json!({"role":"assistant","tool_calls":[{"id":c.id,"type":"function","function":{"name":c.name,"arguments":args}}]}),
+                max,
+            )?)?;
+            push(b",")?;
+            push(&bounded_json(
+                &json!({"role":"tool","tool_call_id":c.id,"content":pair.content}),
+                max,
+            )?)?;
+        }
+        push(br#"],"model":"#)?;
+        push(&bounded_json(&p.model, max)?)?;
+        if p.stream {
+            push(br#","stream":true,"stream_options":{"include_usage":true}"#)?;
+        }
+        if !r.tools.is_empty() {
+            push(br#","tools":["#)?;
+        }
         let mut seen = BTreeSet::new();
         for name in &r.tools {
             if !seen.insert(name)
@@ -399,33 +499,18 @@ impl Preparation<'_> {
             if schema["name"] != *name || !schema["parameters"].is_object() {
                 return Err(Error::Protocol);
             }
-            tools.push(json!({"type":"function","function":schema}));
-        }
-        let mut calls = BTreeSet::new();
-        for pair in &r.pairs {
-            let c = &pair.call;
-            if !calls.insert(&c.id) {
-                return Err(Error::Protocol);
+            if seen.len() > 1 {
+                push(b",")?
             }
-            guard.validate_json(&c.arguments)?;
-            guard.require_clean(&c.name)?;
-            guard.require_clean(&pair.content)?;
-            messages.push(json!({"role":"assistant","tool_calls":[{"id":c.id,"type":"function","function":{"name":c.name,"arguments":c.arguments.to_string()}}]}));
-            messages.push(json!({"role":"tool","tool_call_id":c.id,"content":pair.content}));
+            push(br#"{"function":"#)?;
+            push(&bounded_json(schema, max)?)?;
+            push(br#","type":"function"}"#)?;
         }
-        let mut value = json!({"model":p.model,"messages":messages});
-        if p.stream {
-            value["stream"] = json!(true);
-            value["stream_options"] = json!({"include_usage":true});
+        if !r.tools.is_empty() {
+            push(b"]")?
         }
-        if !tools.is_empty() {
-            value["tools"] = json!(tools);
-        }
-        guard.validate_json(&value)?;
-        let body = value.to_string();
-        if body.len() > 4 << 20 {
-            return Err(Error::TooLarge);
-        }
+        push(b"}")?;
+        let body = Payload::new(bytes, pool, chat)?;
         manifest.estimated_input_tokens = (body.len() as u64).div_ceil(3);
         if manifest.estimated_input_tokens + u64::from(p.output_reserve)
             > u64::from(p.context_tokens)
@@ -441,7 +526,7 @@ impl Preparation<'_> {
             scope,
             credential_version: self.credential_version,
             stream: p.stream,
-            max_response_bytes: p.max_response_bytes,
+            max_response_bytes: p.max_response_bytes.min(policy.max_response_bytes as usize),
         })
     }
 }

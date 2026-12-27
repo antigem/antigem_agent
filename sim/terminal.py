@@ -32,6 +32,9 @@ def exercise(mode):
                 assert "SYNTHETIC_PRIVATE" not in json.dumps(body)
                 steps = body["messages"]
                 requests.append(len(steps))
+                if mode == "lost":
+                    self.close_connection = True
+                    return
                 args = {"path": "config/retry.txt"}
                 if len(requests) == 1:
                     assert args["path"] not in json.dumps(steps)
@@ -97,6 +100,22 @@ def exercise(mode):
         try:
             wait(b"Message ", "Change the retry limit to 3.")
             wait(b"Anything else stops.", "send")
+            if mode=="lost":
+                assert proc.wait(timeout=5) != 0
+                assert requests == [1] and not failures
+                def saved(*args):
+                    return subprocess.check_output([BINARY,"sessions",state,*args],env={"HOME":home},cwd=home,timeout=5)
+                summary=json.loads(saved("list"))[0]
+                assert summary["phase"]=="review"
+                session=summary["binding"]["sessionId"]
+                active=json.loads(saved("inspect",session))["active_requests"]
+                assert len(active)==1 and active[0]["attempts"]==1 and active[0]["delivery"]=="Unknown"
+                assert b"NeedsReview" in saved("export",session)
+                saved("resolve",session,"abandon")
+                assert json.loads(saved("list"))[0]["phase"]=="idle"
+                assert requests==[1] and file.read_text()=="max_attempts=2\n"
+                print("lost response held for review, one upload, no replay")
+                return
             wait(b"Anything else stops.", "stop" if mode == "withhold" else "send")
             if mode != "withhold":
                 wait(b"Enter approve", mode)
@@ -108,6 +127,43 @@ def exercise(mode):
             assert file.read_text() == ("max_attempts=3\n" if mode == "approve" else "max_attempts=2\n")
             assert len(list(state.glob("*.intent"))) == int(mode == "approve")
             assert len(list(state.glob("*.result"))) == int(mode == "approve")
+            def inspect(*args):
+                return subprocess.check_output([BINARY, "sessions", state, *args], cwd=home,
+                                               env={"HOME": home}, timeout=5)
+
+            sessions = json.loads(inspect("list"))
+            assert len(sessions) == 1 and sessions[0]["phase"] == "idle"
+            sid = sessions[0]["binding"]["sessionId"]
+            transcript = inspect("export", sid)
+            assert b"SYNTHETIC_PRIVATE" not in transcript
+            assert json.loads(inspect("inspect", sid))["session"]["cursor"] > 0
+            history = json.loads(inspect("history", sid))
+            assert history["messages"][0]["role"] == "user"
+            fork = json.loads(inspect("fork", sid))["binding"]["sessionId"]
+            assert json.loads(inspect("history", fork)) == history
+            inspect("delete", fork, "confirm")
+            assert len(json.loads(inspect("list"))) == 1
+            if mode == "approve":
+                assert b"checkpoint-" in transcript and b"max_attempts=3" in transcript
+                os.close(master)
+                master, slave = pty.openpty()
+                proc = subprocess.Popen([BINARY, "resume", state, sid, "profile.json", root],
+                                        cwd=home, env={"HOME": home}, stdin=slave,
+                                        stdout=slave, stderr=slave)
+                os.close(slave)
+                buffer.clear()
+                wait(b"Enter include", "include")
+                wait(b"Message ", "No follow-up changes.")
+                wait(b"Anything else stops.", "stop")
+                assert proc.wait(timeout=5) == 1 and len(requests) == 3
+                assert json.loads(inspect("inspect", sid))["session"]["binding"]["ownerGeneration"] == 2
+                inspect("check")
+            def resources(*args):
+                return json.loads(subprocess.check_output([BINARY,"resources",state,*args],env={"HOME":home},timeout=5))
+            assert resources("preset","compact")["resources"]["budget_mib"] == 48
+            assert resources("set","/resources/history/visible_messages","80")["resources"]["history"]["visible_messages"] == 80
+            assert resources("reset","/resources/history")["resources"]["history"]["visible_messages"] == 30
+            assert resources("reset")["resources"]["budget_mib"] == 64
             print(mode, "passed", len(requests), "loopback requests")
         finally:
             if proc.poll() is None:
@@ -119,5 +175,5 @@ def exercise(mode):
 
 
 if __name__ == "__main__":
-    for decision in ("approve", "deny", "withhold"):
+    for decision in ("approve", "deny", "withhold", "lost"):
         exercise(decision)

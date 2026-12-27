@@ -19,7 +19,13 @@ use std::{
     },
 };
 
-const PREVIEW: usize = 32768;
+fn preview() -> usize {
+    antigem_engine::budget::Budget::process()
+        .policy()
+        .tools
+        .preview_kib as usize
+        * 1024
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReadArgs {
@@ -257,7 +263,7 @@ impl Workspace {
             if n > end {
                 break;
             }
-            if text.len() + line.len() > PREVIEW / 2 {
+            if text.len() + line.len() > preview() / 2 {
                 truncated = true;
                 break;
             }
@@ -287,7 +293,7 @@ impl Workspace {
         }
         let (files, mut partial) = self.root.files(&self.cancel)?;
         let mut result = vec![];
-        let mut left = PREVIEW - 256;
+        let mut left = preview() - 256;
         let mut scanned = 0;
         'files: for (index, path) in files.into_iter().enumerate() {
             if self.cancel.load(Ordering::Relaxed) {
@@ -335,7 +341,7 @@ impl Workspace {
             return Err(Error::InvalidMessage);
         }
         let mut page = vec![];
-        let mut left = PREVIEW - 256;
+        let mut left = preview() - 256;
         for file in files.iter().skip(offset).take(limit) {
             let Some(rem) = left.checked_sub(json!(file).to_string().len() + 1) else {
                 break;
@@ -400,11 +406,16 @@ impl Workspace {
         clock: impl Fn() -> Clock,
         mut observer: impl FnMut(Boundary, &ArtifactId) -> Result<()>,
     ) -> Result<Report> {
+        let _lease = session.store().budget().reserve(
+            antigem_engine::budget::Kind::Tool,
+            Some(&self.binding.session_id),
+            5 << 20,
+        )?;
         let permit = session.begin(clock())?;
         let (status, content, checkpoint) = match self.execute(&permit, &clock, &mut observer) {
             Ok((v, checkpoint)) => {
                 let body = v.to_string();
-                if body.len() > PREVIEW {
+                if body.len() > preview() {
                     (
                         Status::Invalid,
                         "result too large, narrow the range".into(),

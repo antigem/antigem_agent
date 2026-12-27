@@ -1,0 +1,267 @@
+use antigem_contract::*;
+use antigem_engine::{budget::*, *};
+use antigem_store::*;
+use std::time::{Duration, SystemTime};
+fn setup() -> (tempfile::TempDir, Database, SqlStore, ActorId, Command) {
+    let root = tempfile::tempdir().unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(root.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let db = Database::open(root.path(), Budget::new(Resources::default()).unwrap()).unwrap();
+    let actor = ActorId::new("reader").unwrap();
+    let v: serde_json::Value =
+        serde_json::from_str(include_str!("../../examples/replay.json")).unwrap();
+    let mut b: Binding = serde_json::from_value(v["binding"].clone()).unwrap();
+    b.owner_generation = 1;
+    let s = db.create(&actor, b).unwrap();
+    let mut cmd: Command = serde_json::from_value(v["command"].clone()).unwrap();
+    cmd.expected_owner_generation = 1;
+    (root, db, s, actor, cmd)
+}
+#[test]
+fn admission_restart_and_resolution() {
+    let (_root, db, s, actor, mut cmd) = setup();
+    let now = Clock::default();
+    s.queue(&cmd).unwrap();
+    s.queue(&cmd).unwrap();
+    assert_eq!(s.summary().unwrap().queued, 1);
+    let mut engine = s.engine(vec![], 3).unwrap();
+    let receipt = engine.submit(&actor, &cmd, now).unwrap();
+    assert!(receipt.durable);
+    assert_eq!(s.queue(&cmd).unwrap(), Some(receipt.clone()));
+    assert_eq!(s.summary().unwrap().queued, 0);
+    let taken = s.claim(now).unwrap();
+    assert_eq!(engine.dispatch(now), Err(Error::StaleOwner));
+    let mut engine = taken.engine(vec![], 3).unwrap();
+    assert!(engine.request().is_some());
+    cmd.expected_owner_generation = 2;
+    assert_eq!(taken.queue(&cmd).unwrap(), Some(receipt.clone()));
+    assert_eq!(engine.submit(&actor, &cmd, now), Ok(receipt));
+    let id = engine.dispatch(now).unwrap();
+    engine
+        .receive(&id, Frame::Text("partial".into()), now)
+        .unwrap();
+    let guard = taken.fence().unwrap();
+    assert!(matches!(taken.claim(now), Err(Error::Busy)));
+    drop(guard);
+    let next = taken.claim(now).unwrap();
+    assert_eq!(next.summary().unwrap().phase, Phase::Review);
+    assert!(next.engine(vec![], 3).is_err());
+    assert_eq!(
+        engine.receive(&id, Frame::Done, now),
+        Err(Error::StaleOwner)
+    );
+    next.acknowledge(Resolution::AbandonWithoutReplay).unwrap();
+    assert!(next.engine(vec![], 3).is_ok());
+    assert!(
+        db.attach(&ActorId::new("other").unwrap(), &cmd.session_id)
+            .is_err()
+    );
+    let mut result = vec![];
+    next.export(&mut result).unwrap();
+    assert!(String::from_utf8(result).unwrap().contains("partial"));
+    db.integrity().unwrap();
+}
+#[test]
+fn scoped_artifacts_survive_fork_and_delete() {
+    let (_root, db, s, _, _) = setup();
+    let data = "a file with 🌱".as_bytes();
+    let a = s.publish("text/plain", data, 100).unwrap();
+    s.attach_artifact(&a, "tool").unwrap();
+    let second = s
+        .fork(
+            SessionId::new("other").unwrap(),
+            ThreadId::new("fork").unwrap(),
+        )
+        .unwrap();
+    let mut range = ArtifactRange {
+        artifact: a.clone(),
+        offset: 2,
+        length: 4,
+    };
+    assert_eq!(&s.read_range(&range).unwrap()[..], b"file");
+    assert!(second.read_range(&range).is_err());
+    range.offset = u64::MAX;
+    assert!(s.read_range(&range).is_err());
+    s.delete().unwrap();
+    assert_eq!(
+        db.collect(SystemTime::now() + Duration::from_secs(4000))
+            .unwrap(),
+        0
+    );
+    range.offset = 2;
+    range.artifact = second.artifact(&a.id).unwrap();
+    assert_eq!(&second.read_range(&range).unwrap()[..], b"file");
+    second.delete().unwrap();
+    assert_eq!(
+        db.collect(SystemTime::now() + Duration::from_secs(4000))
+            .unwrap(),
+        a.bytes
+    );
+}
+#[test]
+fn pressure_and_oversized_projection() {
+    let (_root, db, s, actor, mut cmd) = setup();
+    let now = Clock::default();
+    let mut engine = s.engine(vec![], 1).unwrap();
+    cmd.action = Action::Send {
+        profile_revision: 7,
+        text: "x".repeat(64000),
+    };
+    let receipt = engine.submit(&actor, &cmd, now).unwrap();
+    let limits = Settings::default()
+        .edit("/resources/history/page_kib", Some(4096u32.into()))
+        .unwrap_err();
+    assert_eq!(limits, Error::InvalidMessage);
+    let settings = Settings::default()
+        .edit("/resources/history/page_kib", Some(4.into()))
+        .unwrap();
+    db.save_settings(&settings).unwrap();
+    let page = s
+        .page(PageRequest {
+            owner_generation: 1,
+            after: 0,
+            limit: 50,
+        })
+        .unwrap();
+    assert!(matches!(page.events[0].data, Data::DetailAvailable { .. }));
+    assert_eq!(page.cursor, 2);
+    assert!(encode(&page).unwrap().len() < 4096);
+    assert_eq!(s.event(1).unwrap().seq, 1);
+    let window = s.window(Direction::Before, None, 50).unwrap();
+    assert!(window.messages[0].truncated);
+    let pool = db.budget();
+    let held = pool
+        .reserve(Kind::Tool, None, 60 * MIB - pool.stats().current)
+        .unwrap();
+    assert!(pool.reserve(Kind::Tool, None, 1).is_err());
+    cmd.client_request_id = RequestId::new("stop").unwrap();
+    cmd.action = Action::Stop {
+        run_id: receipt.run_id,
+    };
+    assert!(engine.submit(&actor, &cmd, now).unwrap().durable);
+    drop(held);
+    drop(window);
+    assert_eq!(s.summary().unwrap().phase, Phase::Idle);
+}
+#[test]
+fn transaction_rolls_back_on_full_disk() {
+    let (_root, db, s, actor, mut cmd) = setup();
+    let mut engine = s.engine(vec![], 1).unwrap();
+    db.set_max_pages(1).unwrap();
+    cmd.action = Action::Send {
+        profile_revision: 1,
+        text: "x".repeat(64000),
+    };
+    assert_eq!(
+        engine.submit(&actor, &cmd, Clock::default()),
+        Err(Error::Storage)
+    );
+    assert_eq!(s.cursor().unwrap(), 0);
+    assert!(s.lookup(&actor, &cmd.client_request_id).unwrap().is_none());
+    db.set_max_pages(10000).unwrap();
+    engine.submit(&actor, &cmd, Clock::default()).unwrap();
+    db.integrity().unwrap();
+}
+
+#[test]
+fn migration_rolls_back_and_rejects_future_schema() {
+    use rusqlite::Connection;
+    let (root, db, s, _, _) = setup();
+    s.import(&[("user", "persist")]).unwrap();
+    drop(s);
+    drop(db);
+    let path = root.path().join("agent.sqlite");
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("DROP TABLE refs; DROP TABLE requests; DROP TABLE pins; DROP TABLE artifacts; PRAGMA user_version=1;").unwrap();
+    drop(raw);
+    // Existing settings collide near the end of migration. Partial schema
+    // additions from the failed transaction must not survive.
+    let fresh = || Database::open(root.path(), Budget::new(Resources::default()).unwrap());
+    assert!(fresh().is_err());
+    let raw = Connection::open(&path).unwrap();
+    assert_eq!(
+        raw.query_row(
+            "SELECT count(*) FROM sqlite_schema WHERE name='artifacts'",
+            [],
+            |r| r.get::<_, u64>(0)
+        )
+        .unwrap(),
+        0
+    );
+    raw.execute_batch("DROP TABLE settings;").unwrap();
+    drop(raw);
+    let restored = fresh().unwrap();
+    let actor = ActorId::new("reader").unwrap();
+    assert_eq!(restored.list(&actor, None, 1).unwrap().len(), 1);
+    drop(restored);
+    let raw = Connection::open(&path).unwrap();
+    raw.execute_batch("PRAGMA user_version=65535").unwrap();
+    drop(raw);
+    assert!(matches!(fresh(), Err(Error::IncompatibleVersion)));
+    let raw = Connection::open(&path).unwrap();
+    assert_eq!(
+        raw.query_row("SELECT preview FROM messages LIMIT 1", [], |r| r
+            .get::<_, String>(0))
+            .unwrap(),
+        "persist"
+    );
+}
+
+#[test]
+fn retained_pages_hold_and_release_window_capacity() {
+    let (_root, db, s, actor, cmd) = setup();
+    let mut engine = s.engine(vec![], 3).unwrap();
+    let now = Clock::default();
+    engine.submit(&actor, &cmd, now).unwrap();
+    let id = engine.dispatch(now).unwrap();
+    engine.receive(&id, Frame::Done, now).unwrap();
+    drop(engine);
+    let pool = db.budget();
+    let baseline = pool.stats().current;
+    let mut held = vec![];
+    let request = || PageRequest {
+        owner_generation: 1,
+        after: 0,
+        limit: 50,
+    };
+    for _ in 0..32 {
+        match s.page(request()) {
+            Ok(page) => held.push(page),
+            Err(Error::Budget) => break,
+            Err(e) => panic!("unexpected {e}"),
+        }
+    }
+    assert!(!held.is_empty() && held.len() < 32);
+    assert_eq!(s.page(request()).unwrap_err(), Error::Budget);
+    assert!(pool.stats().current - baseline <= 8 * MIB);
+    held.pop();
+    assert!(s.page(request()).is_ok());
+    drop(held);
+    assert_eq!(pool.stats().current, baseline);
+}
+
+#[test]
+fn empty_parts_and_multibyte_pages_advance() {
+    let (_root, db, s, _, _) = setup();
+    for _ in 0..12 {
+        s.import(&[("tool", ""); 250]).unwrap();
+    }
+    s.import(&[("user", "🌱")]).unwrap();
+    let mut cursor = None;
+    let mut seen = 0;
+    loop {
+        let window = s.window(Direction::After, cursor, 50).unwrap();
+        assert!(window.messages.len() <= 50 && window.encoded_bytes <= 262144);
+        seen += window.messages.len();
+        cursor = window.cursor(Direction::After);
+        if !window.more {
+            assert_eq!(window.messages.last().unwrap().preview, "🌱");
+            break;
+        }
+    }
+    assert_eq!(seen, 3001);
+    db.integrity().unwrap();
+}

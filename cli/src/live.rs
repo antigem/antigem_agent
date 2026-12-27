@@ -49,7 +49,7 @@ pub fn show(n: &Notice) {
             eprintln!("\nReported tokens in {input}, out {output}")
         }
         Notice::Frame(Frame::Calls(calls)) => eprintln!("\n{} tool proposals", calls.len()),
-        Notice::Frame(_) | Notice::Progress(_) => {}
+        Notice::Frame(_) | Notice::Progress(_) | Notice::Checkpoint(_) => {}
         Notice::Retry { delay_ms, ask } => eprintln!(
             "Retry in at least {delay_ms} ms. {}",
             if *ask {

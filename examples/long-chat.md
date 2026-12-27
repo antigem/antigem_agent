@@ -2,7 +2,7 @@
 
 [Memory budget](../docs/16-memory-budget.md) · [P04](../ROADMAP.md#p04) · [Acceptance](../docs/12-acceptance.md) · [Offline runner](../docs/14-offline-testing.md)
 
-**A23** covers correctness and resource limits. **B11** measures the actual footprint of a long conversation. These are future cases. The P01 launch samples and P02 transport checks do not establish long-chat memory usage.
+**A23** covers correctness and resource limits. **B11** measures the actual footprint of a long conversation. See [P04 Linux results](../evidence.md#run-004) for the first measured scope. The P01 launch samples and P02 transport checks do not establish long-chat memory usage.
 
 ## Reproducible input
 
@@ -55,8 +55,28 @@ For each history length, run a fresh standalone process using the same binary, s
 
 | Target and revision | Preset | Messages | Stored bytes | Peak process MiB | Settled MiB | Growth vs 1K | Tracked peak | Outcome |
 | --- | --- | ---: | --- | --- | --- | --- | --- | --- |
-| Pending | Balanced | 1,000 | — | — | — | Reference | — | Planned |
-| Pending | Balanced | 100,000 | — | — | — | — | — | Planned |
-| Pending | Balanced | 1,000,000 | — | — | — | — | — | Planned |
+| Linux x86_64 · P04 | Balanced | 1,000 | 196,608 | 8.09 | 3.84 | Reference | 12,334,020 B | Passed |
+| Linux x86_64 · P04 | Balanced | 100,000 | 11,685,888 | 8.11 | 3.81 | −0.03 MiB | 12,334,020 B | Passed |
+| Linux x86_64 · P04 | Balanced | 1,000,000 | 117,010,432 | 7.96 | 3.75 | −0.09 MiB | 12,334,020 B | Passed |
 
-Attach the seed, build options, platform metric, sampling interval, per-run results, observed disk traffic, stage of peak, failures and any unmeasured scope to the [evidence log](../evidence.md). Do not replace pending rows with estimates or simulator-reported memory counters alone.
+Peak is the maximum measured VmHWM and settled is the median of five fresh-process medians. The engine opened 50 rows, ran one synthetic turn with one pre-upload retry, paged backward 20 times, read a marker and artifact, cancelled another turn and cycled through 10 chats 100 times. Each trial added 12 events. After a 65-second wait, the observer sampled RSS 20 times at 500 ms intervals. No tracked leases survived close. The three sizes ran alongside one another in each of five waves. Host load and page reclaim can affect the absolute values. The I/O columns below are Linux process counters on a temporary filesystem. They do not establish physical storage throughput.
+
+| Messages | Trial | SQLite bytes | Ready µs | Peak KiB | First peak | Settled KiB | Δ 10→100 KiB | Tracked peak bytes | Read bytes | Written bytes |
+| ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1000 | 1 | 196608 | 1029 | 8288 | cycle | 8288 | 0 | 12334020 | 36864 | 0 |
+| 1000 | 2 | 196608 | 1481 | 7988 | cycle | 7412 | 0 | 12334020 | 6529024 | 0 |
+| 1000 | 3 | 196608 | 2311 | 8280 | cycle | 3932 | 0 | 12334020 | 4440064 | 0 |
+| 1000 | 4 | 196608 | 1156 | 8264 | cycle | 3800 | 0 | 12334020 | 1294336 | 0 |
+| 1000 | 5 | 196608 | 995 | 8272 | cycle | 3732 | 0 | 12334020 | 2293760 | 0 |
+| 100000 | 1 | 11685888 | 1590 | 7972 | cycle | 7972 | 0 | 12334020 | 36864 | 0 |
+| 100000 | 2 | 11685888 | 1060 | 8056 | cycle | 7472 | 0 | 12334020 | 532480 | 0 |
+| 100000 | 3 | 11685888 | 844 | 8032 | cycle | 3516 | 0 | 12334020 | 1409024 | 0 |
+| 100000 | 4 | 11685888 | 903 | 8232 | cycle | 3900 | 0 | 12334020 | 532480 | 0 |
+| 100000 | 5 | 11685888 | 2582 | 8300 | cycle | 3800 | 0 | 12334020 | 548864 | 0 |
+| 1000000 | 1 | 117010432 | 813 | 8004 | cycle | 8004 | 0 | 12334020 | 36864 | 0 |
+| 1000000 | 2 | 117010432 | 1032 | 8148 | cycle | 7568 | 0 | 12334020 | 528384 | 0 |
+| 1000000 | 3 | 117010432 | 1809 | 8100 | cycle | 3836 | 0 | 12334020 | 528384 | 0 |
+| 1000000 | 4 | 117010432 | 1189 | 8052 | cycle | 3748 | 0 | 12334020 | 532480 | 0 |
+| 1000000 | 5 | 117010432 | 883 | 8112 | cycle | 3564 | 0 | 12334020 | 540672 | 0 |
+
+Use the [summary script](../sim/summary.py) with a completed release report to reproduce this table. The observation covers the Linux release-profile helper with the production SQLite store, request builder and engine. It does not cover app, model or physical Android performance.

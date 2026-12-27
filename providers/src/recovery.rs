@@ -524,3 +524,74 @@ impl Operation {
         }
     }
 }
+
+use antigem_contract::RequestId;
+/// A wall-clock discontinuity is a review boundary. Never recreate allowance
+/// using a fresh profile or by assuming no time elapsed during shutdown.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AttemptSnapshot {
+    pub policy: Policy,
+    pub attempts: u16,
+    pub saved_ms: u64,
+    pub remaining_ms: u64,
+    pub eligible_ms: u64,
+    pub delivery: Delivery,
+    pub receipt: Option<RequestId>,
+    pub reserved_micros: Option<u64>,
+    pub retries_disabled: bool,
+    pub extended: bool,
+}
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub enum Restart {
+    Review,
+    Exhausted,
+    EligibleAfter {
+        wait_ms: u64,
+        remaining_ms: u64,
+        attempts_left: u16,
+    },
+}
+impl AttemptSnapshot {
+    pub fn restart(&self, wall_ms: u64) -> Restart {
+        if wall_ms < self.saved_ms
+            || !matches!(self.delivery, Delivery::Rejected | Delivery::Unsent)
+        {
+            return Restart::Review;
+        }
+        let remaining_ms = self.remaining_ms.saturating_sub(wall_ms - self.saved_ms);
+        let wait_ms = self.eligible_ms.saturating_sub(wall_ms);
+        let attempts_left = self.policy.max_attempts().saturating_sub(self.attempts);
+        if self.retries_disabled || attempts_left == 0 || wait_ms >= remaining_ms {
+            Restart::Exhausted
+        } else {
+            Restart::EligibleAfter {
+                wait_ms,
+                remaining_ms,
+                attempts_left,
+            }
+        }
+    }
+}
+
+impl Operation {
+    pub fn checkpoint(
+        &self,
+        now: u64,
+        wall: u64,
+        delivery: Delivery,
+        receipt: Option<RequestId>,
+    ) -> AttemptSnapshot {
+        AttemptSnapshot {
+            policy: self.policy.clone(),
+            attempts: self.attempts,
+            saved_ms: wall,
+            remaining_ms: self.overall.saturating_sub(now),
+            eligible_ms: wall.saturating_add(self.waiting.unwrap_or(now).saturating_sub(now)),
+            delivery,
+            receipt,
+            reserved_micros: None,
+            retries_disabled: self.disabled,
+            extended: self.extended,
+        }
+    }
+}

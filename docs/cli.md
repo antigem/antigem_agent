@@ -46,3 +46,43 @@ The private directory must already exist, be owned by your user, have mode 0700 
 - The writer requires a successful read, current revision, unique match, private journal, owner-writable regular file and a parent directory protected from other writers. It refuses unsupported permissions and extended attributes. It synchronizes the preimage before replacement and records the resulting revision. A noncooperating same-user process can still race an edit. The adapter checks the displaced inode and preserves unresolved state for review.
 
 For a credential-free terminal exercise on Linux, run `cargo build --locked --offline` then `python3 sim/terminal.py`. The helper starts only the local CLI and an ephemeral loopback HTTP peer in a disposable project. `cargo sim phase P03` runs the Rust file tests.
+
+## Save and reopen a session
+
+On Linux, pass the private state directory to `code` to use Rust-owned SQLite history and a separate edit journal. Keep the printed session ID. Keep the original profile revision and exact endpoint. A changed root, account or profile requires a new binding. Plain `chat` and `code` without a state directory remain volatile.
+
+```sh
+antigem sessions PRIVATE list
+antigem sessions PRIVATE inspect ID
+antigem sessions PRIVATE history ID
+antigem sessions PRIVATE history ID before 51
+antigem sessions PRIVATE events ID 0
+antigem sessions PRIVATE event ID 12
+antigem sessions PRIVATE fork ID
+antigem sessions PRIVATE export ID
+antigem resume PRIVATE ID PROFILE ROOT
+```
+
+The history cursor is a message position. Event queries take an exclusive sequence cursor, or one exact sequence for `event`. Oversized details can be retrieved by sequence. On a new turn the CLI shows recent history and offers to include a bounded excerpt. Review the serialized disclosure. A fork retains its own history and references to the same stored objects. It does not revert files. Export emits JSON Lines to standard output and can include sensitive material. It identifies artifacts by reference. Keep the private files if you need the underlying bytes.
+
+**After an interruption**, inspect the last events and the file or provider state first. Resuming fences older writers. A confirmed unsent boundary can be previewed again. A lost upload or uncertain change blocks new work. To record what you confirmed, run `antigem sessions PRIVATE resolve ID applied` or use `not-applied`. If a status check is impossible, `abandon` acknowledges the risk and opens the session for a new request. None of these operations repeats the previous request or edit. A rejected credential, new prompt or new target always needs fresh authorization.
+
+Use `antigem sessions PRIVATE check` to check SQLite integrity. Keep a private backup of the whole directory with writers closed before migration. Use the version that understands the current schema to export a readable history before rolling back. A downlevel writer refuses a newer schema. Restore a compatible backup in a separate directory to avoid discarding newer work. Never copy a live SQLite file to another device.
+
+`antigem sessions PRIVATE delete ID confirm` deletes an idle conversation with no queued messages. `antigem sessions PRIVATE collect` removes eligible orphaned artifacts after the grace period. Checkpoints, other forks, exports, backups and provider-side records are independent. Local deletion cannot erase those copies.
+
+## Memory and storage
+
+```sh
+antigem resources PRIVATE show
+antigem resources PRIVATE preset compact
+antigem resources PRIVATE set /resources/history/visible_messages 80
+antigem resources PRIVATE reset /resources/history
+antigem resources PRIVATE reset
+```
+
+Use `compact`, `balanced` or `roomy`. Selecting a preset starts a new editable configuration. Settings persist as the versioned preset and explicit JSON-pointer overrides. The resolved output includes field ranges, current process usage, peak tracked bytes, pressure, pending decreases, per-chat totals and disk use. Values ending in MiB and KiB are binary units. Increasing the host ceiling cannot override a smaller provider limit. The manifest shows both response limits. Protocol maxima still apply. Settings for later optional modules take effect when their corresponding consumer is enabled.
+
+Within a coding turn, enter `/resources` for live counters. After saving changes in another terminal use `/reload`. Active reservations are allowed to drain. Connection-specific SQLite settings apply on the next open. The pool protects control capacity for decisions, cancellation and receipts. Reducing cache size cannot delete history. Requests too large for safe preparation fail locally. Eligible prepared payloads above the spool threshold are copied into private temporary storage and checked byte for byte before preview. A volatile request stays in memory.
+
+The [memory policy](16-memory-budget.md) specifies the limits. Actual process memory also includes allocator, OS library and other costs. See [the measured workloads](../evidence.md) before choosing a preset.

@@ -10,6 +10,7 @@ use antigem_native::{
     workspace::{Workspace, schemas},
 };
 use antigem_providers::{plan::*, privacy::Privacy};
+use antigem_store::{Phase, SqlStore, random_id};
 use std::{
     path::Path,
     sync::{
@@ -21,11 +22,12 @@ use std::{
 use tokio::sync::mpsc;
 
 struct Input {
+    db: Option<antigem_store::Database>,
     rx: mpsc::Receiver<String>,
     cancel: Arc<AtomicBool>,
 }
 impl Input {
-    fn new(cancel: Arc<AtomicBool>) -> Self {
+    fn new(cancel: Arc<AtomicBool>, db: Option<antigem_store::Database>) -> Self {
         let (tx, rx) = mpsc::channel(1);
         let stopped = cancel.clone();
         std::thread::spawn(move || {
@@ -40,11 +42,39 @@ impl Input {
                 }
             }
         });
-        Self { rx, cancel }
+        eprintln!("Use /resources to inspect memory and /reload to apply saved host limits.");
+        Self { rx, cancel, db }
+    }
+    fn control(&self, value: &str) -> Result<bool> {
+        let pool = budget::Budget::process();
+        match value {
+            "/resources" => {}
+            "/reload" => {
+                if let Some(db) = &self.db {
+                    pool.reload(db.settings()?.resolve()?)?;
+                    db.trim()?;
+                } else {
+                    eprintln!("No durable settings attached.");
+                }
+            }
+            _ => return Ok(false),
+        }
+        pool.sample();
+        eprintln!(
+            "{}",
+            serde_json::json!({"usage":pool.stats(),"limits":pool.policy(),
+            "diskBytes":self.db.as_ref().map(|db|db.disk_bytes()).transpose()?})
+        );
+        Ok(true)
     }
     async fn prompt(&mut self, prompt: &str) -> Result<String> {
         eprintln!("{prompt}");
-        let value = self.rx.recv().await.ok_or(Error::Cancelled)?;
+        let value = loop {
+            let text = self.rx.recv().await.ok_or(Error::Cancelled)?;
+            if !self.control(&text)? {
+                break text;
+            }
+        };
         if self.cancel.load(Ordering::Acquire) {
             return Err(Error::Cancelled);
         }
@@ -63,11 +93,18 @@ impl Input {
         let (tx, mut rx) = mpsc::channel(8);
         let id = RequestId::new(format!("request-{}", session.cursor()))?;
         let limit = auth.plan().manifest().max_attempts;
-        let run = client.run(auth, &id, 1, limit, &mut rx, |notice| {
-            observer.apply(session, &notice, now(client))?;
-            show(&notice);
-            Ok(())
-        });
+        let run = client.run(
+            auth,
+            &id,
+            session.binding().owner_generation,
+            limit,
+            &mut rx,
+            |notice| {
+                observer.apply(session, &notice, now(client))?;
+                show(&notice);
+                Ok(())
+            },
+        );
         tokio::pin!(run);
         let mut stopping = false;
         loop {
@@ -78,6 +115,9 @@ impl Input {
                     return outcome.error.map_or(Ok(()),Err)
                 }
                 text=self.rx.recv(),if !stopping=>{
+                    if let Some(value)=text.as_deref(){
+                        match self.control(value){Ok(true)=>continue,Err(e)=>{eprintln!("Settings unavailable {e}");continue},_=>{}}
+                    }
                     let command=match text.as_deref(){
                         None=>{stopping=true;Control::Cancel}
                         Some("wait")=>Control::WaitLonger(60000),
@@ -92,21 +132,55 @@ impl Input {
     }
 }
 pub fn open(path: &str, root: &str, private: Option<&str>) -> Result<()> {
-    let profile = load(path)?;
+    launch(path, root, private, None)
+}
+pub fn resume(private: &str, id: &str, path: &str, root: &str) -> Result<()> {
+    let store =
+        crate::database::open(private)?.attach(&ActorId::new("operator")?, &SessionId::new(id)?)?;
+    launch(path, root, Some(private), Some(store))
+}
+fn launch(path: &str, root: &str, private: Option<&str>, existing: Option<SqlStore>) -> Result<()> {
+    let mut profile = load(path)?;
     if profile.preset == Preset::Blank {
         return Err(Error::Denied);
     }
+    if let Some(private) = private {
+        let state = Path::new(private)
+            .canonicalize()
+            .map_err(|_| Error::Unavailable)?;
+        let project = Path::new(root)
+            .canonicalize()
+            .map_err(|_| Error::Unavailable)?;
+        if state.starts_with(&project) || project.starts_with(&state) {
+            return Err(Error::Denied);
+        }
+    }
     let (client, privacy) = connect(&profile)?;
     let actor = ActorId::new("operator")?;
-    let binding = Binding {
-        thread_id: ThreadId::new("local")?,
-        session_id: SessionId::new("volatile")?,
-        host: HostId::new("desktop")?,
-        workspace: WorkspaceId::new("pending")?,
-        provider: profile.provider.clone(),
-        account: profile.account.clone(),
-        profile: profile.id.clone(),
-        owner_generation: 1,
+    let prior = if let Some(store) = existing {
+        store.pin_profile(&profile)?;
+        if store.summary()?.phase == Phase::Review {
+            return Err(Error::DeliveryUnknown);
+        }
+        Some(store)
+    } else {
+        None
+    };
+    let binding = if let Some(store) = &prior {
+        let mut b = store.binding().clone();
+        b.owner_generation = b.owner_generation.checked_add(1).ok_or(Error::Budget)?;
+        b
+    } else {
+        Binding {
+            thread_id: ThreadId::new(random_id("thread")?)?,
+            session_id: SessionId::new(random_id("session")?)?,
+            host: HostId::new("desktop")?,
+            workspace: WorkspaceId::new("pending")?,
+            provider: profile.provider.clone(),
+            account: profile.account.clone(),
+            profile: profile.id.clone(),
+            owner_generation: 1,
+        }
     };
     let write = private
         .filter(|_| profile.preset == Preset::Coding)
@@ -125,6 +199,74 @@ pub fn open(path: &str, root: &str, private: Option<&str>) -> Result<()> {
         ws.binding().workspace.as_str(),
         if ws.can_edit() { "ask" } else { "disabled" }
     );
+    if let Some(path) = private {
+        let store = if let Some(prior) = prior {
+            if prior.binding().workspace != ws.binding().workspace {
+                return Err(Error::WrongBinding);
+            }
+            let store = prior.claim(now(&client))?;
+            if store.summary()?.phase == Phase::Review {
+                return Err(Error::DeliveryUnknown);
+            }
+            store
+        } else {
+            let store = crate::database::open(path)?.create(&actor, ws.binding().clone())?;
+            store.pin_profile(&profile)?;
+            store
+        };
+        eprintln!("Session {}", store.id());
+        let session = store.engine(schemas(ws.can_edit()).into_keys().collect(), 16)?;
+        if session.cursor() > 0 && session.state() != State::Ready {
+            let window = store.window(antigem_store::Direction::Before, None, 12)?;
+            eprintln!("Recent history on this host");
+            print_json(&window)?;
+            let mut tail = Vec::new();
+            let mut total = 0;
+            for message in window.messages.iter().rev() {
+                if !matches!(message.role.as_str(), "user" | "assistant") || message.truncated {
+                    continue;
+                }
+                total += message.preview.len();
+                if total > 32768 {
+                    break;
+                }
+                tail.push(format!("{}: {}", message.role, message.preview));
+            }
+            if !tail.is_empty()
+                && line(
+                    "Enter include to add recent user and assistant text to your preview. Enter fresh to omit it.",
+                )? == "include"
+            {
+                tail.reverse();
+                profile.sources.push(Source {
+                    id: "prior-transcript".into(),
+                    kind: SourceKind::History,
+                    enabled: true,
+                    required: true,
+                    revision: session.cursor(),
+                    text: Some(tail.join("\n")),
+                });
+            }
+        }
+        let mut host = Host {
+            db: Some(store.db().clone()),
+            session,
+            ws,
+            client,
+            privacy,
+            actor,
+            profile,
+        };
+        let result = runtime()?.block_on(host.turn());
+        let pool = store.db().budget();
+        pool.sample();
+        eprintln!(
+            "Tracked peak {} bytes, session cursor {}",
+            pool.stats().peak,
+            store.cursor()?
+        );
+        return result;
+    }
     let session = Session::new(
         Memory::new(1, 32 << 20),
         ws.binding().clone(),
@@ -133,6 +275,7 @@ pub fn open(path: &str, root: &str, private: Option<&str>) -> Result<()> {
         16,
     )?;
     let mut host = Host {
+        db: None,
         session,
         ws,
         client,
@@ -143,6 +286,7 @@ pub fn open(path: &str, root: &str, private: Option<&str>) -> Result<()> {
     runtime()?.block_on(host.turn())
 }
 struct Host<S> {
+    db: Option<antigem_store::Database>,
     session: Session<S>,
     ws: Workspace,
     client: Client,
@@ -179,12 +323,18 @@ impl<S: SessionStore> Host<S> {
             .ok_or(Error::CursorGap)
     }
     async fn turn(&mut self) -> Result<()> {
+        if self.session.state() == State::Ready {
+            let run = self.last()?.run_id;
+            eprintln!("Unsent request restored. Review the payload before sending.");
+            let mut input = Input::new(self.ws.cancel_handle(), self.db.clone());
+            return self.drive(&mut input, &run).await;
+        }
         let text = line("Message")?;
         let receipt = self.submit(Action::Send {
             profile_revision: self.profile.revision,
             text: self.privacy.clean(&text),
         })?;
-        let mut input = Input::new(self.ws.cancel_handle());
+        let mut input = Input::new(self.ws.cancel_handle(), self.db.clone());
         let result = self.drive(&mut input, &receipt.run_id).await;
         if let Err(e) = result {
             if self.session.state() != State::Finished {
@@ -209,18 +359,31 @@ impl<S: SessionStore> Host<S> {
                 State::Ready => {
                     let request = self.session.request().ok_or(Error::Protocol)?;
                     self.ws.validate_disclosure(request)?;
-                    let plan = Preparation {
+                    let mut plan = Preparation {
                         privacy: &self.privacy,
                         schemas: &registry,
-                        grant_generation: 1,
+                        grant_generation: self.session.binding().owner_generation,
                         now: self.client.now(),
                         credential_version: self.profile.credential.as_ref().map(|_| 1),
                     }
-                    .prepare(&self.profile, request)?;
+                    .prepare_for(
+                        &self.profile,
+                        request,
+                        &self.session.store().budget(),
+                        Some(&self.session.binding().session_id),
+                    )?;
+                    if let Some(db) = &self.db {
+                        db.spool(&mut plan)?;
+                    }
                     print_json(&plan)?;
+                    if plan.body().is_none() {
+                        plan.payload().copy(std::io::stdout().lock())?;
+                        println!();
+                    }
                     if input.prompt("Review the destination and entire payload. Type send to authorize this transfer and its unknown cost. Anything else stops.").await?!="send"{return Err(Error::Cancelled)}
                     self.ws.validate_disclosure(request)?;
-                    let auth = plan.authorize(1, self.client.now())?;
+                    let auth =
+                        plan.authorize(self.session.binding().owner_generation, self.client.now())?;
                     input.send(&self.client, auth, &mut self.session).await?;
                 }
                 State::Proposed => {

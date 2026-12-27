@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+antigem-store.workspace = true
 antigem-providers.workspace = true
 antigem-native = { workspace = true, features = ["http-client"] }
 tokio.workspace = true
@@ -18,3 +19,5 @@ serde_json.workspace = true
 antigem-contract.workspace = true
 antigem-engine.workspace = true
 tempfile = "3"
+rustix = { version = "1", features = ["fs"] }
+rusqlite = "0.32"

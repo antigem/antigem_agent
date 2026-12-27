@@ -1,0 +1,15 @@
+[
+ {"id":"storage-failure","phase":"P04","revision":1,"tags":["A17","B10"],"requires":["duplicate-send"],"expect":{"partialReceipts":0}},
+ {"id":"host-batch","phase":"P04","revision":1,"tags":["A01","A02"],"requires":["duplicate-send"],"expect":{"requests":1,"batchBytes":4096}},
+ {"id":"crash-after-write","phase":"P04","revision":1,"tags":["A01","A17","B10"],"requires":["edit-journal","duplicate-send"],"expect":{"terminationPoints":14}},
+ {"id":"api-recovery-restart","phase":"P04","revision":1,"tags":["quick","A22"],"requires":["api-recovery"],"expect":{"remainingWaitMs":7000}},
+ {"id":"long-chat","phase":"P04","revision":1,"tags":["stress","A23","B03","B11"],"requires":["event-burst"],"expect":{"messages":[1000,100000,1000000],"samples":15}},
+ {"id":"capacity-race","phase":"P04","revision":1,"tags":["A23"],"requires":["first-turn"],"expect":{"winners":1}},
+ {"id":"budget-reload","phase":"P04","revision":1,"tags":["A23"],"requires":["first-turn"],"expect":{"budgetMiB":64}},
+ {"id":"pressure-control","phase":"P04","revision":1,"tags":["A23"],"requires":["first-turn"],"expect":{"terminal":"Cancelled"}},
+ {"id":"slow-viewer","phase":"P04","revision":1,"tags":["A23","B02"],"requires":["first-turn"],"expect":{"frames":8192}},
+ {"id":"history-window","phase":"P04","revision":1,"tags":["A23","B03"],"requires":["first-turn"],"expect":{"messages":100000}},
+ {"id":"spool-full","phase":"P04","revision":1,"tags":["A23"],"requires":["first-turn"],"expect":{"removedBytes":6}},
+ {"id":"retry-copy","phase":"P04","revision":1,"tags":["A23","A22"],"requires":["first-turn"],"expect":{"attempts":2}},
+ {"id":"huge-entry","phase":"P04","revision":1,"tags":["A23","stress"],"requires":["first-turn"],"expect":{"artifactMiB":[100,500]}}
+]

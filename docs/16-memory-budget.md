@@ -2,7 +2,7 @@
 
 [Roadmap](../ROADMAP.md#p04) · [Storage](01-core.md#persistence-and-recovery) · [Context selection](07-memory.md) · [Performance evidence](12-acceptance.md) · [Stress cases](../examples/long-chat.md)
 
-**Design for P04 and later phases.** The owner wants comfortable scrolling and normal tool use without a growing transcript pushing chat memory into the 200–500 MB range. The values here are proposed engineering targets. They have not been measured on a long-running agent.
+**Design for P04 and later phases.** The owner wants comfortable scrolling and normal tool use without a growing transcript pushing chat memory into the 200–500 MB range. The values below are engineering targets. The [evidence log](../evidence.md) records the hosts and workloads measured so far.
 
 ## What a user should experience
 
@@ -63,7 +63,7 @@ Apply decreases by stopping new allocations in the affected pool and evicting sa
 
 ### Proposed settings schema
 
-Use JSON and the same validated pointer editing model as the [existing CLI](cli.md). This is the proposed resolved Balanced configuration for the execution host. The keys below are not accepted by the current CLI yet. Persist only the preset, version and explicit overrides. Provide a complete resolved view for editing and export. Unknown fields, values outside supported ranges and aliases that disagree with an existing provider setting must produce a useful error.
+Use JSON and the same validated pointer editing model as the [existing CLI](cli.md). This is the proposed resolved Balanced configuration for the execution host. The [CLI](cli.md#memory-and-storage) supports this configuration. Disabled and future features use no reservations until their consumer is active. Persist only the preset, version and explicit overrides. Provide a complete resolved view for editing and export. Unknown fields, values outside supported ranges and aliases that disagree with an existing provider setting must produce a useful error.
 
 ```json
 {
@@ -131,12 +131,12 @@ Reconcile settings that also exist on a provider or role through one effective l
 
 These are substeps of [P04.1](../ROADMAP.md#p04), counted together as one roadmap step. Later features must satisfy the same rules as they land. Leave these unchecked until implemented and reviewed.
 
-- [ ] **M1** Resolve presets and overrides into a validated host policy. Expose the effective limits, pressure state, current and high-water bytes, pending changes and a reset action in the CLI.
-- [ ] **M2** Route growing allocations through shared byte reservations. Protect cancellation, final events and receipts. Test concurrent reservations, failed growth, early return, retained references and cancellation.
-- [ ] **M3** Store bounded rows and private artifacts. Page in both directions by cursor and bytes. Drop cold pages, statement state, inactive sessions and oversized scratch buffers.
-- [ ] **M4** Bound request preparation, preview, streaming, retries, tool result collection, export and recovery. Use artifact handles or a safe refusal instead of a whole-file allocation.
-- [ ] **M5** Exercise pressure, revocation, slow viewers, insufficient disk, restart and live policy changes. Show no duplicate effects, hidden data loss or secret disclosure.
-- [ ] **M6** Register [long-chat cases](../examples/long-chat.md) in the offline suite. Record release-mode process memory and budget counters separately for each tested host. Mark unmeasured targets explicitly.
+- [x] **M1** Resolve presets and overrides into a validated host policy. Expose the effective limits, pressure state, current and high-water bytes, pending changes and a reset action in the CLI.
+- [x] **M2** Route growing allocations through shared byte reservations. Protect cancellation, final events and receipts. Test concurrent reservations, failed growth, early return, retained references and cancellation.
+- [x] **M3** Store bounded rows and private artifacts. Page in both directions by cursor and bytes. Drop cold pages, statement state, inactive sessions and oversized scratch buffers.
+- [x] **M4** Bound request preparation, preview, streaming, retries, tool result collection, export and recovery. Use artifact handles or a safe refusal instead of a whole-file allocation.
+- [x] **M5** Exercise pressure, revocation, slow viewers, insufficient disk, restart and live policy changes. Show no duplicate effects, hidden data loss or secret disclosure.
+- [x] **M6** Register [long-chat cases](../examples/long-chat.md) in the offline suite. Record release-mode process memory and budget counters separately for each tested host. Mark unmeasured targets explicitly.
 
 ## Implementation notes
 

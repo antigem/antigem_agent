@@ -4,22 +4,22 @@
 
 ## Resume here
 
-**2026-12-27 · P03 standalone accepted**
+**2026-12-27 · P04 standalone accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **4 / 21** for standalone scope |
-| Local phase commits | **4** phase completions plus one P00 design addendum. Owner handles all pushes. |
-| Numbered work steps completed | **13 / 66** |
-| Implementation and release steps after P00 | **9 / 62** |
-| Offline checks | P00 design documented. **3 / 20** executable phase checks passed. |
+| Phases accepted | **5 / 21** for standalone scope |
+| Local phase commits | **5** phase completions plus one P00 design addendum. Owner handles all pushes. |
+| Numbered work steps completed | **16 / 66** |
+| Implementation and release steps after P00 | **12 / 62** |
+| Offline checks | P00 design documented. **4 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P04.1 · Add Rust SQLite sessions, bounded artifacts and the D07 shared memory controls.
+**Next** — P05.1 · Extend the profile editor and recovery overrides, then expand the offline provider matrix.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
-**Long-chat requirement** — Apply the [D07 memory plan](docs/16-memory-budget.md) from P03’s bounded file collection onward. P04.1 owns [M1–M6](docs/16-memory-budget.md#p04-checklist) and the first [A23/B11 runs](examples/long-chat.md).
+**Long-chat requirement** — Apply the [D07 memory plan](docs/16-memory-budget.md) across all later producers. See [P04 results](evidence.md#run-004) and repeat the applicable A23 and B11 scenarios.
 
 ## Phase ledger
 
@@ -31,7 +31,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P01](ROADMAP.md#p01) | Rust workspace and replay engine | 3/3 | [Passed](evidence.md#run-001) | Reviewed | Accepted |
 | [P02](ROADMAP.md#p02) | First codec and request preview | 3/3 | [Passed](evidence.md#run-002) | Reviewed | Accepted |
 | [P03](ROADMAP.md#p03) | Safe reads and patch | 3/3 | [Passed](evidence.md#run-003) | Reviewed | Accepted |
-| [P04](ROADMAP.md#p04) | Durable CLI and phone feasibility | 0/3 | Pending | Open | Planned |
+| [P04](ROADMAP.md#p04) | Durable CLI and phone feasibility | 3/3 | [Passed](evidence.md#run-004) | Reviewed | Accepted |
 | [P05](ROADMAP.md#p05) | Provider coverage and configuration | 0/4 | Pending | Open | Planned |
 | [P06](ROADMAP.md#p06) | Hooks, commands and jobs | 0/3 | Pending | Open | Planned |
 | [P07](ROADMAP.md#p07) | Image input, generation and editing | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,21 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-27 · P04 standalone accepted
+
+- **Completed** — P04.1, P04.2, P04.3, P04.T, P04.E (0/3 to 3/3). Added a Rust SQLite store, private range-addressed artifacts, pinned profiles, bounded history, queue receipts, restart reconciliation and [CLI controls](docs/cli.md). Reviewed M1–M6 and froze the [portable v1 envelope](docs/wire-v1.md).
+- **Evidence** — [RUN-004](evidence.md#run-004). Linux is the measured runtime. Android evidence is compile-only. No live API, device, app ABI or linked host was exercised. Host limits cover tracked allocations and reservations, with process RSS measured separately.
+- **Recovery** — Keep the private store and checkpoint directory, inspect uncertain effects before resolving them and export with a compatible binary before downgrading. Disable native networking independently.
+- **Local commit** — `P04: Persist recoverable sessions and bound long-chat memory`. No push.
+- **Next** — P05.1 · Extend the profile editor and recovery overrides, then expand the offline provider matrix.
+
+### 2026-12-27 · P04 implementation and initial measurements
+
+- **In progress** — Work is present for P04.1–P04.3. See `store/`, `engine/src/budget/`, the [CLI guide](docs/cli.md), [wire envelope](docs/wire-v1.md), `sim/src/p04/` and `sim/android-probe.sh`. Keep the parent checkboxes open until final validation.
+- **Evidence** — [RUN-004A](evidence.md#run-004a). The preliminary 15-process comparison passed after correcting a missing artifact in the copied fixture. Retained-page accounting and queue identity checks were tightened after that measurement.
+- **Recovery** — Preserve the existing database and journal separately from the project. Repeat the P04 phase check and release comparison with the latest code. A benchmark helper must use a fresh isolated copy, including the artifact.
+- **Commit pending** — `P04: Persist recoverable sessions and bound long-chat memory`. No push. Complete final tests, documentation and review first.
 
 ### 2026-12-27 · P03 standalone accepted
 

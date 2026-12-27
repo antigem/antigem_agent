@@ -53,12 +53,52 @@ pub fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Result<T> {
     }
     serde_json::from_slice(bytes).map_err(|_| Error::InvalidMessage)
 }
-pub fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>> {
-    let bytes = serde_json::to_vec(value).map_err(|_| Error::InvalidMessage)?;
-    if bytes.len() > MAX_MESSAGE {
-        return Err(Error::TooLarge);
+/// Fail during serialization, before a hostile length can grow an unbounded buffer.
+pub fn bounded_json<T: Serialize>(value: &T, max: usize) -> Result<Vec<u8>> {
+    struct Writer {
+        out: Vec<u8>,
+        max: usize,
+        overflow: bool,
     }
-    Ok(bytes)
+    impl std::io::Write for Writer {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            if buf.len() > self.max - self.out.len() {
+                self.overflow = true;
+                return Err(std::io::ErrorKind::WriteZero.into());
+            }
+            if self.out.capacity() - self.out.len() < buf.len() {
+                let next = self.max.min(
+                    (self.out.len() + buf.len())
+                        .max(self.out.capacity().saturating_mul(2))
+                        .max(256),
+                );
+                self.out
+                    .try_reserve_exact(next - self.out.len())
+                    .map_err(|_| std::io::ErrorKind::OutOfMemory)?;
+            }
+            self.out.extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut writer = Writer {
+        out: Vec::new(),
+        max,
+        overflow: false,
+    };
+    serde_json::to_writer(&mut writer, value).map_err(|_| {
+        if writer.overflow {
+            Error::TooLarge
+        } else {
+            Error::InvalidMessage
+        }
+    })?;
+    Ok(writer.out)
+}
+pub fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>> {
+    bounded_json(value, MAX_MESSAGE)
 }
 
 macro_rules! ids {
@@ -322,6 +362,9 @@ pub enum Data {
     ToolResultReady {
         status: Status,
         content: String,
+    },
+    DetailAvailable {
+        bytes: u64,
     },
     Completed {},
     Cancelled {},
