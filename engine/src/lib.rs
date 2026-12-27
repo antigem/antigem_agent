@@ -107,6 +107,7 @@ impl Tools for DenyAll {
 /// An authority must revalidate the intent against its live grants and file state.
 /// Deliberately neither Clone nor Deserialize.
 pub struct Permit {
+    actor: ActorId,
     effect: EffectId,
     call: Arc<Call>,
     binding: Binding,
@@ -114,6 +115,9 @@ pub struct Permit {
     deadline: u64,
 }
 impl Permit {
+    pub fn actor(&self) -> &ActorId {
+        &self.actor
+    }
     pub fn effect(&self) -> &EffectId {
         &self.effect
     }
@@ -631,6 +635,7 @@ impl<S: SessionStore> Session<S> {
         let call = r.pending.front().ok_or(Error::StaleReply)?.clone();
         let effect = EffectId::new(self.next_id("effect"))?;
         let permit = Permit {
+            actor: r.actor.clone(),
             effect: effect.clone(),
             call: call.clone(),
             binding: self.binding.clone(),

@@ -1,0 +1,11 @@
+[
+ {"id":"file-turn","phase":"P03","revision":1,"tags":["quick","A05","A06","A07","A17"],"requires":["chat-first-turn"],"expect":[3,1,1,"applied"]},
+ {"id":"file-refusal","phase":"P03","revision":1,"tags":["quick","A05"],"requires":["file-turn","refuse"],"expect":[3,1,0,"denied"]},
+ {"id":"file-conflict","phase":"P03","revision":1,"tags":["A06","A17"],"requires":["file-turn"],"expect":[3,1,0,"changed"]},
+ {"id":"file-revoke","phase":"P03","revision":1,"tags":["A05","A06"],"requires":["file-turn"],"expect":[3,1,0,"revoked"]},
+ {"id":"file-cancel","phase":"P03","revision":1,"tags":["A06","A17"],"requires":["file-turn","cancel-approval"],"expect":[2,1,0,"cancelled"]},
+ {"id":"file-withheld","phase":"P03","revision":1,"tags":["A07"],"requires":["file-turn"],"expect":[1,1,0,"withheld"]},
+ {"id":"file-swap","phase":"P03","revision":1,"tags":["A06","A17"],"requires":["file-turn"],"expect":[3,1,0,"swapped"]},
+ {"id":"file-boundaries","phase":"P03","revision":1,"tags":["A05","A06","A07","A23"],"requires":["file-turn"],"expect":{"writes":0,"maxResult":32768}},
+ {"id":"edit-journal","phase":"P03","revision":1,"tags":["A06","A17"],"requires":["file-turn"],"expect":{"boundaries":6,"writes":3}}
+]

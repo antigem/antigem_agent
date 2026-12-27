@@ -116,13 +116,13 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P02**. Implement the non-optional [policy path](docs/06-safety.md) before enabling real effects. Use the [coding workflow](docs/13-coding.md) for project selection, revision checks and patch review.
 
-- [ ] **P03.1** Resolve one explicit workspace root, path rules, protected content filters, file versions, synthetic approval UI and durable effect intent. Use a minimal persistent journal before enabling writes.
-- [ ] **P03.2** Add file list, text search, range read, user question and version-checked patch with a diff and checkpoint. Limit result bytes during collection, validate all tool arguments and preserve call IDs. Use bounded readers and previews, with explicit overflow handling before the P04 artifact store exists.
-- [ ] **P03.3** Execute one native tool iteration at a time. Show results and support denial or cancellation. No shell, external endpoints beyond the chosen model, automatic installs or plugin runner.
+- [x] **P03.1** Resolve one explicit workspace root, path rules, protected content filters, file versions, synthetic approval UI and durable effect intent. Use a minimal persistent journal before enabling writes.
+- [x] **P03.2** Add file list, text search, range read, user question and version-checked patch with a diff and checkpoint. Limit result bytes during collection, validate all tool arguments and preserve call IDs. Use bounded readers and previews, with explicit overflow handling before the P04 artifact store exists.
+- [x] **P03.3** Execute one native tool iteration at a time. Show results and support denial or cancellation. No shell, external endpoints beyond the chosen model, automatic installs or plugin runner.
 
-- [ ] **P03.T · Offline check** — Run the first-turn script against a disposable filesystem. Require one exact approved change. Repeat with denial, a changed file and a forbidden read. Inspect the final files independently of the tool's reported success.
+- [x] **P03.T · Offline check** — Run the first-turn script against a disposable filesystem. Require one exact approved change. Repeat with denial, a changed file and a forbidden read. Inspect the final files independently of the tool's reported success.
 
-- [ ] **P03.E · Exit review** — The user can inspect and reject an exact diff, accept a separate one and see the resulting state. Refuse symlink escapes, late replies and a conflicting edit. A05–A07 and file subset of A17. **Recovery**. Keep read-only mode when journal or filesystem guarantees are missing.
+- [x] **P03.E · Exit review** — The user can inspect and reject an exact diff, accept a separate one and see the resulting state. Refuse symlink escapes, late replies and a conflicting edit. A05–A07 and file subset of A17. **Recovery**. Keep read-only mode when journal or filesystem guarantees are missing.
 
 <a id="p04"></a>
 

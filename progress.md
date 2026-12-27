@@ -4,22 +4,22 @@
 
 ## Resume here
 
-**2026-12-27 · P02 standalone accepted**
+**2026-12-27 · P03 standalone accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **3 / 21** for standalone scope |
-| Local phase commits | **3** phase completions plus one P00 design addendum. Owner handles all pushes. |
-| Numbered work steps completed | **10 / 66** |
-| Implementation and release steps after P00 | **6 / 62** |
-| Offline checks | P00 design documented. **2 / 20** executable phase checks passed. |
+| Phases accepted | **4 / 21** for standalone scope |
+| Local phase commits | **4** phase completions plus one P00 design addendum. Owner handles all pushes. |
+| Numbered work steps completed | **13 / 66** |
+| Implementation and release steps after P00 | **9 / 62** |
+| Offline checks | P00 design documented. **3 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P03.1 · Bind a project root, protect sensitive paths and persist effect intent before writes.
+**Next** — P04.1 · Add Rust SQLite sessions, bounded artifacts and the D07 shared memory controls.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
-**Long-chat requirement** — Apply the [D07 memory plan](docs/16-memory-budget.md) from P03’s bounded file collection onward. P04.1 owns [M1–M6](docs/16-memory-budget.md#p04-checklist) and the first [A23/B11 runs](examples/long-chat.md). No implementation or benchmark result is implied by this design.
+**Long-chat requirement** — Apply the [D07 memory plan](docs/16-memory-budget.md) from P03’s bounded file collection onward. P04.1 owns [M1–M6](docs/16-memory-budget.md#p04-checklist) and the first [A23/B11 runs](examples/long-chat.md).
 
 ## Phase ledger
 
@@ -30,7 +30,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P00](ROADMAP.md#p00) | Scope and ownership | 4/4 | [Designed](evidence.md#design-001) | [Reviewed](evidence.md#review-001) | Accepted |
 | [P01](ROADMAP.md#p01) | Rust workspace and replay engine | 3/3 | [Passed](evidence.md#run-001) | Reviewed | Accepted |
 | [P02](ROADMAP.md#p02) | First codec and request preview | 3/3 | [Passed](evidence.md#run-002) | Reviewed | Accepted |
-| [P03](ROADMAP.md#p03) | Safe reads and patch | 0/3 | Pending | Open | Planned |
+| [P03](ROADMAP.md#p03) | Safe reads and patch | 3/3 | [Passed](evidence.md#run-003) | Reviewed | Accepted |
 | [P04](ROADMAP.md#p04) | Durable CLI and phone feasibility | 0/3 | Pending | Open | Planned |
 | [P05](ROADMAP.md#p05) | Provider coverage and configuration | 0/4 | Pending | Open | Planned |
 | [P06](ROADMAP.md#p06) | Hooks, commands and jobs | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,14 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-27 · P03 standalone accepted
+
+- **Completed** — P03.1, P03.2, P03.3, P03.T, P03.E (0/3 to 3/3). Added a Linux workspace adapter, bounded file tools, exact diff approval and a private preimage and result journal. The CLI now supports [coding turns](docs/cli.md#review-a-coding-turn-on-linux).
+- **Evidence** — [RUN-003](evidence.md#run-003). Linux local files only. No guarantee against a malicious process running under the same identity or unseen unsaved buffers. Full restart, pooled budgeting and long-history measurements belong to P04.
+- **Recovery** — Omit the private directory to keep edits disabled. Preserve journal files for reconciliation and never repeat an uncertain change.
+- **Local commit** — `P03: Guard Linux workspace reads and journal approved patches`. No push.
+- **Next** — P04.1 · Add Rust SQLite sessions, bounded artifacts and the D07 shared memory controls.
 
 ### 2026-12-27 · P00 design addendum · Long-chat memory
 

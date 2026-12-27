@@ -6,6 +6,21 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-003"></a>
+
+### RUN-003 · 2026-12-27 · P03 standalone exit
+
+**Passed offline** on Linux x86_64 with Rust 1.97.0, working tree for `P03: Guard Linux workspace reads and journal approved patches`. Added a Linux workspace adapter, bounded file tools, exact diff approval and a private preimage and result journal. The CLI now supports [coding turns](docs/cli.md#review-a-coding-turn-on-linux).
+
+- Workspace and documentation tests passed (15 tests), locked offline debug and release builds, formatting and all-target Clippy with warnings denied passed. A new BOM/CRLF test caught incorrect newline detection. The corrected case, mixed line endings, overlapping matches and missing final newline passed.
+- Seed 37, fixture revision 1. `cargo sim phase P03` passed 19/19 and `cargo sim release` 23/23. A05–A07 covered the exact approved byte change, refusal, withheld result, stale and revoked approval, overlapping edits, protected paths and content, symlink swap, hard links, unsupported commands, secret exclusions and read-only fallback. Checked the actual file and checkpoint. The P03 portion of A23 rejected a sparse 100 MiB file and a 40,000-byte single line under the preview ceiling.
+- File subset of A17. `edit-journal` returned injected errors before and after intent, after staging, after exchange, before receipt and after receipt. Three pre-exchange cases kept the original. Three post-exchange cases preserved the new file and returned uncertainty. Only the final case had a published result. These were fault callbacks, not process death.
+- `python3 sim/terminal.py` passed the isolated real CLI approval, denial and withheld-disclosure paths with 3, 3 and 1 loopback HTTP requests. No external service, real account or vendor tool. No network namespace.
+
+**Limits** — Linux local files only. No guarantee against a malicious process running under the same identity or unseen unsaved buffers. Full restart, pooled budgeting and long-history measurements belong to P04.
+
+**Recovery** — Omit the private directory to keep edits disabled. Preserve journal files for reconciliation and never repeat an uncertain change.
+
 <a id="design-002"></a>
 
 ### DESIGN-002 · 2026-12-27 · P00 design addendum for D07

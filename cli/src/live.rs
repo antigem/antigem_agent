@@ -61,8 +61,7 @@ pub fn show(n: &Notice) {
         _ => eprintln!("{n:?}"),
     }
 }
-pub fn chat(path: &str) -> Result<()> {
-    let p = load(path)?;
+pub fn connect(p: &antigem_providers::plan::Profile) -> Result<(Client, Privacy)> {
     let mut vault = EphemeralVault::default();
     let mut privacy = Privacy::default();
     privacy.require_clean(&p.endpoint)?;
@@ -83,6 +82,11 @@ pub fn chat(path: &str) -> Result<()> {
         vault.set(scope, 1, key)?;
     }
     let client = Client::new(Arc::new(vault), privacy.clone());
+    Ok((client, privacy))
+}
+pub fn chat(path: &str) -> Result<()> {
+    let p = load(path)?;
+    let (client, privacy) = connect(&p)?;
     let actor = ActorId::new("operator")?;
     let binding = Binding {
         thread_id: ThreadId::new("local")?,

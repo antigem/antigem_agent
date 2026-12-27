@@ -27,3 +27,22 @@ Inspect the endpoint, account, application headers, serialized body and limits. 
 During a request enter `stop`, `wait` (one 60-second extension), `off` (disable remaining retries) or `retry` (approve a pending retry). A policy mode is `off`, `ask` or `safe_automatic`. Optional stage timers use null for off and positive milliseconds otherwise. The overall and attempt timers are finite. The maximum is 32 additional attempts and 24 hours overall. A temporary pre-upload connection failure can qualify for retry. This custom Chat Completions route assumes no deduplication or refresh guarantee. It reports uncertain delivery after upload begins and never replays based on status alone.
 
 To exclude network dispatch, build with `cargo build --locked --offline --release -p antigem-cli --no-default-features`. Preview, decode and replay remain available.
+
+## Review a coding turn on Linux
+
+Use a trusted project that you control and a separate private directory on the same filesystem. Passing a root grants local reads of eligible files. Omitting the private directory disables edits. Keep the profile outside the project. Blank mode is for the chat command. A Review profile keeps reads and questions only.
+
+```sh
+antigem code coding.json /path/to/project
+antigem code coding.json /path/to/project /path/to/private-state
+```
+
+The private directory must already exist, be owned by your user, have mode 0700 and sit outside the project. An unsuitable directory stops setup. Omit it to continue read-only. This adapter uses Linux openat2 and atomic rename exchange. No fallback to unrestricted path access is attempted. Use a local filesystem with normal Unix semantics, no hostile concurrent writers and no divergent editor buffers. The CLI cannot see unsaved changes. A file changed after approval requires a fresh review.
+
+- Review each provider request, including tool results. Enter `send` to release only that request. Enter `stop` to stop. A model can propose list, search, read, question or an exact one-file substitution. No commands or automatic commits are available here.
+- Inspect the target, expiry and unified diff. Enter `approve` for this operation only. Enter `deny` to return a refusal. A question is a separate interaction. Checkpoints are private, unencrypted preimages and receipts. Protect and retain the private directory for recovery. An uncertain edit requires inspection of both file and journal before further changes.
+- Reads cover regular single-link UTF-8 files up to 512 KiB. Reads use 1-based inclusive lines, return up to 16 KiB of text and report truncation. Results are capped at 32 KiB. Narrow the range or split an oversized line manually. Listing has a 10,000-entry and 1 MiB name budget. Search is literal and stops at 1,024 candidate files or approximately 8 MiB. Incomplete scans report partial results.
+- Filters exclude hidden paths, protected names, generated directories, symlinks, nested repositories, separate mounts and common secret patterns. Ordinary ignore rules are supported conservatively. Negations do not reopen excluded files. Files with sensitive values are withheld. Review every disclosure because heuristics cannot recognize all private information.
+- The writer requires a successful read, current revision, unique match, private journal, owner-writable regular file and a parent directory protected from other writers. It refuses unsupported permissions and extended attributes. It synchronizes the preimage before replacement and records the resulting revision. A noncooperating same-user process can still race an edit. The adapter checks the displaced inode and preserves unresolved state for review.
+
+For a credential-free terminal exercise on Linux, run `cargo build --locked --offline` then `python3 sim/terminal.py`. The helper starts only the local CLI and an ephemeral loopback HTTP peer in a disposable project. `cargo sim phase P03` runs the Rust file tests.

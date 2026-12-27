@@ -1,3 +1,5 @@
+#[cfg(all(feature = "network", target_os = "linux"))]
+mod code;
 #[cfg(feature = "network")]
 mod live;
 mod profile;
@@ -86,11 +88,14 @@ fn run() -> Result<()> {
   antigem set PROFILE /recovery/max_retries 0
   antigem preview PROFILE < message.txt
   antigem decode PROFILE < response.sse
+  antigem code PROFILE ROOT [PRIVATE]   Linux, review each send and edit
   antigem chat PROFILE   Requires network build, terminal and explicit authorization"
         ),
         Some("profile"|"set"|"preview"|"decode")=>profile::command(&args)?,
         #[cfg(feature="network")]
         Some("chat") if args.len()==2=>live::chat(&args[1])?,
+        #[cfg(all(feature="network",target_os="linux"))]
+        Some("code") if (3..=4).contains(&args.len())=>code::open(&args[1],&args[2],args.get(3).map(String::as_str))?,
         Some("replay") if args.len() == 1 => {
             eprintln!("Ready for offline replay");
             let mut input = Vec::new();
