@@ -1,0 +1,2 @@
+[alias]
+sim = "run --offline --locked --quiet --package antigem-sim --"

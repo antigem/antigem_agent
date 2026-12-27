@@ -4,20 +4,20 @@
 
 ## Resume here
 
-**27 December 2026 · P00 accepted · P01 ready to start**
+**2026-12-27 · P01 standalone accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **1 / 21** |
-| Local phase commits | **1** · P00 planning baseline. The owner handles all pushes. |
-| Numbered work steps completed | **4 / 66** across the roadmap, including planning |
-| Implementation and release steps after P00 | **0 / 62** |
-| Offline checks | P00 design documented. **0 / 20** executable phase checks passed. |
-| Real-world evidence | No provider, external CLI, linked host or physical device results yet. |
+| Phases accepted | **2 / 21** for standalone scope |
+| Local phase commits | **2** · Owner handles all pushes. |
+| Numbered work steps completed | **7 / 66** |
+| Implementation and release steps after P00 | **3 / 62** |
+| Offline checks | P00 design documented. **1 / 20** executable phase checks passed. |
+| Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next step when implementation is requested** — [P01.1](ROADMAP.md#p01). Create the minimal desktop Rust workspace with GPL-3.0-or-later metadata, portable contract types, engine and CLI. Keep the first replay in memory with synthetic peers. The first provider codec follows at P02. Read the [confirmed decisions](DECISIONS.md#accepted-p00-decisions) before making platform choices.
+**Next** — P02.1 · Add profile revisions, outbound filtering and a frozen Chat Completions preview.
 
-**Already available** — Research, design chapters, provider inventory, offline test design, [eight scenario recipes](examples/offline-scenarios.md) and the [first coding turn](examples/first-turn.md). The repository contains planning material only. No Rust workspace, test runner or shipped feature exists yet.
+**Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
 ## Phase ledger
 
@@ -26,7 +26,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | Phase | Deliverable | Work | Offline | Exit | State |
 | --- | --- | ---: | --- | --- | --- |
 | [P00](ROADMAP.md#p00) | Scope and ownership | 4/4 | [Designed](evidence.md#design-001) | [Reviewed](evidence.md#review-001) | Accepted |
-| [P01](ROADMAP.md#p01) | Rust workspace and replay engine | 0/3 | Pending | Open | Planned |
+| [P01](ROADMAP.md#p01) | Rust workspace and replay engine | 3/3 | [Passed](evidence.md#run-001) | Reviewed | Accepted |
 | [P02](ROADMAP.md#p02) | First codec and request preview | 0/3 | Pending | Open | Planned |
 | [P03](ROADMAP.md#p03) | Safe reads and patch | 0/3 | Pending | Open | Planned |
 | [P04](ROADMAP.md#p04) | Durable CLI and phone feasibility | 0/3 | Pending | Open | Planned |
@@ -60,6 +60,14 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-27 · P01 standalone accepted
+
+- **Completed** — P01.1, P01.2, P01.3, P01.T, P01.E (0/3 to 3/3). The workspace now includes the v1 wire contract, serialized session engine, bounded in-memory history, replay CLI and separate development simulator.
+- **Evidence** — [RUN-001](evidence.md#run-001). P01 uses volatile receipts and simulated tools. Durable queue release, wire compatibility and device performance remain unverified.
+- **Recovery** — Use the passive replay CLI. It cannot run a tool or contact a service.
+- **Local commit** — `P01: Build portable session contracts and deterministic offline replay`. No push.
+- **Next** — P02.1 · Add profile revisions, outbound filtering and a frozen Chat Completions preview.
 
 ### 2026-12-27 · P00 accepted · Architecture and first milestone
 

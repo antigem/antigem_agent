@@ -1,0 +1,195 @@
+//! The simulator owns all peers. There is no option to contact public services.
+mod p01;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{collections::BTreeSet, fs, path::PathBuf, time::Instant};
+type Check<T = ()> = Result<T, String>;
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Case {
+    id: String,
+    phase: String,
+    revision: u16,
+    tags: Vec<String>,
+    requires: Vec<String>,
+    expect: Value,
+}
+impl Case {
+    fn tagged(&self, name: &str) -> bool {
+        self.tags.iter().any(|t| t == name)
+    }
+}
+#[derive(Default, Debug, Serialize, PartialEq)]
+struct Observed {
+    schedule: Vec<String>,
+    assertions: Vec<String>,
+    requests: usize,
+    reads: usize,
+    writes: usize,
+    simulated_charges: u64,
+    external_attempts: u32,
+    metrics: Value,
+}
+impl Observed {
+    fn check(&mut self, ok: bool, label: &str) -> Check {
+        if !ok {
+            return Err(label.into());
+        }
+        self.assertions.push(label.into());
+        Ok(())
+    }
+}
+fn catalog() -> Check<Vec<Case>> {
+    let cases: Vec<Case> =
+        serde_json::from_str(include_str!("../cases/p01.json")).map_err(|e| e.to_string())?;
+    let mut seen = BTreeSet::new();
+    for c in &cases {
+        if c.id.is_empty()
+            || c.tags.is_empty()
+            || c.expect.is_null()
+            || c.revision == 0
+            || c.requires.iter().any(|p| !seen.contains(p))
+            || !seen.insert(c.id.clone())
+        {
+            return Err(format!(
+                "Invalid or unordered dependency / duplicate case {}",
+                c.id
+            ));
+        }
+    }
+    Ok(cases)
+}
+fn run_case(case: &Case, seed: u64, obs: &mut Observed, root: &std::path::Path) -> Check {
+    for dir in ["home", "config", "cache", "workspace", "vault", "output"] {
+        fs::create_dir(root.join(dir)).map_err(|_| "create isolated root")?;
+    }
+    match case.phase.as_str() {
+        "P01" => p01::run(case, seed, obs),
+        _ => Err("no case mapping".into()),
+    }
+}
+fn suite(mut args: Vec<String>) -> Check {
+    let cases = catalog()?;
+    let mut seed = 37;
+    if args.len() >= 2 && args[args.len() - 2] == "--seed" {
+        seed = args.pop().unwrap().parse().map_err(|_| "bad seed")?;
+        args.pop();
+    }
+    if args.is_empty() {
+        args.push("quick".into())
+    }
+    let mode = &args[0];
+    let selector = args.get(1).map(String::as_str).unwrap_or("");
+    if args.len()
+        != if matches!(mode.as_str(), "phase" | "case") {
+            2
+        } else {
+            1
+        }
+    {
+        return Err("unexpected arguments".into());
+    }
+    let mut selected = BTreeSet::new();
+    let mut phases = BTreeSet::new();
+    for c in &cases {
+        phases.insert(&c.phase);
+        let chosen = match mode.as_str() {
+            "list" => {
+                println!("{}", serde_json::to_string(c).unwrap());
+                false
+            }
+            "quick" => c.tagged("quick"),
+            "stress" => c.tagged("stress"),
+            "phase" => c.phase == selector && !c.tagged("stress"),
+            "case" => c.id == selector,
+            "all" => !c.tagged("stress"),
+            "release" => true,
+            _ => return Err("use list, quick, case ID, phase Pxx, all, stress or release".into()),
+        };
+        if chosen {
+            selected.insert(c.id.clone());
+        }
+    }
+    let gaps = "Offline only. Live providers, third-party agents, app and device evidence unconfirmed. Unlisted phases excluded.";
+    if mode == "list" {
+        println!("{gaps}");
+        return Ok(());
+    }
+    if selected.is_empty() {
+        return Err("no matching scenario".into());
+    }
+    if mode != "case" {
+        for c in cases.iter().rev() {
+            if selected.contains(&c.id) {
+                selected.extend(c.requires.iter().cloned());
+            }
+        }
+    }
+    let mut failed = 0;
+    let mut reports = vec![];
+    for case in cases.iter().filter(|c| selected.contains(&c.id)) {
+        let root = tempfile::tempdir().map_err(|_| "temporary host")?;
+        let start = Instant::now();
+        let mut obs = Observed::default();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            run_case(case, seed, &mut obs, root.path())
+        }))
+        .unwrap_or_else(|_| Err("case panic".into()));
+        let cleanup = root.close().is_ok();
+        let elapsed_us = start.elapsed().as_micros() as u64;
+        let pass =
+            result.is_ok() && cleanup && obs.external_attempts == 0 && !obs.assertions.is_empty();
+        let status = if pass {
+            "passed offline"
+        } else {
+            failed += 1;
+            "failed"
+        };
+        let mismatch = result
+            .err()
+            .or_else(|| (!pass).then(|| "missing evidence, cleanup or isolation".to_string()));
+        println!(
+            "{} {} {} {} ({} us)",
+            case.phase,
+            case.id,
+            status,
+            mismatch.as_deref().unwrap_or(""),
+            elapsed_us
+        );
+        reports.push(
+            json!({"case":case,"seed":seed,"status":status,"firstMismatch":mismatch,
+            "observed":obs,"cleanup":cleanup,"elapsedUs":elapsed_us,
+            "replay":format!("cargo sim case {} --seed {seed}",case.id)}),
+        );
+    }
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/sim");
+    fs::create_dir_all(&path).map_err(|_| "output directory")?;
+    let report = json!({"baseRevision":env!("BASE_REVISION"),"build":"working tree","mode":mode,"phases":phases,
+        "gaps":gaps,"isolation":"injected services, private temporary roots, no OS network namespace",
+        "reports":reports,"failed":failed});
+    fs::write(
+        path.join(format!("{mode}.json")),
+        serde_json::to_vec_pretty(&report).unwrap(),
+    )
+    .map_err(|_| "write report")?;
+    println!(
+        "{} selected, {failed} failed. target/sim/{mode}.json\n{gaps}",
+        reports.len()
+    );
+    if failed != 0 {
+        return Err("offline verification failed".into());
+    }
+    Ok(())
+}
+fn main() -> std::process::ExitCode {
+    std::panic::set_hook(Box::new(|_| {
+        eprintln!("simulation aborted, details withheld")
+    }));
+    match suite(std::env::args().skip(1).collect()) {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}

@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Phases](../ROADMAP.md) · [Offline testing](14-offline-testing.md) · [Scenario recipes](../examples/offline-scenarios.md)
 
-**All numbers below are hypotheses or sample workloads. No Rust measurements exist.** “Zero cost” is a design constraint for avoiding unnecessary work. A permission check, a larger binary or an extra request has a cost. Measure each one. A faster run that skipped a required check or changed the answer is a failed comparison.
+**All numbers below are hypotheses or sample workloads. See [evidence](../evidence.md) for actual measurements.** “Zero cost” is a design constraint for avoiding unnecessary work. A permission check, a larger binary or an extra request has a cost. Measure each one. A faster run that skipped a required check or changed the answer is a failed comparison.
 
 ## P00 baseline
 

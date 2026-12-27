@@ -2,15 +2,15 @@
 
 [Roadmap](../ROADMAP.md) · [Acceptance cases](12-acceptance.md) · [First coding turn](../examples/first-turn.md) · [Scenario recipes](../examples/offline-scenarios.md)
 
-**Plan for P00–P20.** Build the runner in P01. The commands below describe the intended interface. There is no Cargo workspace or runnable simulator in this repository yet.
+**P01–P20.** Use the [workspace setup](../README.md#build-and-replay), then run the commands below. Selectors for cases or phases still on the roadmap fail until registered. Reports under `target/sim` include only implemented features. The release selector is an offline check.
 
 The required tests should work on a disconnected development machine with no provider credentials, CLI logins, installed agents or downloaded models. Keep the actual Rust logic under test. Substitute only the outside participant or the specific failure being investigated. A model that always replies “done” cannot demonstrate that an edit happened.
 
 ## One way to run the suite
 
-Propose a workspace-local Cargo alias named `sim` targeting a development-only Rust runner. The repo should document one setup step for a supported Rust toolchain, lockfile and cached or vendored dependencies. All invocations use locked offline dependency resolution after preparation. Missing dependencies produce a setup error with the missing package name. The runner never fetches them. Include all synthetic examples locally.
+Use the workspace-local Cargo alias named `sim` targeting a development-only Rust runner. The repo should document one setup step for a supported Rust toolchain, lockfile and cached or vendored dependencies. All invocations use locked offline dependency resolution after preparation. Missing dependencies produce a setup error with the missing package name. The runner never fetches them. Include all synthetic examples locally.
 
-| Proposed command | Use it for |
+| Command | Use it for |
 | --- | --- |
 | `cargo sim list` | Show available scenarios, phases, prerequisites, expected effects and coverage gaps without starting peers. |
 | `cargo sim quick` | Short development loop. Replay a successful turn, a refusal, cancellation, duplicate delivery and an outbound-data check as supporting phases land. |

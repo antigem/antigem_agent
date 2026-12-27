@@ -1,0 +1,11 @@
+[
+ {"id":"first-turn","phase":"P01","revision":1,"tags":["quick","A01"],"requires":[],"expect":[3,1,1,"Completed"]},
+ {"id":"refuse","phase":"P01","revision":1,"tags":["quick","A01"],"requires":["first-turn"],"expect":[3,1,0,"Completed"]},
+ {"id":"duplicate-send","phase":"P01","revision":1,"tags":["quick","A01"],"requires":["first-turn"],"expect":[3,1,1,"Completed"]},
+ {"id":"cancel-approval","phase":"P01","revision":1,"tags":["quick","A01"],"requires":["first-turn"],"expect":[2,1,0,"Cancelled"]},
+ {"id":"interruption","phase":"P01","revision":1,"tags":["quick","A01"],"requires":[],"expect":[1,0,0,"Interrupted"]},
+ {"id":"slow-consumer","phase":"P01","revision":1,"tags":["B01","A01"],"requires":["first-turn"],"expect":[3,1,1,"Completed"]},
+ {"id":"question","phase":"P01","revision":1,"tags":["A01"],"requires":[],"expect":[2,0,0,"Completed"]},
+ {"id":"peer-self-test","phase":"P01","revision":1,"tags":["A01"],"requires":["first-turn"],"expect":[2,1,1,"Mismatch"]},
+ {"id":"event-burst","phase":"P01","revision":1,"tags":["stress","B02"],"requires":["slow-consumer"],"expect":[1,0,0,"Completed"]}
+]

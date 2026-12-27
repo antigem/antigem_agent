@@ -1,0 +1,6 @@
+{
+  "binding":{"threadId":"thread-1","sessionId":"session-1","host":"local","workspace":"sample","provider":"replay","account":"offline","profile":"example","ownerGeneration":4},
+  "actor":"reader",
+  "command":{"schemaVersion":1,"clientRequestId":"submit-1","expectedOwnerGeneration":4,"threadId":"thread-1","sessionId":"session-1","kind":"send","payload":{"profileRevision":7,"text":"What is the example limit?"}},
+  "replies":[[{"text":"The limit is "},{"text":"3."},{"usage":{"input":6,"output":5}},"done"]]
+}

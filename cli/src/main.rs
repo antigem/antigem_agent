@@ -1,0 +1,104 @@
+use antigem_contract::*;
+use antigem_engine::*;
+use serde::Deserialize;
+use std::io::{self, Read, Write};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Recording {
+    binding: Binding,
+    actor: ActorId,
+    command: Command,
+    replies: Vec<Vec<Frame>>,
+    #[serde(default)]
+    stop_after: Option<usize>,
+}
+
+fn replay(input: Recording) -> Result<()> {
+    let mut session = Session::new(
+        Memory::new(input.binding.owner_generation, 4 << 20),
+        input.binding,
+        input.actor.clone(),
+        vec![],
+        32,
+    )?;
+    let mut clock = Clock::default();
+    let receipt = session.submit(&input.actor, &input.command, clock)?;
+    let mut remaining = input.replies.into_iter();
+    let mut count = 0;
+    loop {
+        if session.state() == State::Finished {
+            break;
+        }
+        if input.stop_after == Some(count) {
+            session.submit(
+                &input.actor,
+                &Command {
+                    action: Action::Stop {
+                        run_id: receipt.run_id.clone(),
+                    },
+                    client_request_id: RequestId::new("cli-stop")?,
+                    ..input.command.clone()
+                },
+                clock,
+            )?;
+            break;
+        }
+        if session.state() == State::Proposed {
+            session.review(&mut DenyAll, clock)?;
+            continue;
+        }
+        let request = session.request().ok_or(Error::Protocol)?.clone();
+        let Some(frames) = remaining.next() else {
+            session.fail(Error::Interrupted, clock)?;
+            break;
+        };
+        let id = session.dispatch(clock)?;
+        for frame in Replay::new(frames).start(&request, &id)? {
+            clock.advance(1);
+            session.receive(&id, frame, clock)?;
+            count += 1;
+            if input.stop_after == Some(count) {
+                break;
+            }
+        }
+        if session.state() == State::Streaming && input.stop_after != Some(count) {
+            session.receive(&id, Frame::Interrupted, clock)?;
+        }
+    }
+    let mut out = io::stdout().lock();
+    for event in session.store().events() {
+        serde_json::to_writer(&mut out, event).map_err(|_| Error::Unavailable)?;
+        writeln!(out).map_err(|_| Error::Unavailable)?;
+    }
+    Ok(())
+}
+
+fn run() -> Result<()> {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    match args.first().map(String::as_str) {
+        None | Some("--help" | "-h") => println!(
+            "AntiGem Agent\n  antigem replay < recording.json   Offline event replay, all effects disabled"
+        ),
+        Some("replay") if args.len() == 1 => {
+            eprintln!("Ready for offline replay");
+            let mut input = Vec::new();
+            io::stdin()
+                .take(MAX_MESSAGE as u64 + 1)
+                .read_to_end(&mut input)
+                .map_err(|_| Error::Unavailable)?;
+            replay(decode(&input)?)?;
+        }
+        _ => return Err(Error::InvalidMessage),
+    }
+    Ok(())
+}
+fn main() -> std::process::ExitCode {
+    match run() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("AntiGem: {e}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}

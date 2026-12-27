@@ -6,6 +6,21 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-001"></a>
+
+### RUN-001 · 2026-12-27 · P01 standalone exit
+
+**Passed offline** on Linux x86_64 with Rust 1.97.0, working tree for `P01: Build portable session contracts and deterministic offline replay`. The workspace now includes the v1 wire contract, serialized session engine, bounded in-memory history, replay CLI and separate development simulator.
+
+- `cargo fmt --all --check`, locked offline release build, workspace tests (5 passed and documentation targets passed), and workspace Clippy across all targets with warnings denied passed. An initially accepted extra command field now fails strict decoding. A single-element loop warning was corrected.
+- Fixture revision 1, seed 37. `cargo sim` passed 5/5, `cargo sim phase P01` 8/8 and `cargo sim release` 9/9 including stress. Missing case and unimplemented phase selectors returned failure. Reports and schedules regenerate under `target/sim`. No external transport or real spend. Temporary roots and synthetic services were used without an OS network namespace.
+- A01 in memory. First turn had 3 requests, 1 read and 1 approved synthetic edit. Refusal and cancellation made no change. A duplicate received the original volatile receipt, with one acceptance and one terminal outcome. Stale decisions, late completion and a deliberately wrong result ID were rejected. Every case compared two seeded runs. A slow reader recovered all events from one wakeup. The stress case replayed 8,192 text frames of 128 bytes with 8,199 events in total per run.
+- B01 start. `python3 sim/baseline.py` launched the 747,256-byte stripped release binary 11 times per variant, interleaved with warm filesystem caches. Median readiness for empty, complete and cancelled inputs was 568, 581 and 613 µs respectively (combined range 454–905 µs). One process per launch, one thread and no children at ready. CLI VmHWM at ready ranged 2,448–2,548 KiB. Full wait4 peaks of 13,868–13,996 KiB include the launcher's pre-exec footprint. Raw local samples in `target/b01.json`. Empty EOF was rejected and both replay outcomes were checked.
+
+**Limits** — P01 uses volatile receipts and simulated tools. Durable queue release, wire compatibility and device performance remain unverified.
+
+**Recovery** — Use the passive replay CLI. It cannot run a tool or contact a service.
+
 <a id="review-001"></a>
 
 ### REVIEW-001 · 2026-12-27 · P00 exit

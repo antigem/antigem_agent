@@ -2,7 +2,23 @@
 
 **[Current progress and next step](progress.md)** · [Phase checklists](ROADMAP.md) · [Evidence](evidence.md) · [AI handoff instructions](AGENTS.md) · [GPL-3.0-or-later](#license)
 
-A plan for a Rust coding agent that can run on its own, live inside AntiGem and work with other agents. **Design stage, 27 December 2026.** This repository contains plans and source research. There is no Cargo workspace, executable, installed plugin or working provider yet.
+A standalone Rust coding agent in development. See [progress](progress.md) for the implemented surface and [evidence](evidence.md) for the targets tested. Most of the design chapters describe future capabilities.
+
+## Build and replay
+
+Use stable Rust with edition 2024 support. The provisional minimum is 1.85.0. See the evidence log for tested toolchains.
+
+```sh
+cargo fetch --locked
+cargo build --release --locked --offline
+target/release/antigem replay < examples/replay.json
+cargo test --workspace --locked --offline
+cargo sim release
+```
+
+Replay accepts one bounded JSON recording on stdin and emits JSON events, one per line. Add `"stop_after": 1` at the top level to stop after the first frame. The replay command cannot contact a provider or execute a tool. Events include the supplied text. Use synthetic recordings only.
+
+The [offline suite](docs/14-offline-testing.md) requires no API tokens or vendor tools. `cargo sim list` shows implemented scenarios. The default CLI build excludes the simulator.
 
 ## Build the agent first
 
@@ -10,11 +26,9 @@ Start by proving one complete coding task. A user chooses a provider, opens a pr
 
 The same core should handle an Android chat on a 32-bit phone with no Linux environment, a desktop terminal session, or an agent started over ACP. The host determines available operations. Existing AntiGem integrations remain independent. A user can eventually ask Claude Code to delegate to Codex even when no Rust model session exists.
 
-**P00 is complete. [P01](ROADMAP.md#p01) is the next implementation phase.** Start with a desktop CLI and an offline replay. The [accepted design](DECISIONS.md#accepted-p00-decisions) covers all planned hosts, OpenAI-compatible Chat Completions first and Rust-owned SQLite. The default Coding profile permits ordinary reads inside approved project roots and asks before edits, commands and external transfers.
+The [accepted design](DECISIONS.md#accepted-p00-decisions) covers all planned hosts, OpenAI-compatible Chat Completions first and Rust-owned SQLite. The default Coding profile permits ordinary reads inside approved project roots and asks before edits, commands and external transfers.
 
 The [first coding turn](examples/first-turn.md) describes the target for the first milestone. The [rollout plan](ROADMAP.md) separates future capabilities from current implementation. The performance targets still need measurements.
-
-**No API token is needed for the planned automated suite.** Every phase has an offline check. P01 introduces a development-only runner, and each phase adds cases to the same suite. See [how to test a phase or reproduce a failure](docs/14-offline-testing.md) and [worked test scenarios](examples/offline-scenarios.md). The runner is planned and has no executable commands yet.
 
 ## Reading map
 

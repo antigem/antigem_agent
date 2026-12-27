@@ -86,13 +86,13 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P00**. Create the Cargo workspace only in this later coding phase. Start with contract, engine and CLI modules. Keep platform and provider crates optional.
 
-- [ ] **P01.1** Create the minimal Cargo workspace with `GPL-3.0-or-later` package metadata. Define typed IDs, stable wire enums, version negotiation, command receipts, cancellation and error categories. Include history paging, artifact references, child ownership and host capabilities as contracts.
-- [ ] **P01.2** Implement a serialized session loop, bounded event channel, synthetic clock, replay transport, in-memory store and deny-by-default tools. Make a fake question, approval and cancellation observable without UI.
-- [ ] **P01.3** Define the Android-compatible command envelopes now. No terminal state, Tokio handle or filesystem path crosses into the public contract.
+- [x] **P01.1** Create the minimal Cargo workspace with `GPL-3.0-or-later` package metadata. Define typed IDs, stable wire enums, version negotiation, command receipts, cancellation and error categories. Include history paging, artifact references, child ownership and host capabilities as contracts.
+- [x] **P01.2** Implement a serialized session loop, bounded event channel, synthetic clock, replay transport, in-memory store and deny-by-default tools. Make a fake question, approval and cancellation observable without UI.
+- [x] **P01.3** Define the Android-compatible command envelopes now. No terminal state, Tokio handle or filesystem path crosses into the public contract.
 
-- [ ] **P01.T · Offline check** — Build the test-only scenario runner. Exercise success, duplicate send, interruption and slow consumption in memory. Prove an unexpected request fails the case and the same seed reproduces the same event order.
+- [x] **P01.T · Offline check** — Build the test-only scenario runner. Exercise success, duplicate send, interruption and slow consumption in memory. Prove an unexpected request fails the case and the same seed reproduces the same event order.
 
-- [ ] **P01.E · Exit review** — Replay one completed and one interrupted turn. Duplicate commands return the same receipt. Order is stable with a slow consumer. Start A01 and B01. **Recovery**. Keep a deterministic replay-only binary until real dispatch is ready.
+- [x] **P01.E · Exit review** — Replay one completed and one interrupted turn. Duplicate commands return the same receipt. Order is stable with a slow consumer. Start A01 and B01. **Recovery**. Keep a deterministic replay-only binary until real dispatch is ready.
 
 <a id="p02"></a>
 
