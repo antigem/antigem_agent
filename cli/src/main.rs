@@ -4,6 +4,8 @@ mod code;
 mod database;
 #[cfg(feature = "network")]
 mod live;
+#[cfg(all(feature = "jobs", target_os = "linux"))]
+mod policy;
 mod profile;
 use antigem_contract::*;
 use antigem_engine::*;
@@ -95,8 +97,9 @@ fn run() -> Result<()> {
   antigem recovery PROFILE interactive|no_retries|slow_reasoning
   antigem preview PROFILE [ONE_REQUEST_RULE] < message.txt
   antigem decode PROFILE < response.sse
-  antigem code PROFILE ROOT [PRIVATE]   Linux, review each send and edit
-  antigem resume PRIVATE ID PROFILE ROOT
+  antigem code PROFILE ROOT [PRIVATE [POLICY]]   Linux, review each send and effect
+  antigem policy preset|capabilities|digest|check ...    Linux jobs build
+  antigem resume PRIVATE ID PROFILE ROOT [POLICY]
   antigem catalog search|info|models|profile|plugins|license|inspect|install|rollback ...
   antigem sessions PRIVATE list|inspect|history|event|export|fork|delete|resolve|collect|check ...
   antigem resources PRIVATE show|preset|set|reset ...
@@ -106,12 +109,14 @@ fn run() -> Result<()> {
         #[cfg(feature="network")]
         Some("chat") if (2..=3).contains(&args.len())=>live::chat(&args[1],args.get(2).map(String::as_str))?,
         #[cfg(all(feature="network",target_os="linux"))]
-        Some("code") if (3..=4).contains(&args.len())=>code::open(&args[1],&args[2],args.get(3).map(String::as_str))?,
+        Some("code") if (3..=5).contains(&args.len())=>code::open(&args[1],&args[2],args.get(3).map(String::as_str),args.get(4).map(String::as_str))?,
+        #[cfg(all(feature="jobs",target_os="linux"))]
+        Some("policy")=>policy::run(&args[1..])?,
         Some("catalog")=>catalog::run(&args[1..])?,
         Some("sessions")=>database::sessions(&args[1..])?,
         Some("resources")=>database::resources(&args[1..])?,
         #[cfg(all(feature="network",target_os="linux"))]
-        Some("resume") if args.len()==5=>code::resume(&args[1],&args[2],&args[3],&args[4])?,
+        Some("resume") if (5..=6).contains(&args.len())=>code::resume(&args[1],&args[2],&args[3],&args[4],args.get(5).map(String::as_str))?,
         Some("replay") if args.len() == 1 => {
             eprintln!("Ready for offline replay");
             let mut input = Vec::new();

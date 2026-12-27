@@ -1,0 +1,6 @@
+[
+ {"id":"recording-executor","phase":"P06","revision":1,"tags":["quick","A05","A06","A07","A17"],"requires":["file-boundaries","file-revoke"],"expect":{"deniedDispatches":0,"authorizedDispatches":1}},
+ {"id":"hook-policy","phase":"P06","revision":1,"tags":["A05","A06","A21"],"requires":["recording-executor","trace-retention"],"expect":{"rewrites":1}},
+ {"id":"job-lifetime","phase":"P06","revision":1,"tags":["A05","A07","A17","A21","B09"],"requires":["recording-executor","hook-policy","crash-after-write"],"expect":{"processes":9}},
+ {"id":"restore-checkpoint","phase":"P06","revision":1,"tags":["A06","A17"],"requires":["edit-journal","file-conflict"],"expect":{"writes":2}}
+]

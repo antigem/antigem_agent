@@ -25,5 +25,9 @@ name = "antigem"
 path = "src/main.rs"
 
 [features]
-default = ["network"]
+default = ["network","jobs"]
+jobs = ["network","antigem-native/jobs","dep:rustix"]
 network = ["dep:console", "dep:tokio", "dep:antigem-native"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1", features = ["process"], optional = true }

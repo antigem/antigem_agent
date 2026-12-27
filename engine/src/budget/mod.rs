@@ -21,6 +21,7 @@ pub enum Kind {
     Request,
     Stream,
     Tool,
+    Job,
     Artifact,
     Child,
     Media,
@@ -122,6 +123,7 @@ impl State {
         match k {
             Kind::Control => p.control_reserve_mib * MIB,
             Kind::Sqlite => (p.sqlite.cache_total_mib + p.sqlite.mapped_mib) * MIB,
+            Kind::Job => p.tools.job_buffers_mib * MIB,
             Kind::Inactive => p.inactive_total_mib * MIB,
             _ => (p.budget_mib - p.control_reserve_mib) * MIB,
         }

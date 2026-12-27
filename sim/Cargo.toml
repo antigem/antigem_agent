@@ -12,7 +12,7 @@ workspace = true
 [dependencies]
 antigem-store.workspace = true
 antigem-providers.workspace = true
-antigem-native = { workspace = true, features = ["http-client"] }
+antigem-native = { workspace = true, features = ["http-client","jobs"] }
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true

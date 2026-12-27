@@ -2,6 +2,8 @@
 
 [Overview](../README.md) · [Tools](05-tools.md) · [Examples](../examples/walkthroughs.md)
 
+[Linux implementation and controls](policy-guide.md) · [Sample policy](../examples/policy.json)
+
 ## Threats and guarantees
 
 A model can make mistakes. A repository, skill, web page, MCP result, memory or child message can contain hostile instructions. A legitimate command can be unsafe with an empty variable or the wrong working directory. A terminal, plugin, upload or trace can leak data even if the model never asks for a password. Keep policy enforcement independent of prompt text.

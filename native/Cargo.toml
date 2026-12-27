@@ -28,10 +28,11 @@ http-body-util = { version = "0.1", optional = true }
 hyper-util = { version = "0.1", features = ["tokio"], optional = true }
 
 [features]
+jobs = []
 http-client = ["dep:flate2","dep:ring","dep:httpdate","dep:tokio","dep:tokio-rustls","dep:webpki-roots","dep:hyper","dep:http-body-util","dep:hyper-util"]
 
 [target.'cfg(target_os = "linux")'.dependencies]
-rustix = { version = "1", features = ["fs","process"] }
+rustix = { version = "1", features = ["fs","process","event"] }
 sha2 = "0.10"
 getrandom = "0.3"
 globset = "0.4"

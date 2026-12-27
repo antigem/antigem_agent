@@ -329,6 +329,14 @@ pub enum Data {
         input: u64,
         output: u64,
     },
+    PolicyChecked {
+        revision: u64,
+        decision: String,
+        rules: Vec<RequestId>,
+        hooks: Vec<RequestId>,
+        changed: bool,
+        reason: String,
+    },
     CallProposed {
         name: String,
     },

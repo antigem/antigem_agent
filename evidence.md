@@ -6,6 +6,27 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-006"></a>
+
+### RUN-006 · 2026-12-27 · P06 standalone exit
+
+**Passed offline** on Linux x86_64 with Rust 1.97.0, working tree for `P06: Enforce hook policy and supervise approved Linux jobs`. Added an [owner policy](docs/policy-guide.md), dry runs, exact approval and rewrite checks, scoped job control, Git argument validation, workspace locks, private exit receipts and revision-checked checkpoint restoration.
+
+- Offline release build, 33 workspace tests, documentation tests, the job-disabled CLI configuration, formatting, all-target Clippy and Rustdoc passed. Seed 37 optimized runs passed 20/20 in P06, 44/44 in all and 47/47 with stress. All cases cleaned up and reported zero external service attempts. Signed-in providers and third-party agents were never used.
+- A05–A07 and A17. [RUN-006A](#run-006a) records the pre-launch decision tests. Ten additional policy CLI previews confirmed zero dispatches. `python3 sim/jobs.py` matched the reviewed rewrite to the actual helper, checked the durable receipt and verified a replacement executable with an identical digest but another inode could not run. Typed Git argv tests rejected unsupported operations and paths. Denying restore preserved the current file. A separately approved restore retained a later manual edit. A stale revision was blocked.
+- A21 and B09. Nine supervised helper starts returned to the initial 4 descriptors and 1 thread, covering cancellation, timeout, bounded overflow and repeated releases. Replay of a missing finish receipt returned Unknown. Another actor could neither read nor cancel. The terminal, split-credential, hook and export checks passed. The long-history rerun peaked at 9,260 KiB with settled medians of 8,964/8,904/9,036 KiB.
+- All six Android probes linked after limiting a Linux-only helper to its target. The lean/portable executable sizes were 3,470,268/4,883,052 bytes on ARMv7, 4,512,208/6,721,720 bytes on ARM64 and 4,790,968/7,262,120 bytes on x86_64. All measured ELF LOAD segments had 16 KiB alignment.
+
+**Limits** — Linux direct execution was exercised only with the harness-owned helper. Real Git, sandbox enforcement and physical Android remain unverified. A trusted executable can access the account outside mediated checks. Raw shell syntax, PTYs, external hooks and independent network tools remain unavailable on this host.
+
+**Recovery** — Omit the policy or build without jobs. Retain journals and inspect uncertain exits before doing more work.
+
+<a id="run-006a"></a>
+
+### RUN-006A · 2026-12-27 · P06 interim safety checks
+
+Before any production program-launch implementation, the two Rust simulator cases `recording-executor` and `hook-policy` passed with zero launches. Malformed or denied operations never reached the recorder. Exactly one approved synthetic operation did. The trusted process path then passed nine harness-owned launches in `job-lifetime`, including timeout, cancellation, output overflow, owner isolation, a lost receipt, and writer exclusion. Ten separate release-binary runs (seeds 41 through 50) repeated 90 launches with unchanged descriptor and thread counts and median case time 300,350.5 µs. No real shell, local repository Git action, third-party agent, network hook or external provider was exercised by the job tests. The capability probe checked prerequisites only.
+
 <a id="run-005"></a>
 
 ### RUN-005 · 2026-12-27 · P05 standalone exit

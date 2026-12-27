@@ -41,7 +41,7 @@ The [first coding turn](examples/first-turn.md) describes the target for the fir
 | Cover OpenCode’s catalog, custom gateways, streams and usage | [Provider guide](docs/provider-guide.md) · [03 · Providers](docs/03-providers.md) · [338-ID planning ledger](research/providers.md) |
 | Change MCP servers in an active conversation | [04 · Live tools and cache reuse](docs/04-mcp-cache.md) |
 | Built-ins, images, workflows and Rhai | [05 · Tool runtime](docs/05-tools.md) |
-| Block dangerous commands, redact secrets, configure hooks | [06 · Permissions, hooks and privacy](docs/06-safety.md) |
+| Block dangerous commands, redact secrets, configure hooks | [Linux policy guide](docs/policy-guide.md) · [06 · Permissions, hooks and privacy](docs/06-safety.md) |
 | Model-written memory, context compaction and ephemeral side questions | [07 · Memory and /btw](docs/07-memory.md) |
 | Choose every child model, delegate, switch and return | [08 · Orchestration](docs/08-agents.md) |
 | Paste a GitHub URL or install command, select plugin components | [09 · Skills and plugins](docs/09-extensions.md) |

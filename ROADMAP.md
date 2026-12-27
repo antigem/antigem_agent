@@ -161,13 +161,13 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P04**. Implement [policy composition](docs/06-safety.md).
 
-- [ ] **P06.1** Add the permission simulator, declarative hooks, argument rewrites, approval expiry and audit trail. Test all failures with a fake executor before any production shell support.
-- [ ] **P06.2** Introduce direct executable operations, environment grants, job supervision and explicit sandbox capability detection on the selected host. Gate shell syntax, external hooks, network tools and PTYs separately.
-- [ ] **P06.3** Add guarded Git actions, workspace conflicts, checkpoints, scoped output retrieval and independently cancellable jobs. Keep a usable native-only tool set.
+- [x] **P06.1** Add the permission simulator, declarative hooks, argument rewrites, approval expiry and audit trail. Test all failures with a fake executor before any production shell support.
+- [x] **P06.2** Introduce direct executable operations, environment grants, job supervision and explicit sandbox capability detection on the selected host. Gate shell syntax, external hooks, network tools and PTYs separately.
+- [x] **P06.3** Add guarded Git actions, workspace conflicts, checkpoints, scoped output retrieval and independently cancellable jobs. Keep a usable native-only tool set.
 
-- [ ] **P06.T · Offline check** — Send dangerous and rewritten inputs to a recording executor. Require zero dispatches for denied actions. Exercise a benign harness-owned job for cancellation and capture. Check synthetic secrets split across chunks, previews, logs and exports.
+- [x] **P06.T · Offline check** — Send dangerous and rewritten inputs to a recording executor. Require zero dispatches for denied actions. Exercise a benign harness-owned job for cancellation and capture. Check synthetic secrets split across chunks, previews, logs and exports.
 
-- [ ] **P06.E · Exit review** — A05–A07, A17, A21 and B09. Unknown effects cannot bypass review through an allowed prefix or hook. **Recovery**. Disable opaque execution and keep direct workspace tools.
+- [x] **P06.E · Exit review** — A05–A07, A17, A21 and B09. Unknown effects cannot bypass review through an allowed prefix or hook. **Recovery**. Disable opaque execution and keep direct workspace tools.
 
 <a id="p07"></a>
 

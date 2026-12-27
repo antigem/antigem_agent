@@ -120,6 +120,8 @@ pub struct Intent {
     pub path: String,
     pub revision: String,
     pub before: String,
+    #[serde(default)]
+    pub after: Option<String>,
     pub after_hash: String,
     pub mode: u32,
     pub diff: String,
@@ -193,7 +195,7 @@ impl Journal {
         }
         Ok(())
     }
-    fn save(&self, name: &str, value: &impl Serialize) -> Result<()> {
+    pub(super) fn save(&self, name: &str, value: &impl Serialize) -> Result<()> {
         self.verify()?;
         let temp = format!("{name}.tmp");
         let mut file = create(&self.dir, &temp)?;
@@ -233,6 +235,7 @@ impl Journal {
         if !permit.approved(clock()) {
             return Err(Error::Expired);
         }
+        let _lock = root.lock(true)?;
         let snap = root.read(&edit.path)?;
         if snap.revision != edit.revision {
             return Err(Error::RevisionConflict);
@@ -268,6 +271,7 @@ impl Journal {
             path: edit.path.clone(),
             revision: edit.revision.clone(),
             before: snap.text,
+            after: Some(edit.after.clone()),
             after_hash: bytes_hash(&edit.after),
             mode,
             diff: edit.diff.clone(),
@@ -350,6 +354,61 @@ impl Journal {
         let _ = fs::unlinkat(&self.dir, &stage, AtFlags::empty());
         let _ = sync(&self.dir);
         result
+    }
+}
+
+impl Edit {
+    /// Reverse only the originally changed range. If later edits moved it,
+    /// require a single exact post-image match including its line boundaries.
+    pub fn restore(root: &Root, intent: &Intent, revision: &str) -> Result<Self> {
+        let current = root.read(&intent.path)?;
+        if revision != current.revision {
+            return Err(Error::RevisionConflict);
+        }
+        let after = if bytes_hash(&current.text) == intent.after_hash {
+            intent.before.clone()
+        } else {
+            let applied = intent.after.as_ref().ok_or(Error::RevisionConflict)?;
+            if bytes_hash(applied) != intent.after_hash {
+                return Err(Error::RevisionConflict);
+            }
+            let start = intent
+                .before
+                .split_inclusive('\n')
+                .zip(applied.split_inclusive('\n'))
+                .take_while(|(a, b)| a == b)
+                .map(|(line, _)| line.len())
+                .sum::<usize>();
+            let before = &intent.before[start..];
+            let applied = &applied[start..];
+            let tail = before
+                .split_inclusive('\n')
+                .rev()
+                .zip(applied.split_inclusive('\n').rev())
+                .take_while(|(a, b)| a == b)
+                .map(|(s, _)| s.len())
+                .sum::<usize>();
+            let new = &applied[..applied.len() - tail];
+            let old = &before[..before.len() - tail];
+            if new.is_empty() {
+                return Err(Error::RevisionConflict);
+            }
+            let location = current.text.find(new).ok_or(Error::RevisionConflict)?;
+            if (location > 0 && !current.text[..location].ends_with('\n'))
+                || (!new.ends_with('\n') && location + new.len() != current.text.len())
+            {
+                return Err(Error::RevisionConflict);
+            }
+            return Self::prepare(root, &intent.path, revision, new, old);
+        };
+        root.inspect(&after)?;
+        let preview = diff(&intent.path, &current.text, &after)?;
+        Ok(Self {
+            path: intent.path.clone(),
+            revision: revision.into(),
+            after,
+            diff: preview,
+        })
     }
 }
 

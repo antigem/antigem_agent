@@ -225,6 +225,30 @@ impl Root {
             private,
         })
     }
+    pub fn protect(&mut self, names: &[String]) -> Result<()> {
+        if self.private.len() + names.len() > 128
+            || names
+                .iter()
+                .any(|p| p.is_empty() || p.split('/').any(|v| matches!(v, "" | "." | "..")))
+        {
+            return Err(Error::InvalidMessage);
+        }
+        self.private.extend_from_slice(names);
+        Ok(())
+    }
+    pub fn lock(&self, exclusive: bool) -> Result<File> {
+        let lock = open(&self.dir, ".", O::DIRECTORY | O::RDONLY)?;
+        fs::flock(
+            &lock,
+            if exclusive {
+                fs::FlockOperation::NonBlockingLockExclusive
+            } else {
+                fs::FlockOperation::NonBlockingLockShared
+            },
+        )
+        .map_err(|_| Error::Busy)?;
+        Ok(lock)
+    }
     pub fn recheck(&self) -> Result<()> {
         if root_id(&directory(&self.path)?)? != self.identity {
             return Err(Error::RevisionConflict);

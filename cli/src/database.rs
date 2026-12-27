@@ -113,6 +113,13 @@ pub fn sessions(args: &[String]) -> Result<()> {
             print_json(&attach(id)?.traces(after.parse().map_err(|_| Error::InvalidMessage)?)?)
         }
         [op, id] if op == "purge-traces" => print_json(&attach(id)?.purge_traces()?),
+        #[cfg(all(feature = "jobs", target_os = "linux"))]
+        [op, id, job] if op == "job" => print_json(&antigem_native::workspace::job_receipt(
+            Path::new(path),
+            &actor,
+            attach(id)?.binding(),
+            &RequestId::new(job)?,
+        )?),
         [op, id] if op == "export" => attach(id)?.export(io::stdout().lock()),
         [op, id] if op == "fork" => print_json(
             &attach(id)?

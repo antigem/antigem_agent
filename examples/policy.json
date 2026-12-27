@@ -1,0 +1,16 @@
+{
+  "revision": 1,
+  "mode": "ask",
+  "approval_ms": 30000,
+  "private_paths": ["scratch/restricted"],
+  "rules": [
+    {"id": "review-logs", "when": {"tool": "read_file", "path_prefix": "logs"}, "decision": "ask"},
+    {"id": "protect-generated", "when": {"tool": "apply_patch", "path_prefix": "generated"}, "decision": "deny"}
+  ],
+  "hooks": [
+    {"id": "short-search", "event": "pre_tool", "priority": 10,
+     "when": {"tool": "search"}, "action": {"kind": "replace", "field": "limit", "value": 5}},
+    {"id": "remove-example", "event": "post_tool", "priority": 20,
+     "when": {"tool": "read_file"}, "action": {"kind": "redact", "literal": "sample-sensitive-value"}}
+  ]
+}

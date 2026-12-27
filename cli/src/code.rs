@@ -5,10 +5,7 @@ use crate::{
 };
 use antigem_contract::*;
 use antigem_engine::*;
-use antigem_native::{
-    http::*,
-    workspace::{Workspace, schemas},
-};
+use antigem_native::{http::*, policy::Trigger, workspace::Workspace};
 use antigem_providers::{plan::*, privacy::Privacy};
 use antigem_store::{Phase, SqlStore, random_id};
 use std::{
@@ -45,7 +42,39 @@ impl Input {
         eprintln!("Use /resources to inspect memory and /reload to apply saved host limits.");
         Self { rx, cancel, db }
     }
-    fn control(&self, value: &str) -> Result<bool> {
+    fn control(&self, value: &str, workspace: &Workspace) -> Result<bool> {
+        #[cfg(not(feature = "jobs"))]
+        let _ = workspace;
+        #[cfg(feature = "jobs")]
+        {
+            let who = workspace.principal();
+            match value
+                .split_ascii_whitespace()
+                .collect::<Vec<_>>()
+                .as_slice()
+            {
+                ["/jobs"] => {
+                    print_json(&workspace.jobs().list(&who))?;
+                    return Ok(true);
+                }
+                ["/stop-job", id] => {
+                    workspace.jobs().cancel(&who, &RequestId::new(*id)?)?;
+                    eprintln!("Stop requested");
+                    return Ok(true);
+                }
+                ["/output", id, offset] => {
+                    let offset = offset.parse().map_err(|_| Error::InvalidMessage)?;
+                    print_json(&workspace.jobs().output(
+                        &who,
+                        &RequestId::new(*id)?,
+                        offset,
+                        8192,
+                    )?)?;
+                    return Ok(true);
+                }
+                _ => {}
+            }
+        }
         let pool = budget::Budget::process();
         match value {
             "/resources" => {}
@@ -67,12 +96,17 @@ impl Input {
         );
         Ok(true)
     }
-    async fn prompt(&mut self, prompt: &str) -> Result<String> {
+    async fn prompt(&mut self, prompt: &str, workspace: &Workspace) -> Result<String> {
         eprintln!("{prompt}");
         let value = loop {
             let text = self.rx.recv().await.ok_or(Error::Cancelled)?;
-            if !self.control(&text)? {
-                break text;
+            match self.control(&text, workspace) {
+                Ok(true) => continue,
+                Ok(false) => break text,
+                Err(e) => {
+                    eprintln!("Control unavailable {e}");
+                    continue;
+                }
             }
         };
         if self.cancel.load(Ordering::Acquire) {
@@ -86,6 +120,7 @@ impl Input {
         auth: Authorized,
         session: &mut Session<S>,
         privacy: &Privacy,
+        workspace: &Workspace,
     ) -> Result<Outcome> {
         if self.cancel.load(Ordering::Acquire) {
             return Err(Error::Cancelled);
@@ -133,7 +168,7 @@ impl Input {
                 }
                 text=self.rx.recv(),if !stopping=>{
                     if let Some(value)=text.as_deref(){
-                        match self.control(value){Ok(true)=>continue,Err(e)=>{eprintln!("Settings unavailable {e}");continue},_=>{}}
+                        match self.control(value,workspace){Ok(true)=>continue,Err(e)=>{eprintln!("Settings unavailable {e}");continue},_=>{}}
                     }
                     let command=match text.as_deref(){
                         None=>{stopping=true;Control::Cancel}
@@ -148,15 +183,21 @@ impl Input {
         }
     }
 }
-pub fn open(path: &str, root: &str, private: Option<&str>) -> Result<()> {
-    launch(path, root, private, None)
+pub fn open(path: &str, root: &str, private: Option<&str>, policy: Option<&str>) -> Result<()> {
+    launch(path, root, private, None, policy)
 }
-pub fn resume(private: &str, id: &str, path: &str, root: &str) -> Result<()> {
+pub fn resume(private: &str, id: &str, path: &str, root: &str, policy: Option<&str>) -> Result<()> {
     let store =
         crate::database::open(private)?.attach(&ActorId::new("operator")?, &SessionId::new(id)?)?;
-    launch(path, root, Some(private), Some(store))
+    launch(path, root, Some(private), Some(store), policy)
 }
-fn launch(path: &str, root: &str, private: Option<&str>, existing: Option<SqlStore>) -> Result<()> {
+fn launch(
+    path: &str,
+    root: &str,
+    private: Option<&str>,
+    existing: Option<SqlStore>,
+    policy: Option<&str>,
+) -> Result<()> {
     let mut profile = load(path)?;
     if profile.preset == Preset::Blank || !profile.route.dialect.caps().tools {
         return Err(Error::Denied);
@@ -210,6 +251,20 @@ fn launch(path: &str, root: &str, private: Option<&str>, existing: Option<SqlSto
         privacy.clone(),
         vec![],
     )?;
+    #[cfg(feature = "jobs")]
+    let mut ws = ws;
+    if let Some(policy) = policy {
+        #[cfg(feature = "jobs")]
+        ws.configure(crate::policy::load(
+            Path::new(policy),
+            Some(Path::new(root)),
+        )?)?;
+        #[cfg(not(feature = "jobs"))]
+        {
+            let _ = policy;
+            return Err(Error::Unsupported);
+        }
+    }
     eprintln!(
         "Root {:?}, workspace {}. Writes {}. Each request requires approval.",
         root,
@@ -232,7 +287,7 @@ fn launch(path: &str, root: &str, private: Option<&str>, existing: Option<SqlSto
             store
         };
         eprintln!("Session {}", store.id());
-        let session = store.engine(schemas(ws.can_edit()).into_keys().collect(), 16)?;
+        let session = store.engine(ws.registry().into_keys().collect(), 16)?;
         if session.cursor() > 0 && session.state() != State::Ready {
             let window = store.window(antigem_store::Direction::Before, None, 12)?;
             eprintln!("Recent history on this host");
@@ -288,7 +343,7 @@ fn launch(path: &str, root: &str, private: Option<&str>, existing: Option<SqlSto
         Memory::new(1, 32 << 20),
         ws.binding().clone(),
         actor.clone(),
-        schemas(ws.can_edit()).into_keys().collect(),
+        ws.registry().into_keys().collect(),
         16,
     )?;
     let mut host = Host {
@@ -340,6 +395,27 @@ impl<S: SessionStore> Host<S> {
             .ok_or(Error::CursorGap)
     }
     async fn turn(&mut self) -> Result<()> {
+        let result = self.active_turn().await;
+        #[cfg(feature = "jobs")]
+        for job in self.ws.shutdown_jobs() {
+            eprintln!(
+                "Job {} {:?}, exit {:?}",
+                job.id.as_str(),
+                job.state,
+                job.code
+            );
+        }
+        let event = if result == Err(Error::Cancelled) {
+            Trigger::Cancel
+        } else {
+            Trigger::Finish
+        };
+        if let Err(e) = self.ws.filter(event, "") {
+            eprintln!("Final hook failed {e}");
+        }
+        result
+    }
+    async fn active_turn(&mut self) -> Result<()> {
         if self.session.state() == State::Ready {
             if self.profile.route.dialect.caps().continuation
                 && self.session.request().is_some_and(|r| !r.pairs.is_empty())
@@ -356,7 +432,7 @@ impl<S: SessionStore> Host<S> {
             let mut input = Input::new(self.ws.cancel_handle(), self.db.clone());
             return self.drive(&mut input, &run).await;
         }
-        let text = line("Message")?;
+        let text = self.ws.filter(Trigger::Submit, &line("Message")?)?;
         let receipt = self.submit(Action::Send {
             profile_revision: self.profile.revision,
             text: self.privacy.clean(&text),
@@ -377,7 +453,18 @@ impl<S: SessionStore> Host<S> {
         result
     }
     async fn drive(&mut self, input: &mut Input, run: &RunId) -> Result<()> {
-        let registry = schemas(self.ws.can_edit());
+        let registry = self.ws.registry();
+        let addition = self.ws.filter(Trigger::Prepare, "")?;
+        if !addition.trim().is_empty() {
+            self.profile.sources.push(Source {
+                id: "approved-hook".into(),
+                kind: SourceKind::Guidance,
+                enabled: true,
+                required: true,
+                revision: 1,
+                text: Some(addition),
+            });
+        }
         let mut continuation = antigem_providers::wire::Continuation::default();
         loop {
             if input.cancel.load(Ordering::Acquire) {
@@ -410,12 +497,18 @@ impl<S: SessionStore> Host<S> {
                         plan.payload().copy(std::io::stdout().lock())?;
                         println!();
                     }
-                    if input.prompt("Review the destination and entire payload. Type send to authorize this transfer and its unknown cost. Anything else stops.").await?!="send"{return Err(Error::Cancelled)}
+                    if input.prompt("Review the destination and entire payload. Type send to authorize this transfer and its unknown cost. Anything else stops.",&self.ws).await?!="send"{return Err(Error::Cancelled)}
                     self.ws.validate_disclosure(request)?;
                     let auth =
                         plan.authorize(self.session.binding().owner_generation, self.client.now())?;
                     let outcome = input
-                        .send(&self.client, auth, &mut self.session, &self.privacy)
+                        .send(
+                            &self.client,
+                            auth,
+                            &mut self.session,
+                            &self.privacy,
+                            &self.ws,
+                        )
                         .await?;
                     if let Some(cost) = outcome.cost_micros {
                         eprintln!("Estimated charge in millionths of profile currency: {cost}");
@@ -453,22 +546,24 @@ impl<S: SessionStore> Host<S> {
                             ..
                         } => {
                             eprintln!(
-                                "Patch on {} for {}. Expires at Unix ms {expires_ms}.\n{}",
+                                "Action on {} for {}. Expires at Unix ms {expires_ms}.\n{}",
                                 host.as_str(),
                                 actor.as_str(),
                                 preview.replace("\r\n", "\\r\n")
                             );
                             (
-                                "Enter approve to apply only this diff, deny to reject, or stop.",
+                                "Enter approve to authorize exactly this action, deny to reject, or stop.",
                                 true,
                             )
                         }
                         _ => return Err(Error::Protocol),
                     };
-                    let answer =
-                        tokio::time::timeout(Duration::from_secs(60), input.prompt(prompt))
-                            .await
-                            .map_err(|_| Error::Expired)??;
+                    let answer = tokio::time::timeout(
+                        Duration::from_millis(self.ws.approval_ms()),
+                        input.prompt(prompt, &self.ws),
+                    )
+                    .await
+                    .map_err(|_| Error::Expired)??;
                     let action = if edit {
                         Action::Decide {
                             run_id: run.clone(),

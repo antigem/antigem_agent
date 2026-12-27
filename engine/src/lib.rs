@@ -97,6 +97,16 @@ pub enum Review {
     Confirm(String),
 }
 pub trait Tools {
+    fn review_at(&mut self, call: &Call, _now: Clock) -> Review {
+        self.review(call)
+    }
+    fn audit(&self) -> Option<Data> {
+        None
+    }
+    fn approval_ms(&self) -> u64 {
+        60000
+    }
+
     fn review(&mut self, call: &Call) -> Review;
 }
 pub struct DenyAll;
@@ -712,13 +722,18 @@ impl<S: SessionStore> Session<S> {
             name: c.name.clone(),
         }];
         let review = if self.tools.contains(&c.name) {
-            tools.review(c)
+            let review = tools.review_at(c, now);
+            if let Some(data @ Data::PolicyChecked { .. }) = tools.audit() {
+                batch.push(data)
+            }
+            review
         } else {
             Review::Deny
         };
         let decision_id = DecisionId::new(self.next_id("decision"))?;
-        r.deadline = now.monotonic_ms.saturating_add(60_000);
-        let expires_ms = now.unix_ms.saturating_add(60_000);
+        let timeout = tools.approval_ms().clamp(1, 60000);
+        r.deadline = now.monotonic_ms.saturating_add(timeout);
+        let expires_ms = now.unix_ms.saturating_add(timeout);
         match review {
             Review::Deny => r.result(&mut batch, Status::Blocked, "blocked".into())?,
             Review::Read => r.state = State::Authorized,

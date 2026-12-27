@@ -1,5 +1,10 @@
 //! Linux workspace capability. Paths here are untrusted relative tool inputs.
 //! Only an authenticated host supplies the root and the separate private store.
+#[cfg(feature = "jobs")]
+mod command;
+use crate::policy::{Decision, Gate, Policy, Principal, Proposal, Trigger};
+#[cfg(feature = "jobs")]
+pub use command::job_receipt;
 mod edit;
 mod root;
 use antigem_contract::*;
@@ -8,6 +13,7 @@ use antigem_providers::privacy::Privacy;
 pub use edit::{Applied, Boundary, Intent, private_dir};
 use edit::{Edit, Journal};
 use root::Root;
+pub(crate) use root::check_path;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -101,7 +107,18 @@ pub fn schemas(write: bool) -> BTreeMap<String, Value> {
     }
     map
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RestoreArgs {
+    checkpoint: ArtifactId,
+    revision: String,
+}
 enum Task {
+    #[cfg(feature = "jobs")]
+    Launch(Box<crate::jobs::Launch>),
+    #[cfg(feature = "jobs")]
+    Job(crate::jobs::JobArgs),
+
     Read(ReadArgs),
     Search(SearchArgs),
     List(ListArgs),
@@ -111,8 +128,13 @@ pub struct Workspace {
     root: Root,
     binding: Binding,
     actor: ActorId,
-    journal: Option<Journal>,
-    pending: Option<(Call, Task)>,
+    journal: Option<Arc<Journal>>,
+    pending: Option<(Proposal, Task)>,
+    gate: Gate,
+    #[cfg(feature = "jobs")]
+    jobs: crate::jobs::Supervisor,
+    #[cfg(feature = "jobs")]
+    exclusive: bool,
     read: BTreeMap<String, String>,
     proposals: BTreeSet<(String, String, String)>,
     cancel: Arc<AtomicBool>,
@@ -132,20 +154,66 @@ impl Workspace {
         privacy: Privacy,
         protected: Vec<String>,
     ) -> Result<Self> {
+        let gate = Gate::new(Policy::default(), privacy.clone(), Default::default())?;
         let root = Root::bind(path, privacy, protected)?;
         binding.workspace = WorkspaceId::new(root.identity.clone())?;
-        let journal = private.map(|p| Journal::open(p, &root)).transpose()?;
+        let journal = private
+            .map(|p| Journal::open(p, &root).map(Arc::new))
+            .transpose()?;
         Ok(Self {
             root,
             binding,
             actor,
             journal,
             pending: None,
+            gate,
+            #[cfg(feature = "jobs")]
+            jobs: Default::default(),
+            #[cfg(feature = "jobs")]
+            exclusive: false,
             read: BTreeMap::new(),
             proposals: BTreeSet::new(),
             cancel: Arc::default(),
             write_revoked: false,
         })
+    }
+    pub fn configure(&mut self, policy: Policy) -> Result<()> {
+        #[cfg(feature = "jobs")]
+        let caps = if !policy.programs.is_empty() || policy.git.is_some() {
+            command::available()
+        } else {
+            Default::default()
+        };
+        #[cfg(not(feature = "jobs"))]
+        let caps = Default::default();
+        let next = Gate::new(policy.clone(), self.root.privacy.clone(), caps)?;
+        self.root.protect(&policy.private_paths)?;
+        if policy.mode == crate::policy::Mode::ReadOnly {
+            self.revoke_writes()
+        }
+        self.gate = next;
+        self.pending = None;
+        Ok(())
+    }
+    pub fn principal(&self) -> Principal {
+        Principal::local(self.actor.clone(), self.binding.clone())
+    }
+    pub fn registry(&self) -> BTreeMap<String, Value> {
+        let mut map = schemas(self.can_edit());
+        if self.can_edit() {
+            map.insert("restore_checkpoint".into(),json!({"name":"restore_checkpoint","description":"Propose restoring one journaled change against a fresh read revision.","parameters":{"type":"object","required":["checkpoint","revision"],"additionalProperties":false,"properties":{"checkpoint":{"type":"string"},"revision":{"type":"string"}}}}));
+            #[cfg(feature = "jobs")]
+            command::add_tools(&mut map, self.gate.policy());
+        }
+        map
+    }
+    pub fn filter(&self, event: Trigger, text: &str) -> Result<String> {
+        let call = Call {
+            id: CallId::new("lifecycle")?,
+            name: "session".into(),
+            arguments: json!({}),
+        };
+        self.gate.filter(event, &self.principal(), &call, text)
     }
     pub fn binding(&self) -> &Binding {
         &self.binding
@@ -172,9 +240,12 @@ impl Workspace {
     pub fn checkpoint(&self, id: &ArtifactId) -> Result<(Intent, Applied)> {
         let journal = self.journal.as_ref().ok_or(Error::Unavailable)?;
         let intent = journal.intent(id)?;
-        if intent.root != self.root.identity
+        let mut current = self.binding.clone();
+        current.owner_generation = intent.binding.owner_generation;
+        if intent.binding.owner_generation > self.binding.owner_generation
+            || intent.root != self.root.identity
             || intent.actor != self.actor
-            || intent.binding != self.binding
+            || intent.binding != current
         {
             return Err(Error::Denied);
         }
@@ -184,7 +255,15 @@ impl Workspace {
         }
         Ok((intent, receipt))
     }
-    fn prepare(&mut self, call: &Call) -> Result<Review> {
+    fn prepare(&mut self, original: &Call, now: Clock) -> Result<Review> {
+        let start = std::time::Instant::now();
+        let proposal = self
+            .gate
+            .review_until(&self.principal(), original, now.unix_ms, || {
+                now.unix_ms
+                    .saturating_add(start.elapsed().as_millis() as u64)
+            })?;
+        let call = proposal.call();
         self.pending = None;
         if self.cancel.load(Ordering::Relaxed) {
             return Err(Error::Cancelled);
@@ -221,6 +300,27 @@ impl Workspace {
             "list_files" => {
                 Task::List(serde_json::from_value(args).map_err(|_| Error::InvalidMessage)?)
             }
+            #[cfg(feature = "jobs")]
+            "run_process" | "git" => Task::Launch(Box::new(self.propose_job(call)?)),
+            #[cfg(feature = "jobs")]
+            "job_status" | "read_output" | "stop_job" => {
+                let job: crate::jobs::JobArgs =
+                    serde_json::from_value(args).map_err(|_| Error::InvalidMessage)?;
+                if call.name != "read_output" && (job.offset.is_some() || job.limit.is_some()) {
+                    return Err(Error::InvalidMessage);
+                }
+                self.jobs.status(&self.principal(), &job.id)?;
+                Task::Job(job)
+            }
+            "restore_checkpoint" if self.can_edit() => {
+                let a: RestoreArgs =
+                    serde_json::from_value(args).map_err(|_| Error::InvalidMessage)?;
+                let (intent, _) = self.checkpoint(&a.checkpoint)?;
+                if self.read.get(&intent.path) != Some(&a.revision) {
+                    return Err(Error::RevisionConflict);
+                }
+                Task::Patch(Edit::restore(&self.root, &intent, &a.revision)?)
+            }
             "apply_patch" if self.can_edit() => {
                 let a: PatchArgs =
                     serde_json::from_value(args).map_err(|_| Error::InvalidMessage)?;
@@ -238,11 +338,25 @@ impl Workspace {
             }
             _ => return Err(Error::Denied),
         };
+        #[cfg(feature = "jobs")]
+        if matches!(task, Task::Patch(_)) && self.jobs.active() > 0 {
+            return Err(Error::Busy);
+        }
         let decision = match &task {
+            Task::Patch(e) if proposal.audit().changed => {
+                Review::Confirm(format!("{}\n{}", proposal.preview(), e.diff))
+            }
             Task::Patch(e) => Review::Confirm(e.diff.clone()),
+            #[cfg(feature = "jobs")]
+            Task::Launch(plan) => {
+                Review::Confirm(format!("{}\n{}", proposal.preview(), plan.preview()))
+            }
+            _ if proposal.decision() == Decision::Ask => {
+                Review::Confirm(proposal.preview().to_string())
+            }
             _ => Review::Read,
         };
-        self.pending = Some((call.clone(), task));
+        self.pending = Some((proposal, task));
         Ok(decision)
     }
     fn read(&mut self, a: ReadArgs) -> Result<Value> {
@@ -361,18 +475,50 @@ impl Workspace {
         if self.cancel.load(Ordering::Relaxed) {
             return Err(Error::Cancelled);
         }
-        let (call, task) = self.pending.take().ok_or(Error::Denied)?;
+        let (proposal, task) = self.pending.take().ok_or(Error::Denied)?;
         if permit.actor() != &self.actor
-            || &call != permit.call()
+            || proposal.original() != permit.call()
             || permit.binding() != &self.binding
         {
             return Err(Error::Denied);
         }
+        let now = clock();
+        let call = self.gate.authorize(
+            proposal,
+            &self.principal(),
+            permit.call(),
+            permit.approved(now),
+            now.unix_ms,
+        )?;
+        self.root.recheck()?;
+        #[cfg(not(feature = "jobs"))]
+        let _ = &call;
         let result = match task {
+            #[cfg(feature = "jobs")]
+            Task::Launch(plan) => self.execute_job(*plan, &call, permit, clock)?,
+            #[cfg(feature = "jobs")]
+            Task::Job(a) => match call.name.as_str() {
+                "job_status" => json!(self.jobs.status(&self.principal(), &a.id)?),
+                "stop_job" => {
+                    self.jobs.cancel(&self.principal(), &a.id)?;
+                    json!({"requested":true})
+                }
+                "read_output" => self.jobs.output(
+                    &self.principal(),
+                    &a.id,
+                    a.offset.unwrap_or(0),
+                    a.limit.unwrap_or(8192),
+                )?,
+                _ => return Err(Error::Denied),
+            },
             Task::Read(a) => self.read(a)?,
             Task::Search(a) => self.search(a)?,
             Task::List(a) => self.list(a)?,
             Task::Patch(edit) => {
+                #[cfg(feature = "jobs")]
+                if self.jobs.active() > 0 {
+                    return Err(Error::Busy);
+                }
                 if !self.can_edit() {
                     return Err(Error::Denied);
                 }
@@ -436,6 +582,26 @@ impl Workspace {
                 (status, e.to_string(), None)
             }
         };
+        let mut filtered = self.gate.filter(
+            if status == Status::Success {
+                Trigger::PostTool
+            } else {
+                Trigger::ToolFailure
+            },
+            &self.principal(),
+            permit.call(),
+            &content,
+        );
+        if checkpoint.is_some() {
+            filtered = filtered.and_then(|s| {
+                self.gate
+                    .filter(Trigger::AfterPatch, &self.principal(), permit.call(), &s)
+            });
+        }
+        let content = filtered
+            .ok()
+            .filter(|s| s.len() <= preview())
+            .unwrap_or_else(|| "Result withheld by post-action policy".into());
         session.finish(permit, status, content.clone(), checkpoint.clone(), clock())?;
         Ok(Report {
             status,
@@ -445,7 +611,31 @@ impl Workspace {
     }
 }
 impl Tools for Workspace {
-    fn review(&mut self, call: &Call) -> Review {
-        self.prepare(call).unwrap_or(Review::Deny)
+    fn review(&mut self, c: &Call) -> Review {
+        self.review_at(c, Clock::default())
+    }
+    fn review_at(&mut self, c: &Call, now: Clock) -> Review {
+        self.pending = None;
+        match self.prepare(c, now) {
+            Ok(review) => review,
+            Err(_) => {
+                self.gate.failed_preflight();
+                Review::Deny
+            }
+        }
+    }
+    fn approval_ms(&self) -> u64 {
+        self.gate.policy().approval_ms
+    }
+    fn audit(&self) -> Option<Data> {
+        let a = self.gate.log().back()?;
+        Some(Data::PolicyChecked {
+            revision: a.revision,
+            decision: format!("{:?}", a.decision),
+            rules: a.rules.clone(),
+            hooks: a.hooks.clone(),
+            changed: a.changed,
+            reason: a.reason.into(),
+        })
     }
 }

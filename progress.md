@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-27 · P05 standalone accepted**
+**2026-12-27 · P06 standalone accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **6 / 21** for standalone scope |
-| Local phase commits | **6** phase completions plus one P00 design addendum. Owner handles all pushes. |
-| Numbered work steps completed | **20 / 66** |
-| Implementation and release steps after P00 | **16 / 62** |
-| Offline checks | P00 design documented. **5 / 20** executable phase checks passed. |
+| Phases accepted | **7 / 21** for standalone scope |
+| Local phase commits | **7** phase completions plus one P00 design addendum. Owner handles all pushes. |
+| Numbered work steps completed | **23 / 66** |
+| Implementation and release steps after P00 | **19 / 62** |
+| Offline checks | P00 design documented. **6 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P06.1 · Apply declarative policy and hook rules to a recording executor before enabling supervised jobs.
+**Next** — P07.1 · Add bounded image ingestion, local previews and per-destination vision approval.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -33,7 +33,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P03](ROADMAP.md#p03) | Safe reads and patch | 3/3 | [Passed](evidence.md#run-003) | Reviewed | Accepted |
 | [P04](ROADMAP.md#p04) | Durable CLI and phone feasibility | 3/3 | [Passed](evidence.md#run-004) | Reviewed | Accepted |
 | [P05](ROADMAP.md#p05) | Provider coverage and configuration | 4/4 | [Passed](evidence.md#run-005) | Reviewed | Accepted |
-| [P06](ROADMAP.md#p06) | Hooks, commands and jobs | 0/3 | Pending | Open | Planned |
+| [P06](ROADMAP.md#p06) | Hooks, commands and jobs | 3/3 | [Passed](evidence.md#run-006) | Reviewed | Accepted |
 | [P07](ROADMAP.md#p07) | Image input, generation and editing | 0/3 | Pending | Open | Planned |
 | [P08](ROADMAP.md#p08) | Memory, context and /btw | 0/3 | Pending | Open | Planned |
 | [P09](ROADMAP.md#p09) | Live MCP and cache behavior | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,21 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-27 · P06 standalone accepted
+
+- **Completed** — P06.1, P06.2, P06.3, P06.T, P06.E (0/3 to 3/3). Added an [owner policy](docs/policy-guide.md), dry runs, exact approval and rewrite checks, scoped job control, Git argument validation, workspace locks, private exit receipts and revision-checked checkpoint restoration.
+- **Evidence** — [RUN-006](evidence.md#run-006). Linux direct execution was exercised only with the harness-owned helper. Real Git, sandbox enforcement and physical Android remain unverified. A trusted executable can access the account outside mediated checks. Raw shell syntax, PTYs, external hooks and independent network tools remain unavailable on this host.
+- **Recovery** — Omit the policy or build without jobs. Retain journals and inspect uncertain exits before doing more work.
+- **Local commit** — `P06: Enforce hook policy and supervise approved Linux jobs`. No push.
+- **Next** — P07.1 · Add bounded image ingestion, local previews and per-destination vision approval.
+
+### 2026-12-27 · P06 local implementation and interim verification
+
+- **In progress** — P06.1–P06.3 cover `native/src/policy.rs`, `native/src/jobs/`, Linux workspace command and restore paths, `cli/src/policy.rs`, engine consent and audit records, and `sim/src/p06/`. See [the policy guide](docs/policy-guide.md).
+- **Evidence** — [RUN-006A](evidence.md#run-006a) records recording-executor checks run before launching any helper and the first lifecycle stress repetitions.
+- **Remaining** — Review the cumulative stress result, matched builds and final tests before marking the phase accepted. The first Android probe reported an unused Linux-only method. The declaration is now Linux-scoped.
+- **Recovery** — Omit the policy, retain the private journal and inspect unresolved job receipts. Planned local commit `P06: Enforce hook policy and supervise approved Linux jobs`. No push.
 
 ### 2026-12-27 · P05 standalone accepted
 
