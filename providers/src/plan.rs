@@ -1,3 +1,4 @@
+use crate::editor::{self, Auth, Capabilities, Dialect, OperationKind, Price, Route, Rule};
 use crate::payload::{Payload, Spool};
 use crate::{privacy::Privacy, recovery::Policy};
 use antigem_contract::*;
@@ -61,6 +62,8 @@ pub struct Profile {
     pub headers: BTreeMap<String, String>,
     #[serde(default)]
     pub recovery: Policy,
+    #[serde(default, skip_serializing_if = "Route::is_default")]
+    pub route: Route,
 }
 impl Profile {
     pub fn preset(preset: Preset, endpoint: String, model: String) -> Self {
@@ -90,6 +93,7 @@ impl Profile {
             max_response_bytes: 4 << 20,
             headers: BTreeMap::new(),
             recovery: Policy::default(),
+            route: Route::default(),
         }
     }
     pub fn revise(&self, edit: impl FnOnce(&mut Profile)) -> Result<Self> {
@@ -101,7 +105,9 @@ impl Profile {
         Ok(next)
     }
     pub fn validate(&self) -> Result<Uri> {
-        let uri = destination(&self.endpoint)?;
+        self.route.validate(self)?;
+        let uri = wire_destination(&self.route.build_url(self)?)?;
+        editor::resolve(self, None)?;
         if self.revision == 0
             || self.model.trim().is_empty()
             || self.model.len() > 256
@@ -124,17 +130,24 @@ impl Profile {
             profile: self.id.clone(),
             provider: self.provider.clone(),
             account: self.account.clone(),
-            endpoint: self.endpoint.clone(),
-            purpose: "chat".into(),
+            endpoint: self.route.build_url(self).expect("validated URL"),
+            purpose: format!("{:?}/{:?}", self.route.dialect, self.route.operation),
+            auth: self.route.auth.clone(),
         }))
     }
 }
 
 pub fn destination(s: &str) -> Result<Uri> {
+    if s.contains(['%', '?']) {
+        return Err(Error::InvalidMessage);
+    }
+    wire_destination(s)
+}
+pub fn wire_destination(s: &str) -> Result<Uri> {
     if !s.is_ascii()
         || s.len() > 4096
         || s.bytes()
-            .any(|b| b <= 32 || b == 127 || b"\\@#?".contains(&b))
+            .any(|b| b <= 32 || b == 127 || b"\\@#".contains(&b))
     {
         return Err(Error::InvalidMessage);
     }
@@ -146,7 +159,7 @@ pub fn destination(s: &str) -> Result<Uri> {
             .authority()
             .is_some_and(|a| a.as_str() != host && uri.port_u16().is_none())
         || uri.path().split('/').any(|part| matches!(part, "." | ".."))
-        || uri.path().contains('%')
+        || host.contains('%')
     {
         return Err(Error::InvalidMessage);
     }
@@ -166,9 +179,23 @@ pub struct Scope {
     pub account: AccountId,
     pub endpoint: String,
     pub purpose: String,
+    pub auth: Auth,
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct Manifest {
+    pub previous_calls: usize,
+    pub preview_only: bool,
+    pub dialect: Dialect,
+    pub operation: OperationKind,
+    pub model: String,
+    pub capabilities: Capabilities,
+    pub pricing: Option<Price>,
+    pub reserved_micros: Option<u64>,
+    pub recovery_origins: BTreeMap<String, String>,
+    pub query_credential: Option<String>,
+    pub private_network: bool,
+    pub keep_alive_ms: u64,
+    pub overlay_paths: Vec<String>,
     pub profile: ProfileId,
     pub revision: u64,
     pub account: AccountId,
@@ -190,6 +217,8 @@ pub struct Manifest {
 /// There is deliberately no Deserialize implementation.
 #[derive(Clone, Serialize)]
 pub struct Plan {
+    #[serde(skip)]
+    route: std::sync::Arc<Route>,
     method: &'static str,
     endpoint: String,
     headers: BTreeMap<String, String>,
@@ -205,11 +234,14 @@ pub struct Plan {
     max_response_bytes: usize,
 }
 impl Plan {
+    pub fn route(&self) -> &Route {
+        &self.route
+    }
     pub fn endpoint(&self) -> &str {
         &self.endpoint
     }
     pub fn body(&self) -> Option<&str> {
-        self.body.resident()
+        self.body.preview()
     }
     pub fn payload(&self) -> &Payload {
         &self.body
@@ -236,6 +268,9 @@ impl Plan {
         self.max_response_bytes
     }
     pub fn authorize(self, grant_generation: u64, now: u64) -> Result<Authorized> {
+        if self.route.preview_only {
+            return Err(Error::Denied);
+        }
         self.check(grant_generation, now)?;
         Ok(Authorized(self))
     }
@@ -274,7 +309,26 @@ impl Preparation<'_> {
         pool: &Budget,
         chat: Option<&SessionId>,
     ) -> Result<Plan> {
+        self.with_options(p, r, pool, chat, None, None)
+    }
+    pub fn with_options(
+        &self,
+        p: &Profile,
+        r: &Request,
+        pool: &Budget,
+        chat: Option<&SessionId>,
+        once: Option<&Rule>,
+        continuation: Option<&crate::wire::Continuation>,
+    ) -> Result<Plan> {
         let policy = pool.policy().provider;
+        let (recovery, origins) = editor::resolve(p, once)?;
+        if let Some(prior) = continuation {
+            prior.check(p, self.credential_version)?;
+        }
+        let endpoint = p.route.build_url(p)?;
+        if !p.route.dialect.caps().tools && (!r.tools.is_empty() || !r.pairs.is_empty()) {
+            return Err(Error::Unsupported);
+        }
         let max = (policy.scratch_mib * MIB) as usize;
         let _scratch = pool.reserve(Kind::Request, chat, max as u64 * 2 + 65536)?;
         let mut estimate = r
@@ -332,10 +386,42 @@ impl Preparation<'_> {
                 },
             ),
         ]);
+        guard.require_clean(&endpoint)?;
+        let mut query_credential = None;
         if scope.is_some() {
-            headers.insert("authorization".into(), "Bearer [host credential]".into());
+            match &p.route.auth {
+                Auth::Header { name } => {
+                    headers.insert(name.to_ascii_lowercase(), "[host credential]".into());
+                }
+                Auth::Query { name } => {
+                    query_credential = Some(name.clone());
+                }
+                Auth::Aws { .. } => {
+                    headers.insert("authorization".into(), "[host signature]".into());
+                }
+                _ => {
+                    headers.insert("authorization".into(), "Bearer [host credential]".into());
+                }
+            }
         }
-        for (k, v) in &p.headers {
+        if p.route.dialect == Dialect::Messages {
+            headers.insert("anthropic-version".into(), "2023-06-01".into());
+        }
+        if p.route.gzip {
+            headers.insert("accept-encoding".into(), "gzip".into());
+        }
+        let mut custom = p.headers.clone();
+        let mut seen_headers = BTreeSet::new();
+        for (name, v) in &p.route.headers {
+            if !seen_headers.insert(name.to_ascii_lowercase()) {
+                return Err(Error::RequestConflict);
+            }
+            custom.retain(|k, _| !k.eq_ignore_ascii_case(name));
+            if let Some(text) = v {
+                custom.insert(name.clone(), text.clone());
+            }
+        }
+        for (k, v) in &custom {
             guard.require_clean(k)?;
             guard.require_clean(v)?;
             let name = k.to_ascii_lowercase();
@@ -355,7 +441,8 @@ impl Preparation<'_> {
                     | "set-cookie"
                     | "x-api-key"
                     | "accept-encoding"
-            ) || name.starts_with("proxy-")
+            ) || name.starts_with("x-amz-")
+                || name.starts_with("proxy-")
                 || name.contains("token")
                 || name.contains("secret")
                 || name.ends_with("-key")
@@ -368,7 +455,37 @@ impl Preparation<'_> {
                 return Err(Error::Denied);
             }
         }
+        let reserved = p
+            .route
+            .price
+            .as_ref()
+            .map(|price| price.reserve(p, recovery.max_attempts()))
+            .transpose()?;
+        if p.route
+            .cap_micros
+            .is_some_and(|limit| reserved.is_none_or(|cost| cost > limit))
+        {
+            return Err(Error::Budget);
+        }
         let mut manifest = Manifest {
+            previous_calls: r.pairs.len(),
+            preview_only: p.route.preview_only,
+            model: p.model.clone(),
+            dialect: p.route.dialect,
+            operation: p.route.operation,
+            capabilities: p.route.dialect.caps(),
+            pricing: p.route.price.clone(),
+            reserved_micros: reserved,
+            recovery_origins: origins,
+            query_credential,
+            private_network: p.route.private_network,
+            keep_alive_ms: p.route.keep_alive_ms.unwrap_or(30000),
+            overlay_paths: p
+                .route
+                .overlays
+                .iter()
+                .map(|patch| patch.path().to_string())
+                .collect(),
             profile: p.id.clone(),
             revision: p.revision,
             account: p.account.clone(),
@@ -378,11 +495,11 @@ impl Preparation<'_> {
             redactions: vec![],
             estimated_input_tokens: 0,
             output_reserve: p.output_reserve,
-            known_price: false,
+            known_price: reserved.is_some(),
             requested_response_bytes: p.max_response_bytes,
             effective_response_bytes: p.max_response_bytes.min(policy.max_response_bytes as usize),
-            max_attempts: p.recovery.max_attempts(),
-            recovery: p.recovery.clone(),
+            max_attempts: recovery.max_attempts(),
+            recovery,
             grant_generation: self.grant_generation,
             expires_at: self.now.saturating_add(300000),
         };
@@ -510,7 +627,34 @@ impl Preparation<'_> {
             push(b"]")?
         }
         push(b"}")?;
-        let body = Payload::new(bytes, pool, chat)?;
+        let mut masked = None;
+        if continuation.is_some()
+            || p.route.dialect != Dialect::ChatCompletions
+            || !p.route.overlays.is_empty()
+            || p.route.developer_role
+            || !p.route.aliases.is_empty()
+            || p.route.stateless
+            || p.route.cap_micros.is_some()
+        {
+            let _projection = pool.reserve(
+                Kind::Request,
+                chat,
+                (bytes.len() as u64).saturating_mul(4) + 16384,
+            )?;
+            let source = crate::json::parse(&bytes)?;
+            drop(bytes);
+            let mut projected = crate::wire::project(p, source, continuation)?;
+            p.route.apply(&mut projected, guard, p.output_reserve)?;
+            bytes = bounded_json(&projected, max)?;
+            if continuation.is_some_and(crate::wire::Continuation::protected) {
+                crate::wire::mask_private(&mut projected);
+                masked = Some(bounded_json(&projected, max)?);
+            }
+        }
+        let mut body = Payload::new(bytes, pool, chat)?;
+        if let Some(preview) = masked {
+            body.mask(preview, pool, chat)?;
+        }
         manifest.estimated_input_tokens = (body.len() as u64).div_ceil(3);
         if manifest.estimated_input_tokens + u64::from(p.output_reserve)
             > u64::from(p.context_tokens)
@@ -519,7 +663,8 @@ impl Preparation<'_> {
         }
         Ok(Plan {
             method: "POST",
-            endpoint: p.endpoint.clone(),
+            endpoint,
+            route: std::sync::Arc::new(p.route.clone()),
             headers,
             body,
             manifest,

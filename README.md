@@ -38,7 +38,7 @@ The [first coding turn](examples/first-turn.md) describes the target for the fir
 | --- | --- |
 | Where the code runs, proposed crates, turn and storage model | [01 · Core and host contracts](docs/01-core.md) |
 | Remove every prompt addition, inspect and customize requests | [02 · Profiles, prompts and inspector](docs/02-control.md) |
-| Cover OpenCode’s catalog, custom gateways, streams and usage | [03 · Providers](docs/03-providers.md) · [338-ID planning ledger](research/providers.md) |
+| Cover OpenCode’s catalog, custom gateways, streams and usage | [Provider guide](docs/provider-guide.md) · [03 · Providers](docs/03-providers.md) · [338-ID planning ledger](research/providers.md) |
 | Change MCP servers in an active conversation | [04 · Live tools and cache reuse](docs/04-mcp-cache.md) |
 | Built-ins, images, workflows and Rhai | [05 · Tool runtime](docs/05-tools.md) |
 | Block dangerous commands, redact secrets, configure hooks | [06 · Permissions, hooks and privacy](docs/06-safety.md) |

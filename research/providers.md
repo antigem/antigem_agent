@@ -416,3 +416,7 @@ Feeds **both**, **v1** or **v2** indicate membership. v1 SDK abbreviations omit 
 ## Maintaining the ledger
 
 At each catalog update retain input digest, schema, query, fetch date, license and adapter revision. Record added, renamed, changed and disappeared IDs, endpoint origin changes and capability regressions. Keep old IDs pinned until the owner confirms migration. Recompute route counts after filtering malformed rows and report quarantined records separately. Keep the evidence table keyed by provider, account type, API, model revision, host class and feature, independent of feed labels. Count measured coverage against a dated denominator. Include all failures and untested rows.
+
+## P05 implementation cross-reference
+
+The original counts above remain the pinned planning snapshot. The [machine-readable queue](../providers/catalog/index.tsv) covers all 338 IDs. A partial mapping means the ledger names a candidate chat protocol. It gives no assurance that any specific combination of model, headers, account, price, SDK behavior or context window works live. The two unresolved v1-only strings stay distinct. The two opt-in OpenAI lists stay blocked pending a supported sign-in mechanism. See [the provider guide](../docs/provider-guide.md) for the protocol subsets and [the separate plugin list](../providers/catalog/plugins.tsv) for gateway and account-specific exceptions.

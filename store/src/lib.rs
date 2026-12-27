@@ -1,6 +1,10 @@
 //! Private SQLite authority. All clones refer to the same serialized connection.
 //! No UI lifetime, global profile lookup or platform transport is required.
+mod trace;
+pub use trace::Trace;
 mod artifact;
+mod catalog;
+pub use catalog::UpdateReview;
 mod history;
 mod recovery;
 mod session;
@@ -19,7 +23,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA: u32 = 2;
+pub const SCHEMA: u32 = 3;
 pub(crate) trait Sql<T> {
     fn sql(self) -> Result<T>;
 }
@@ -106,6 +110,10 @@ fn migrate(conn: &mut Connection) -> Result<()> {
     if version < 2 {
         tx.execute_batch(include_str!("migration.sql")).sql()?;
     }
+    if version < 3 {
+        tx.execute_batch(catalog::SCHEMA3).sql()?;
+        tx.execute_batch(trace::TABLE).sql()?;
+    }
     tx.commit().sql()
 }
 impl Database {
@@ -183,6 +191,7 @@ impl Database {
             )
             .sql()?;
         self.0.pool.reload(policy)?;
+        self.expire_traces()?;
         self.trim()
     }
     pub fn trim(&self) -> Result<()> {

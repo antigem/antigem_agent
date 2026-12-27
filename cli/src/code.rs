@@ -85,7 +85,8 @@ impl Input {
         client: &Client,
         auth: Authorized,
         session: &mut Session<S>,
-    ) -> Result<()> {
+        privacy: &Privacy,
+    ) -> Result<Outcome> {
         if self.cancel.load(Ordering::Acquire) {
             return Err(Error::Cancelled);
         }
@@ -93,6 +94,17 @@ impl Input {
         let (tx, mut rx) = mpsc::channel(8);
         let id = RequestId::new(format!("request-{}", session.cursor()))?;
         let limit = auth.plan().manifest().max_attempts;
+        let inspector = if let Some(db) = self
+            .db
+            .as_ref()
+            .filter(|db| db.budget().policy().disk.trace_mib > 0)
+        {
+            let store = db.attach(&ActorId::new("operator")?, &session.binding().session_id)?;
+            store.trace_plan(&id, auth.plan())?;
+            Some(store)
+        } else {
+            None
+        };
         let run = client.run(
             auth,
             &id,
@@ -101,6 +113,11 @@ impl Input {
             &mut rx,
             |notice| {
                 observer.apply(session, &notice, now(client))?;
+                if let (Some(store), Notice::Frame(frame)) = (&inspector, &notice) {
+                    if let Err(e) = store.trace_frame(&id, frame, privacy) {
+                        eprintln!("Trace entry unavailable {e}");
+                    }
+                }
                 show(&notice);
                 Ok(())
             },
@@ -112,7 +129,7 @@ impl Input {
                 result=&mut run=>{
                     let outcome=result?;
                     eprintln!("\nDelivery {:?}, {} attempts in {} ms",outcome.delivery,outcome.attempts,outcome.elapsed_ms);
-                    return outcome.error.map_or(Ok(()),Err)
+                    return outcome.error.map_or(Ok(outcome),Err)
                 }
                 text=self.rx.recv(),if !stopping=>{
                     if let Some(value)=text.as_deref(){
@@ -141,7 +158,7 @@ pub fn resume(private: &str, id: &str, path: &str, root: &str) -> Result<()> {
 }
 fn launch(path: &str, root: &str, private: Option<&str>, existing: Option<SqlStore>) -> Result<()> {
     let mut profile = load(path)?;
-    if profile.preset == Preset::Blank {
+    if profile.preset == Preset::Blank || !profile.route.dialect.caps().tools {
         return Err(Error::Denied);
     }
     if let Some(private) = private {
@@ -324,6 +341,16 @@ impl<S: SessionStore> Host<S> {
     }
     async fn turn(&mut self) -> Result<()> {
         if self.session.state() == State::Ready {
+            if self.profile.route.dialect.caps().continuation
+                && self.session.request().is_some_and(|r| !r.pairs.is_empty())
+            {
+                eprintln!(
+                    "The prior provider state is volatile. Begin a new reviewed turn to avoid replaying unsigned tool history."
+                );
+                let run_id = self.last()?.run_id;
+                self.submit(Action::Stop { run_id })?;
+                return Err(Error::Interrupted);
+            }
             let run = self.last()?.run_id;
             eprintln!("Unsent request restored. Review the payload before sending.");
             let mut input = Input::new(self.ws.cancel_handle(), self.db.clone());
@@ -351,6 +378,7 @@ impl<S: SessionStore> Host<S> {
     }
     async fn drive(&mut self, input: &mut Input, run: &RunId) -> Result<()> {
         let registry = schemas(self.ws.can_edit());
+        let mut continuation = antigem_providers::wire::Continuation::default();
         loop {
             if input.cancel.load(Ordering::Acquire) {
                 return Err(Error::Cancelled);
@@ -366,11 +394,13 @@ impl<S: SessionStore> Host<S> {
                         now: self.client.now(),
                         credential_version: self.profile.credential.as_ref().map(|_| 1),
                     }
-                    .prepare_for(
+                    .with_options(
                         &self.profile,
                         request,
                         &self.session.store().budget(),
                         Some(&self.session.binding().session_id),
+                        None,
+                        Some(&continuation),
                     )?;
                     if let Some(db) = &self.db {
                         db.spool(&mut plan)?;
@@ -384,7 +414,13 @@ impl<S: SessionStore> Host<S> {
                     self.ws.validate_disclosure(request)?;
                     let auth =
                         plan.authorize(self.session.binding().owner_generation, self.client.now())?;
-                    input.send(&self.client, auth, &mut self.session).await?;
+                    let outcome = input
+                        .send(&self.client, auth, &mut self.session, &self.privacy)
+                        .await?;
+                    if let Some(cost) = outcome.cost_micros {
+                        eprintln!("Estimated charge in millionths of profile currency: {cost}");
+                    }
+                    continuation.extend(outcome.continuation)?;
                 }
                 State::Proposed => {
                     self.session.review(&mut self.ws, now(&self.client))?;

@@ -1,0 +1,28 @@
+{
+ "responses":[
+  {"type":"response.output_item.added","output_index":0,"item":{"id":"item","type":"function_call","call_id":"tool-1","name":"lookup","arguments":""}},
+  {"type":"response.function_call_arguments.delta","item_id":"item","output_index":0,"delta":"{\"path\":"},
+  {"type":"response.function_call_arguments.delta","item_id":"item","output_index":0,"delta":"\"x\"}"},
+  {"type":"response.function_call_arguments.done","item_id":"item","output_index":0,"arguments":"{\"path\":\"x\"}"},
+  {"type":"response.output_item.done","output_index":0,"item":{"id":"item","type":"function_call","call_id":"tool-1","name":"lookup","arguments":"{\"path\":\"x\"}"}},
+  {"type":"response.completed","response":{"id":"resp-42","status":"completed","output":[{"type":"function_call","id":"item","call_id":"tool-1","name":"lookup","arguments":"{\"path\":\"x\"}"}],"usage":{"input_tokens":12,"output_tokens":3}}}
+ ],
+ "messages":[
+  {"type":"message_start","message":{"id":"msg-1","role":"assistant","usage":{"input_tokens":5,"cache_read_input_tokens":5,"cache_creation_input_tokens":2,"output_tokens":0}}},
+  {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}},
+  {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"synthetic-opaque"}},
+  {"type":"content_block_stop","index":0},
+  {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"tool-1","name":"lookup","input":{}}},
+  {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"path\":"}},
+  {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\"x\"}"}},
+  {"type":"content_block_stop","index":1},
+  {"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"tool-2","name":"lookup","input":{"path":"y"}}},
+  {"type":"content_block_stop","index":2},
+  {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":3}},
+  {"type":"message_stop"}
+ ],
+ "gemini":[
+  {"responseId":"gen-1","candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"not-for-display"},{"functionCall":{"name":"lookup","id":"tool-1","args":{"path":"x"}},"thoughtSignature":"synthetic-opaque"},{"functionCall":{"name":"lookup","id":"tool-2","args":{"path":"y"}}}]}}]},
+  {"responseId":"gen-1","candidates":[{"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":12,"candidatesTokenCount":2,"thoughtsTokenCount":1}}
+ ]
+}

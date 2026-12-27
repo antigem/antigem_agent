@@ -61,3 +61,48 @@ fn unauthorized_send_and_offline_decode() {
     assert!(String::from_utf8(reply.stdout).unwrap().contains("done"));
     assert!(!run(&["decode", PROFILE], "{}").status.success());
 }
+
+#[test]
+fn editable_route_and_catalog() {
+    let edited = run(
+        &["edit", PROFILE],
+        r#"[{"op":"replace","path":"/route/dialect","value":"responses"},{"op":"append","path":"/route/overlays","value":{"op":"add","path":"/reasoning","value":{"effort":"low"}}}]"#,
+    );
+    assert!(edited.status.success());
+    let profile: Value = serde_json::from_slice(&edited.stdout).unwrap();
+    assert_eq!(profile["route"]["dialect"], "responses");
+    assert_eq!(profile["credential"], "prompt");
+    let result = run(&["catalog", "info", "openai-codex"], "");
+    assert!(result.status.success());
+    let row: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(row["live_verified"], false);
+    assert_eq!(row["opt_in"], true);
+    assert!(!run(&["catalog", "info", "not-listed"], "").status.success());
+    let preview = run(
+        &[
+            "preview",
+            PROFILE,
+            r#"{"layer":"invocation","settings":{"max_retries":2}}"#,
+        ],
+        "hello",
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&preview.stdout).unwrap()["manifest"]["max_attempts"],
+        3
+    );
+}
+
+#[test]
+fn exported_profiles_require_new_authority() {
+    let output = run(&["profile-copy", PROFILE, "new"], "");
+    assert!(output.status.success());
+    let profile: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(profile["id"], "new");
+    assert_eq!(profile["route"]["preview_only"], true);
+    assert!(profile["credential"].is_null());
+    assert!(
+        !run(&["profile-restore", PROFILE, PROFILE], "")
+            .status
+            .success()
+    );
+}

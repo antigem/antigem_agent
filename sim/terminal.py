@@ -14,7 +14,7 @@ BINARY = Path("target/debug/antigem").absolute()
 PROFILE = json.loads(Path("examples/blank.json").read_text())
 
 
-def exercise(mode):
+def exercise(mode, dialect="chat_completions"):
     requests = []
     failures = []
 
@@ -30,7 +30,28 @@ def exercise(mode):
                 assert 0 < n <= 65536
                 body = json.loads(self.rfile.read(n))
                 assert "SYNTHETIC_PRIVATE" not in json.dumps(body)
-                steps = body["messages"]
+                steps = body.get("messages") or body.get("input") or body.get("contents")
+                if len(steps)>1 and dialect!="chat_completions":
+                    index = len(requests)
+                    if dialect=="responses":
+                        result = steps[-1]
+                        assert result["type"]=="function_call_output"
+                        assert result["call_id"]==f"call-{index}"
+                        content = result["output"]
+                    elif dialect=="messages":
+                        result = steps[-1]["content"][0]
+                        assert result["type"]=="tool_result" and result["tool_use_id"]==f"call-{index}"
+                        content = result["content"]
+                    elif dialect=="gemini":
+                        assert steps[-2]["parts"][0]["thoughtSignature"]==f"opaque-{index}"
+                        result = steps[-1]["parts"][0]["functionResponse"]
+                        assert "id" not in result
+                        content = result["response"]["result"]
+                    else:
+                        result=steps[-1]["content"][0]["toolResult"]
+                        assert result["toolUseId"]==f"call-{index}"
+                        content=result["content"][0]["text"]
+                    steps[-1]={"content":content,"tool_call_id":f"call-{index}"}
                 requests.append(len(steps))
                 if mode == "lost":
                     self.close_connection = True
@@ -57,6 +78,20 @@ def exercise(mode):
                     message["content"] = "Result acknowledged."
                 payload = json.dumps({"choices": [{"index": 0, "message": message,
                                                   "finish_reason": "tool_calls" if name else "stop"}]}).encode()
+                call_id=f"call-{len(requests)}"
+                if dialect=="responses":
+                    item=({"type":"function_call","call_id":call_id,"name":name,"arguments":json.dumps(args)}
+                          if name else {"type":"message","role":"assistant","content":[{"type":"output_text","text":"ack"}]})
+                    payload=json.dumps({"id":"resp","status":"completed","output":[item]}).encode()
+                elif dialect=="messages":
+                    item=({"type":"tool_use","id":call_id,"name":name,"input":args} if name else {"type":"text","text":"ack"})
+                    payload=json.dumps({"type":"message","role":"assistant","content":[item],"stop_reason":"tool_use" if name else "end_turn"}).encode()
+                elif dialect=="gemini":
+                    item=({"functionCall":{"name":name,"args":args},"thoughtSignature":f"opaque-{len(requests)}"} if name else {"text":"ack"})
+                    payload=json.dumps({"candidates":[{"finishReason":"STOP","content":{"role":"model","parts":[item]}}]}).encode()
+                elif dialect=="converse":
+                    item=({"toolUse":{"toolUseId":call_id,"name":name,"input":args}} if name else {"text":"ack"})
+                    payload=json.dumps({"stopReason":"tool_use" if name else "end_turn","output":{"message":{"role":"assistant","content":[item]}}}).encode()
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
@@ -74,6 +109,8 @@ def exercise(mode):
         (root / ".env").write_text("SYNTHETIC_PRIVATE")
         profile = dict(PROFILE, preset="coding", credential=None,
                        endpoint=f"http://127.0.0.1:{httpd.server_port}/chat")
+        profile["model"]="chat"
+        profile["route"]={"dialect":dialect}
         Path(home, "profile.json").write_text(json.dumps(profile))
         server = threading.Thread(target=httpd.serve_forever, args=(0.02,), daemon=True)
         server.start()
@@ -90,7 +127,7 @@ def exercise(mode):
                 if select.select([master], [], [], 0.25)[0]:
                     buffer.extend(os.read(master, 4096))
                     assert len(buffer) < 65536
-            assert b"SYNTHETIC_PRIVATE" not in buffer
+            assert b"SYNTHETIC_PRIVATE" not in buffer and b"opaque-" not in buffer
             if reply == mode and mode in ("approve", "deny"):
                 assert b"-max_attempts=2" in buffer and b"+max_attempts=3" in buffer
                 assert file.read_text() == "max_attempts=2\n"
@@ -135,7 +172,7 @@ def exercise(mode):
             assert len(sessions) == 1 and sessions[0]["phase"] == "idle"
             sid = sessions[0]["binding"]["sessionId"]
             transcript = inspect("export", sid)
-            assert b"SYNTHETIC_PRIVATE" not in transcript
+            assert b"SYNTHETIC_PRIVATE" not in transcript and b"opaque-" not in transcript
             assert json.loads(inspect("inspect", sid))["session"]["cursor"] > 0
             history = json.loads(inspect("history", sid))
             assert history["messages"][0]["role"] == "user"
@@ -164,7 +201,7 @@ def exercise(mode):
             assert resources("set","/resources/history/visible_messages","80")["resources"]["history"]["visible_messages"] == 80
             assert resources("reset","/resources/history")["resources"]["history"]["visible_messages"] == 30
             assert resources("reset")["resources"]["budget_mib"] == 64
-            print(mode, "passed", len(requests), "loopback requests")
+            print(dialect, mode, "passed", len(requests), "loopback requests")
         finally:
             if proc.poll() is None:
                 proc.kill()
@@ -177,3 +214,5 @@ def exercise(mode):
 if __name__ == "__main__":
     for decision in ("approve", "deny", "withhold", "lost"):
         exercise(decision)
+    for dialect in ("responses", "messages", "converse", "gemini"):
+        exercise("approve", dialect)

@@ -1,0 +1,33 @@
+{
+  "id": "demo",
+  "revision": 1,
+  "preset": "coding",
+  "endpoint": "https://gateway.example.invalid/v1/{deployment}/responses",
+  "provider": "manual",
+  "account": "example",
+  "model": "unlisted-model",
+  "credential": "prompt",
+  "stream": true,
+  "base": "Explain changes and list verification performed.",
+  "sources": [],
+  "context_tokens": 32768,
+  "output_reserve": 4096,
+  "max_response_bytes": 4194304,
+  "route": {
+    "dialect": "responses",
+    "auth": {"kind": "header", "name": "api-key"},
+    "deployment": "blue",
+    "query": {"api-version": "fixture"},
+    "developer_role": true,
+    "stateless": true,
+    "headers": {"x-project": "sample"},
+    "overlays": [
+      {"op":"add", "path":"/reasoning", "value":{"effort":"low"}},
+      {"op":"add", "path":"/max_output_tokens", "value":2048}
+    ],
+    "recovery_rules": [
+      {"account":"example", "settings":{"connect_timeout_ms":5000}},
+      {"model":"unlisted-model", "operation":"chat", "settings":{"max_retries":0}}
+    ]
+  }
+}

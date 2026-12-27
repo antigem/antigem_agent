@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-27 · P04 standalone accepted**
+**2026-12-27 · P05 standalone accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **5 / 21** for standalone scope |
-| Local phase commits | **5** phase completions plus one P00 design addendum. Owner handles all pushes. |
-| Numbered work steps completed | **16 / 66** |
-| Implementation and release steps after P00 | **12 / 62** |
-| Offline checks | P00 design documented. **4 / 20** executable phase checks passed. |
+| Phases accepted | **6 / 21** for standalone scope |
+| Local phase commits | **6** phase completions plus one P00 design addendum. Owner handles all pushes. |
+| Numbered work steps completed | **20 / 66** |
+| Implementation and release steps after P00 | **16 / 62** |
+| Offline checks | P00 design documented. **5 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P05.1 · Extend the profile editor and recovery overrides, then expand the offline provider matrix.
+**Next** — P06.1 · Apply declarative policy and hook rules to a recording executor before enabling supervised jobs.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -32,7 +32,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P02](ROADMAP.md#p02) | First codec and request preview | 3/3 | [Passed](evidence.md#run-002) | Reviewed | Accepted |
 | [P03](ROADMAP.md#p03) | Safe reads and patch | 3/3 | [Passed](evidence.md#run-003) | Reviewed | Accepted |
 | [P04](ROADMAP.md#p04) | Durable CLI and phone feasibility | 3/3 | [Passed](evidence.md#run-004) | Reviewed | Accepted |
-| [P05](ROADMAP.md#p05) | Provider coverage and configuration | 0/4 | Pending | Open | Planned |
+| [P05](ROADMAP.md#p05) | Provider coverage and configuration | 4/4 | [Passed](evidence.md#run-005) | Reviewed | Accepted |
 | [P06](ROADMAP.md#p06) | Hooks, commands and jobs | 0/3 | Pending | Open | Planned |
 | [P07](ROADMAP.md#p07) | Image input, generation and editing | 0/3 | Pending | Open | Planned |
 | [P08](ROADMAP.md#p08) | Memory, context and /btw | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,21 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-27 · P05 standalone accepted
+
+- **Completed** — P05.1, P05.2, P05.3, P05.4, P05.T, P05.E (0/4 to 4/4). Added a [provider editor and guide](docs/provider-guide.md), scoped authentication, price and recovery settings, seven wire dialects, volatile continuation handling, private inspector retention and a versioned local catalog.
+- **Evidence** — [RUN-005](evidence.md#run-005). All provider evidence is simulated. Account onboarding, external subscription flows, actual model quality, production prices, managed OAuth renewal and devices are unconfirmed. Catalog row counts measure metadata. Unsupported API families remain classified in the ledger. The SQLite migration adds catalog and trace tables.
+- **Recovery** — Roll back a bad catalog pointer, keep manual profiles, disable the failed adapter and purge private inspection records independently. Never reuse an old credential on a new destination.
+- **Local commit** — `P05: Add provider dialects, scoped request editing and offline catalog updates`. No push.
+- **Next** — P06.1 · Apply declarative policy and hook rules to a recording executor before enabling supervised jobs.
+
+### 2026-12-27 · P05 implementation and initial checks
+
+- **Implemented** — Provider editing, recovery overrides, seven dialect fixtures, the pinned provider inventory, offline source management, optional trace retention and native auth routes. See the [provider guide](docs/provider-guide.md), `providers/`, `native/src/http.rs`, `store/src/catalog.rs`, `store/src/trace.rs`, `cli/` and `sim/src/p05/`.
+- **Evidence** — [RUN-005A](evidence.md#run-005a) covers the development run and a regression found by exercising consecutive Gemini calls. No live accounts involved.
+- **Recovery** — Repeat `cargo sim phase P05`, `cargo sim all` and `cargo sim release` on the final code if the optimized run is interrupted. Retain the older catalog if a new source cannot be validated.
+- **Pending** — Final optimized verification and exit review for `P05: Add provider dialects, scoped request editing and offline catalog updates`. No push.
 
 ### 2026-12-27 · P04 standalone accepted
 

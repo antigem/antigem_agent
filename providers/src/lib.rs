@@ -1,7 +1,10 @@
+pub mod catalog;
 pub mod chat;
+pub mod editor;
 pub mod host;
 pub mod json;
 pub mod payload;
 pub mod plan;
 pub mod privacy;
 pub mod recovery;
+pub mod wire;

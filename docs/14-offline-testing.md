@@ -120,3 +120,9 @@ For example, an entry for a streaming model could have **catalog decoded**, **si
 | Optional authorized live integration | Observed behavior of a specific service, model, account type, host and version | Other routes, future versions and untested combinations |
 
 The required suite cannot depend on either optional path. A missing API token leaves external compatibility unconfirmed. Keep unsupported claims out of release notes and report coverage gaps instead of running paid tests.
+
+### Additional P05 checks
+
+Run `cargo build --locked --offline -p antigem-cli` before using `python3 sim/terminal.py` and `python3 sim/credential.py`. Both use the local Linux debug binary. The second drives a hidden prompt and checks a split synthetic echo, the private store, an export and the trace purge. Running the CLI tests with `--no-default-features` may replace that binary. Rebuild with defaults to restore the terminal surface. After the corresponding release build, `python3 sim/catalog.py` exercises local snapshot review, rejected activation, rollback and profile pinning. No credentials or online discovery are needed.
+
+`python3 sim/protocol_faults.py` runs a deterministic set of truncation, malformed JSON, invalid byte and mutation probes against the release CLI. Some mutations still produce valid records. The check requires safe error exits for the known-invalid set and no panic or false success event on rejected mutations.

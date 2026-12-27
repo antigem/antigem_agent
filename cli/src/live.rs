@@ -62,6 +62,9 @@ pub fn show(n: &Notice) {
     }
 }
 pub fn connect(p: &antigem_providers::plan::Profile) -> Result<(Client, Privacy)> {
+    if p.route.preview_only {
+        return Err(Error::Denied);
+    }
     let mut vault = EphemeralVault::default();
     let mut privacy = Privacy::default();
     privacy.require_clean(&p.endpoint)?;
@@ -71,20 +74,26 @@ pub fn connect(p: &antigem_providers::plan::Profile) -> Result<(Client, Privacy)
             return Err(Error::Denied);
         }
         eprintln!(
-            "One-session bearer for {} on {} (input hidden)",
+            "One-session {:?} credential for {} on {} (input hidden)",
+            scope.auth,
             p.account.as_str(),
-            p.endpoint
+            scope.endpoint
         );
         let key = console::Term::stderr()
             .read_secure_line()
             .map_err(|_| Error::Authentication)?;
         privacy.register(key.clone())?;
+        if matches!(scope.auth, antigem_providers::editor::Auth::Aws { .. }) {
+            for part in key.split(':') {
+                privacy.register(part.into())?
+            }
+        }
         vault.set(scope, 1, key)?;
     }
     let client = Client::new(Arc::new(vault), privacy.clone());
     Ok((client, privacy))
 }
-pub fn chat(path: &str) -> Result<()> {
+pub fn chat(path: &str, once: Option<&str>) -> Result<()> {
     let p = load(path)?;
     let (client, privacy) = connect(&p)?;
     let actor = ActorId::new("operator")?;
@@ -106,7 +115,7 @@ pub fn chat(path: &str) -> Result<()> {
         1,
     )?;
     let text = line("Message")?;
-    let plan = prepare(&p, &request(&p, text.clone()), &privacy, client.now())?;
+    let plan = prepare_once(&p, &request(&p, text.clone()), &privacy, client.now(), once)?;
     let cmd = Command {
         schema_version: VERSION,
         client_request_id: RequestId::new("cli")?,
@@ -126,6 +135,7 @@ pub fn chat(path: &str) -> Result<()> {
     {
         return Err(Error::Cancelled);
     }
+    let limit = plan.manifest().max_attempts;
     let auth = plan.authorize(1, client.now())?;
     eprintln!("Active controls: stop | wait (+60 seconds once) | off (disable retries) | retry");
     let (tx, mut rx) = tokio::sync::mpsc::channel(8);
@@ -148,7 +158,7 @@ pub fn chat(path: &str) -> Result<()> {
         auth,
         &cmd.client_request_id,
         1,
-        p.recovery.max_attempts(),
+        limit,
         &mut rx,
         |notice| {
             observer.apply(&mut session, &notice, now(&client))?;
@@ -161,6 +171,12 @@ pub fn chat(path: &str) -> Result<()> {
         "{} attempt(s), {} ms, delivery {:?}",
         outcome.attempts, outcome.elapsed_ms, outcome.delivery
     );
+    if let Some(cost) = outcome.cost_micros {
+        eprintln!("Estimated charge in millionths of profile currency: {cost}");
+    }
+    if let Some(vector) = &outcome.embedding {
+        print_json(vector)?;
+    }
     if outcome.delivery == Delivery::Unknown {
         eprintln!("The server may still finish or bill this request. No automatic resend.");
     }

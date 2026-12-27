@@ -14,6 +14,7 @@ struct Draft {
 }
 #[derive(Default)]
 pub struct Batch {
+    pub details: Option<crate::editor::Units>,
     pub frames: Vec<Frame>,
     pub progress: bool,
 }
@@ -192,6 +193,24 @@ impl Decoder {
                     return Err(Error::Protocol);
                 }
             } else {
+                let cached = usage
+                    .pointer("/prompt_tokens_details/cached_tokens")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                let reasoning = usage
+                    .pointer("/completion_tokens_details/reasoning_tokens")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                if cached > pair.0 || reasoning > pair.1 {
+                    return Err(Error::Protocol);
+                }
+                out.details = Some(crate::editor::Units {
+                    input: pair.0,
+                    output: pair.1,
+                    cached,
+                    reasoning,
+                    cache_write: 0,
+                });
                 self.usage = Some(pair);
                 out.frames.push(Frame::Usage {
                     input: pair.0,

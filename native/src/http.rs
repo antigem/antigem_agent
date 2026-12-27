@@ -5,10 +5,11 @@ use antigem_engine::budget::{Budget, Kind, MIB};
 use antigem_engine::{Frame, Transport};
 use antigem_providers::payload::Payload;
 use antigem_providers::{
-    chat::Decoder,
-    plan::{Authorized, Plan, Scope, destination},
+    editor::{Auth, Units, escape},
+    plan::{Authorized, Plan, Scope, wire_destination as destination},
     privacy::Privacy,
     recovery::*,
+    wire::{Continuation, decode::Decoder},
 };
 use http_body_util::BodyExt;
 use hyper::{body::Bytes, client::conn::http1, header::HeaderValue};
@@ -35,6 +36,9 @@ use tokio_rustls::{
 use zeroize::Zeroizing;
 
 pub trait Vault: Send + Sync {
+    fn sign(&self, _: &Plan, _: &mut Privacy) -> Result<Vec<(String, HeaderValue)>> {
+        Err(Error::Unsupported)
+    }
     fn inject(&self, scope: &Scope, version: u64, privacy: &mut Privacy) -> Result<HeaderValue>;
 }
 #[derive(Default)]
@@ -46,9 +50,11 @@ impl EphemeralVault {
         let key = Zeroizing::new(key);
         if key.is_empty()
             || key.len() > 8192
-            || !key
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"-_.~+/=".contains(&b))
+            || !key.bytes().all(|b| {
+                b.is_ascii_alphanumeric()
+                    || b"-_.~+/=".contains(&b)
+                    || (b == b':' && matches!(scope.auth, Auth::Aws { .. }))
+            })
         {
             return Err(Error::Authentication);
         }
@@ -60,13 +66,24 @@ impl EphemeralVault {
     }
 }
 impl Vault for EphemeralVault {
+    fn sign(&self, plan: &Plan, privacy: &mut Privacy) -> Result<Vec<(String, HeaderValue)>> {
+        let (bound, version, key) = self.key.as_ref().ok_or(Error::Authentication)?;
+        if plan.scope() != Some(bound) || plan.version() != Some(*version) {
+            return Err(Error::Authentication);
+        }
+        crate::aws::sign(plan, key, SystemTime::now(), privacy)
+    }
     fn inject(&self, scope: &Scope, version: u64, privacy: &mut Privacy) -> Result<HeaderValue> {
         let (bound, current, key) = self.key.as_ref().ok_or(Error::Authentication)?;
         if bound != scope || *current != version {
             return Err(Error::Authentication);
         }
         privacy.register(key.to_string())?;
-        let value = Zeroizing::new(format!("Bearer {}", key.as_str()));
+        let value = Zeroizing::new(match scope.auth {
+            Auth::Bearer | Auth::OAuth => format!("Bearer {}", key.as_str()),
+            Auth::Header { .. } | Auth::Query { .. } => key.to_string(),
+            Auth::Aws { .. } => return Err(Error::Denied),
+        });
         let mut header = HeaderValue::from_str(&value).map_err(|_| Error::Authentication)?;
         header.set_sensitive(true);
         Ok(header)
@@ -94,8 +111,12 @@ pub enum Control {
     DisableRetries,
     ApproveRetry,
 }
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Outcome {
+    pub continuation: Continuation,
+    pub usage: Option<Units>,
+    pub cost_micros: Option<u64>,
+    pub embedding: Option<Vec<f32>>,
     pub attempts: u16,
     pub delivery: Delivery,
     pub error: Option<Error>,
@@ -113,6 +134,7 @@ struct Connection {
     endpoint: String,
     scope: Option<Scope>,
     version: Option<u64>,
+    private_network: bool,
     idle: Instant,
     sender: http1::SendRequest<Upload>,
     _driver: Driver,
@@ -172,6 +194,7 @@ async fn connect<S: AsyncRead + AsyncWrite + Send + Unpin + 'static>(
         endpoint: p.endpoint().into(),
         scope: p.scope().cloned(),
         version: p.version(),
+        private_network: p.route().private_network,
         idle: Instant::now(),
         sender,
         _driver: driver,
@@ -184,7 +207,8 @@ async fn acquire(p: &Plan, pool: &Pool) -> Result<Connection> {
         if conn.endpoint == p.endpoint()
             && conn.scope.as_ref() == p.scope()
             && conn.version == p.version()
-            && conn.idle.elapsed() < Duration::from_secs(30)
+            && conn.private_network == p.route().private_network
+            && conn.idle.elapsed() < Duration::from_millis(p.manifest().keep_alive_ms)
             && conn.sender.ready().await.is_ok()
         {
             return Ok(conn);
@@ -197,7 +221,18 @@ async fn acquire(p: &Plan, pool: &Pool) -> Result<Connection> {
         .ok_or(Error::InvalidMessage)?
         .trim_matches(['[', ']']);
     let port = uri.port_u16().unwrap_or(if tls { 443 } else { 80 });
-    let tcp = TcpStream::connect((host, port))
+    // Connect to the exact resolution checked here. Never re-resolve a
+    // previously screened hostname inside the HTTP layer.
+    let mut addresses = tokio::net::lookup_host((host, port))
+        .await
+        .map_err(|_| Error::InvalidMessage)?
+        .take(32)
+        .collect::<Vec<_>>();
+    addresses.retain(|a| destination_allowed(host, a.ip(), p.route().private_network));
+    if addresses.is_empty() {
+        return Err(Error::Denied);
+    }
+    let tcp = TcpStream::connect(addresses.as_slice())
         .await
         .map_err(|e| match e.kind() {
             io::ErrorKind::TimedOut
@@ -249,29 +284,53 @@ impl Transport<Authorized> for Dispatch<'_> {
         let mut privacy = self.client.privacy.clone();
         let uri = destination(p.endpoint())?;
         let authority = uri.authority().ok_or(Error::InvalidMessage)?;
-        let mut builder = http::Request::post(uri.path_and_query().map_or("/", |pq| pq.as_str()))
+        let mut path = uri
+            .path_and_query()
+            .map_or("/", |pq| pq.as_str())
+            .to_owned();
+        let mut dispatched = vec![];
+        if let Some(scope) = p.scope() {
+            if matches!(scope.auth, Auth::Aws { .. }) {
+                dispatched = self.client.vault.sign(p, &mut privacy)?;
+            } else {
+                let credential = self.client.vault.inject(
+                    scope,
+                    p.version().ok_or(Error::Authentication)?,
+                    &mut privacy,
+                )?;
+                match &scope.auth {
+                    Auth::Query { name } => {
+                        path.push(if path.contains('?') { '&' } else { '?' });
+                        path.push_str(name);
+                        path.push('=');
+                        path.push_str(&escape(
+                            credential.to_str().map_err(|_| Error::Authentication)?,
+                        ));
+                    }
+                    Auth::Header { name } => {
+                        dispatched.push((name.to_ascii_lowercase(), credential))
+                    }
+                    _ => dispatched.push(("authorization".into(), credential)),
+                }
+            }
+            privacy.require_clean(p.endpoint())?;
+            privacy.check_payload(p.payload())?;
+        }
+        let mut builder = http::Request::post(path.as_str())
             .header("host", authority.as_str())
             .header("content-length", p.payload().len());
-        let mut size = format!("POST {} HTTP/1.1\r\n", uri.path()).len() + 2 + p.payload().len();
+        let mut size = format!("POST {path} HTTP/1.1\r\n").len() + 2 + p.payload().len();
         for (k, v) in p.headers() {
-            if k != "authorization" {
+            if !dispatched
+                .iter()
+                .any(|(name, _)| name.eq_ignore_ascii_case(k))
+            {
+                privacy.require_clean(v)?;
                 builder = builder.header(k, v);
             }
         }
-        if let Some(scope) = p.scope() {
-            let header = self.client.vault.inject(
-                scope,
-                p.version().ok_or(Error::Authentication)?,
-                &mut privacy,
-            )?;
-            privacy.require_clean(p.endpoint())?;
-            privacy.check_payload(p.payload())?;
-            for (name, v) in p.headers() {
-                if name != "authorization" {
-                    privacy.require_clean(v)?
-                }
-            }
-            builder = builder.header("authorization", header);
+        for (name, header) in dispatched {
+            builder = builder.header(name, header);
         }
         let req = builder
             .body(Upload {
@@ -302,6 +361,31 @@ impl Transport<Authorized> for Dispatch<'_> {
 }
 async fn send(tx: &mpsc::Sender<Wire>, event: Wire) -> Result<()> {
     tx.send(event).await.map_err(|_| Error::Cancelled)
+}
+struct Inflate {
+    left: usize,
+    buf: Vec<u8>,
+}
+impl std::io::Write for Inflate {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if bytes.len() > self.left {
+            return Err(io::ErrorKind::FileTooLarge.into());
+        }
+        self.left -= bytes.len();
+        self.buf.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+async fn decoded(tx: &mpsc::Sender<Wire>, buf: &mut Vec<u8>) -> Result<()> {
+    let mut chunk = Bytes::from(std::mem::take(buf));
+    while !chunk.is_empty() {
+        let size = chunk.len().min(65536);
+        send(tx, Wire::Data(chunk.split_to(size))).await?;
+    }
+    Ok(())
 }
 async fn exchange(
     p: &Plan,
@@ -355,13 +439,18 @@ async fn exchange(
         .and_then(|v| v.to_str().ok())
         .and_then(|s| RequestId::new(s).ok());
     send(tx, Wire::Headers(reply.status().as_u16(), hint, receipt)).await?;
-    if reply
+    let mut unzip = match reply
         .headers()
         .get("content-encoding")
-        .is_some_and(|h| h != "identity")
+        .map(|v| v.as_bytes())
     {
-        return Err(Error::Unsupported);
-    }
+        None | Some(b"identity") => None,
+        Some(b"gzip") if p.route().gzip => Some(flate2::write::GzDecoder::new(Inflate {
+            left: p.max_response_bytes(),
+            buf: vec![],
+        })),
+        _ => return Err(Error::Unsupported),
+    };
     if reply
         .headers()
         .get("content-length")
@@ -375,11 +464,30 @@ async fn exchange(
     while let Some(frame) = body.frame().await {
         if let Ok(bytes) = frame.map_err(|_| Error::Interrupted)?.into_data() {
             left = left.checked_sub(bytes.len()).ok_or(Error::TooLarge)?;
-            send(tx, Wire::Data(bytes)).await?;
+            if let Some(decoder) = &mut unzip {
+                for part in bytes.chunks(4096) {
+                    std::io::Write::write_all(decoder, part).map_err(|e| {
+                        if e.kind() == io::ErrorKind::FileTooLarge {
+                            Error::TooLarge
+                        } else {
+                            Error::Protocol
+                        }
+                    })?;
+                    decoded(tx, &mut decoder.get_mut().buf).await?;
+                }
+            } else {
+                send(tx, Wire::Data(bytes)).await?;
+            }
         }
     }
+    if let Some(z) = unzip {
+        let mut result = z.finish().map_err(|_| Error::Interrupted)?;
+        decoded(tx, &mut result.buf).await?;
+    }
     conn.idle = Instant::now();
-    pool.lock().map_err(|_| Error::Unavailable)?.replace(conn);
+    if p.manifest().keep_alive_ms > 0 {
+        pool.lock().map_err(|_| Error::Unavailable)?.replace(conn);
+    }
     send(tx, Wire::End).await
 }
 
@@ -436,6 +544,9 @@ impl Client {
         };
         let mut delivery = Delivery::Unsent;
         let mut failure = None;
+        let mut continuation = Continuation::default();
+        let mut usage = None;
+        let mut embedding = None;
         let mut channel = true;
         let mut receipt = None;
         let checkpoint = |op: &Operation, delivery, receipt| {
@@ -510,11 +621,7 @@ impl Client {
                     return Err(cause);
                 }
             };
-            let mut decoder = Decoder::new(
-                plan.stream(),
-                plan.max_response_bytes(),
-                std::mem::take(&mut stream.privacy),
-            );
+            let mut decoder = Decoder::for_plan(plan, std::mem::take(&mut stream.privacy));
             let mut response = None;
             let mut hint = Hint::None;
             let mut error_body = Vec::new();
@@ -598,7 +705,7 @@ impl Client {
                         for frame in batch.frames {
                             observe(Notice::Frame(frame))?
                         }
-                        if !decoder.complete() {
+                        if !decoder.complete() || plan.route().gzip {
                             continue;
                         }
                         break None;
@@ -615,7 +722,13 @@ impl Client {
                                 _ => specific,
                             });
                         }
-                        if plan.stream() && !decoder.complete() {
+                        if plan.stream()
+                            && !decoder.complete()
+                            && matches!(
+                                plan.route().dialect,
+                                antigem_providers::editor::Dialect::ChatCompletions
+                            )
+                        {
                             break Some(Error::Interrupted);
                         }
                         break None;
@@ -630,8 +743,15 @@ impl Client {
                 }
                 err
             } else {
-                match decoder.finish() {
-                    Ok(batch) => {
+                match decoder.finish_with_details() {
+                    Ok(decoded) => {
+                        usage = decoded.usage;
+                        embedding = decoded.embedding;
+                        continuation = decoded.continuation;
+                        if receipt.is_none() {
+                            receipt = continuation.receipt().cloned()
+                        }
+                        let batch = decoded.batch;
                         delivery = Delivery::Accepted;
                         observe(checkpoint(&op, delivery, receipt.clone()))?;
                         for frame in batch.frames {
@@ -676,7 +796,15 @@ impl Client {
             observe(checkpoint(&op, delivery, receipt.clone()))?;
             observe(Notice::Stopped { cause, delivery })?;
         }
+        let cost_micros = match (plan.manifest().pricing.as_ref(), usage) {
+            (Some(price), Some(units)) => Some(price.micros(units)?),
+            _ => None,
+        };
         Ok(Outcome {
+            continuation,
+            usage,
+            cost_micros,
+            embedding,
             attempts: op.attempts(),
             delivery,
             error: failure,
@@ -839,5 +967,52 @@ impl hyper::body::Body for Upload {
         };
         self.offset += n;
         Poll::Ready(Some(Ok(hyper::body::Frame::data(bytes))))
+    }
+}
+
+fn destination_allowed(host: &str, ip: std::net::IpAddr, private: bool) -> bool {
+    let ip = ip.to_canonical();
+    if ip.is_multicast() || ip.is_unspecified() {
+        return false;
+    }
+    if ip.is_loopback() {
+        return host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|value| value.to_canonical() == ip)
+            || private;
+    }
+    match ip {
+        std::net::IpAddr::V4(v) => {
+            !v.is_link_local()
+                && !v.is_broadcast()
+                && (private
+                    || !(v.is_private()
+                        || (v.octets()[0] == 100 && (64..128).contains(&v.octets()[1]))))
+        }
+        std::net::IpAddr::V6(v) => !v.is_unicast_link_local() && (private || !v.is_unique_local()),
+    }
+}
+#[cfg(test)]
+mod destinations {
+    #[test]
+    fn private_network_requires_explicit_opt_in() {
+        use super::destination_allowed as allowed;
+        for ip in [
+            "127.0.0.1",
+            "::1",
+            "10.1.2.3",
+            "192.168.1.1",
+            "fd00::1",
+            "::ffff:172.19.0.1",
+        ] {
+            assert!(!allowed("provider.invalid", ip.parse().unwrap(), false));
+            assert!(allowed("provider.invalid", ip.parse().unwrap(), true));
+        }
+        assert!(allowed("127.0.0.1", "127.0.0.1".parse().unwrap(), false));
+        assert!(!allowed(
+            "provider.invalid",
+            "169.254.169.254".parse().unwrap(),
+            true
+        ));
     }
 }

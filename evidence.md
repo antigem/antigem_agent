@@ -6,6 +6,27 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-005"></a>
+
+### RUN-005 · 2026-12-27 · P05 standalone exit
+
+**Passed offline** on Linux x86_64 with Rust 1.97.0, working tree for `P05: Add provider dialects, scoped request editing and offline catalog updates`. Added a [provider editor and guide](docs/provider-guide.md), scoped authentication, price and recovery settings, seven wire dialects, volatile continuation handling, private inspector retention and a versioned local catalog.
+
+- Release build, 32 workspace tests, documentation tests, four network-disabled CLI tests, formatting, all-target Clippy and Rustdoc with warnings denied passed. Optimized seed 37 suites passed 20/20 in P05, 40/40 in all and 43/43 in release after the [development corrections](#run-005a). All reports recorded cleanup and zero attempted external service access. No real credentials or charges. Loopback peers were isolated by destination and synthetic host data, without a network namespace.
+- A02–A04, A22. Twelve independent request/response pairs across seven [dialects](sim/cases/dialects.json), 77 local HTTP submissions and three [continuation groups](sim/cases/continuations.json) exercised streaming, cancellation, incomplete calls, errors, gzip and limits. Verified policy precedence, bounded retry decisions, usage subtotals, model aliases, conflicting auth and origin binding. The fixed Bedrock signature matched an independently calculated HMAC fixture. The eight terminal scenarios passed, including read, patch, reattach and recovery through five tool-capable formats. The release decoder survived 336 malformed and mutated probes, seed 37. No rejected mutation emitted a success event.
+- A19 and B04. The [33,814-byte index](providers/catalog/index.tsv) matched all 338 ledger IDs, with 327 partial candidate mappings, 9 blocked and 2 pending. The [additional list](providers/catalog/plugins.tsv) tracks 18 gateways or account routes independently. A local release run measured 177 µs for a search and 12,858 µs for the inventory checks. From 1,000 synthetic tools the builder included only 10 selected schemas, producing 1,605 bytes in 2,020 µs including registration. Catalog CLI tests covered review, trusted digest, stale revision, pinning and rollback.
+- A21, A23, B11. A hidden synthetic credential and split echo were absent from terminal output, the private state files, traces and exports. Verified quota eviction, purge, no fork inheritance and refusal to another actor. The 15-process history rerun peaked at 9,008 KiB, with settled medians of 8,892/8,816/8,844 KiB. Linux default release size was 9,320,360 bytes. The six additional Android API 24 cross-builds linked with 16 KiB ELF segment alignment. Lean and portable sizes were 3,457,764/4,875,980 bytes for ARMv7, 4,488,488/6,699,936 for ARM64 and 4,763,592/7,237,368 for x86_64.
+
+**Limits** — All provider evidence is simulated. Account onboarding, external subscription flows, actual model quality, production prices, managed OAuth renewal and devices are unconfirmed. Catalog row counts measure metadata. Unsupported API families remain classified in the ledger. The SQLite migration adds catalog and trace tables.
+
+**Recovery** — Roll back a bad catalog pointer, keep manual profiles, disable the failed adapter and purge private inspection records independently. Never reuse an old credential on a new destination.
+
+<a id="run-005a"></a>
+
+### RUN-005A · 2026-12-27 · P05 development feedback
+
+The initial single-response fixtures passed. A separate terminal replay using two consecutive Gemini calls without upstream IDs exposed a duplicate synthetic ID. The decoder now derives a local ordinal from completed call pairs. The generated identifier stays outside Gemini requests. All eight terminal scenarios passed after the fix. The hidden synthetic credential test also passed when run against the default network-enabled debug binary. An earlier invocation used the network-disabled build, which rejected the command before prompting. CLI catalog import and rollback passed with a separate private directory. These observations are offline only.
+
 <a id="run-004"></a>
 
 ### RUN-004 · 2026-12-27 · P04 standalone exit

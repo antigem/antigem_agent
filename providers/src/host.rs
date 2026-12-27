@@ -1,9 +1,10 @@
 //! Host-supplied HTTP prototype. The native side owns account injection
 //! and socket cancellation. The Rust owner validates identity and framing.
 use crate::{
-    chat::{Batch, Decoder},
+    chat::Batch,
     plan::{Authorized, Plan},
     privacy::Privacy,
+    wire::decode::Decoder,
 };
 use antigem_contract::*;
 
@@ -26,7 +27,7 @@ impl HostExchange {
     ) -> Result<Self> {
         let p = plan.plan();
         p.check(generation, now)?;
-        let decoder = Decoder::new(p.stream(), p.max_response_bytes(), privacy);
+        let decoder = Decoder::for_plan(p, privacy);
         Ok(Self {
             plan,
             attempt: id,

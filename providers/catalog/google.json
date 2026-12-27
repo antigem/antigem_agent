@@ -1,0 +1,1 @@
+{"provider":"google","endpoint":"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent","auth":{"kind":"header","name":"x-goog-api-key"},"models":[{"id":"gemini-2.5-flash","operation":"chat","dialect":"gemini","tools":true,"context_tokens":32768,"price":null}]}

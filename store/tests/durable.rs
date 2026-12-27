@@ -175,7 +175,7 @@ fn migration_rolls_back_and_rejects_future_schema() {
     drop(db);
     let path = root.path().join("agent.sqlite");
     let raw = Connection::open(&path).unwrap();
-    raw.execute_batch("DROP TABLE refs; DROP TABLE requests; DROP TABLE pins; DROP TABLE artifacts; PRAGMA user_version=1;").unwrap();
+    raw.execute_batch("DROP TABLE inspector; DROP TABLE catalog_origin; DROP TABLE catalog_head; DROP TABLE catalog_shards; DROP TABLE refs; DROP TABLE requests; DROP TABLE pins; DROP TABLE artifacts; PRAGMA user_version=1;").unwrap();
     drop(raw);
     // Existing settings collide near the end of migration. Partial schema
     // additions from the failed transaction must not survive.

@@ -77,3 +77,7 @@ First cover one route per core family with replay data, then representative gate
 [CLI reference](cli.md) · [P02 evidence](../evidence.md#run-002) · [Request reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/) · [Synthetic streaming capture](../sim/cases/chat.sse)
 
 P02 fixture revision 1 covers one assistant choice, JSON or SSE, indexed function calls, public content and usage. SSE requires a valid finish reason followed by a complete `[DONE]` event. No draft can authorize execution. Use an explicit model and full URL. Provider-specific extras, continuation and live account behavior have separate evidence gates.
+
+## P05 implementation map
+
+Use the [standalone guide](provider-guide.md) for the shipped editor surface. The [route matrix](../sim/cases/dialects.json), [tool continuations](../sim/cases/continuations.json), [per-ID index](../providers/catalog/index.tsv) and [additional compatibility queue](../providers/catalog/plugins.tsv) are separate records. Only the named protocol subsets have simulated exchange evidence. The index remains an inventory. Updates are owner-reviewed local inputs, with no automatic call to a public feed. Existing account and model selections are independent of those updates.

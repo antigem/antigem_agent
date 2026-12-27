@@ -1,0 +1,19 @@
+source	state	detail
+custom	partial	owner-defined JSON and SSE mappings
+ollama	partial	select the Chat Completions endpoint and an exact local model
+lm-studio	partial	select the Chat Completions endpoint and an exact local model
+vllm	partial	explicit Chat Completions route
+litellm	partial	explicit gateway and account
+openrouter	partial	explicit API credential and model
+cloudflare-gateway	partial	explicit gateway without account discovery
+github-copilot	blocked	subscription sign-in unavailable
+gitlab	pending	no managed sign-in
+google-plans	blocked	subscription sign-in unavailable
+opencode-go	pending	account terms and managed sign-in unconfirmed
+opencode-zen	pending	account terms and managed sign-in unconfirmed
+openai-codex	blocked	subscription sign-in unavailable
+openai-chatgpt	blocked	subscription sign-in unavailable
+claude-agent	blocked	native integration required
+azure	partial	explicit deployment and API version
+vertex	partial	prompted access token and project only
+bedrock	partial	regional Converse with host signing

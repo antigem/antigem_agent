@@ -146,14 +146,14 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P04**. Follow the [coverage ledger](research/providers.md). This is an ongoing coverage program with a finite initial gate.
 
-- [ ] **P05.1** Implement the full request editor, typed overlays, account separation, capability inspection, manual model IDs, route-specific costs and redacted request/response comparison. Add [recovery presets and overrides](docs/15-api-recovery.md) per account, model, operation, profile and invocation, with an effective policy preview.
-- [ ] **P05.2** Add Responses, Messages and Gemini codecs one at a time with capture/replay fixtures. Preserve opaque continuation data only where compatible. Complete usage, cancellation, partial call and error matrices per dialect.
-- [ ] **P05.3** Add the lean provider index, lazy model shards, offline discovery, source updates, rollback and exception registry. Account for every listed ID as supported, partial, blocked or pending. Track OpenCode plugin-only sources independently.
-- [ ] **P05.4** Expand to cloud auth, custom schemas and specialized APIs. The [missing-route breakdown](research/providers.md#what-the-first-four-codecs-would-miss) suggests prioritizing Bedrock next. Never hold the first CLI release for all live accounts. Never market catalog presence as working compatibility.
+- [x] **P05.1** Implement the full request editor, typed overlays, account separation, capability inspection, manual model IDs, route-specific costs and redacted request/response comparison. Add [recovery presets and overrides](docs/15-api-recovery.md) per account, model, operation, profile and invocation, with an effective policy preview.
+- [x] **P05.2** Add Responses, Messages and Gemini codecs one at a time with capture/replay fixtures. Preserve opaque continuation data only where compatible. Complete usage, cancellation, partial call and error matrices per dialect.
+- [x] **P05.3** Add the lean provider index, lazy model shards, offline discovery, source updates, rollback and exception registry. Account for every listed ID as supported, partial, blocked or pending. Track OpenCode plugin-only sources independently.
+- [x] **P05.4** Expand to cloud auth, custom schemas and specialized APIs. The [missing-route breakdown](research/providers.md#what-the-first-four-codecs-would-miss) suggests prioritizing Bedrock next. Never hold the first CLI release for all live accounts. Never market catalog presence as working compatibility.
 
-- [ ] **P05.T · Offline check** — Replay independent request and response examples for each codec. Apply [catalog and custom-route cases](docs/14-offline-testing.md#provider-matrix) to every pinned ID. Repeat A22 across supported routes and verify override precedence and retry classifications. Report missing protocol coverage separately from catalog parsing. No online discovery or credentials.
+- [x] **P05.T · Offline check** — Replay independent request and response examples for each codec. Apply [catalog and custom-route cases](docs/14-offline-testing.md#provider-matrix) to every pinned ID. Repeat A22 across supported routes and verify override precedence and retry classifications. Report missing protocol coverage separately from catalog parsing. No online discovery or credentials.
 
-- [ ] **P05.E · Exit review** — All four core dialects have fixtures, supported routes have explicit evidence, every catalog row has a disposition and custom URLs cannot inherit stale credentials. A02–A04, A19, A21, A22 and B04. **Recovery**. Pin the previous catalog and disable only a failing adapter.
+- [x] **P05.E · Exit review** — All four core dialects have fixtures, supported routes have explicit evidence, every catalog row has a disposition and custom URLs cannot inherit stale credentials. A02–A04, A19, A21, A22 and B04. **Recovery**. Pin the previous catalog and disable only a failing adapter.
 
 <a id="p06"></a>
 

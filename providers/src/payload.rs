@@ -15,12 +15,15 @@ enum Backing {
 #[derive(Clone)]
 pub struct Payload {
     inner: Arc<Backing>,
+    masked: Option<Arc<(String, Lease)>>,
     len: usize,
     chunk: usize,
 }
 impl Serialize for Payload {
     fn serialize<S: Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
-        if let Some(text) = self.resident() {
+        if let Some(value) = &self.masked {
+            s.serialize_str(&value.0)
+        } else if let Some(text) = self.resident() {
             s.serialize_str(text)
         } else {
             serde_json::json!({"private_spool_bytes":self.len}).serialize(s)
@@ -32,6 +35,7 @@ impl Payload {
         let len = bytes.len();
         let lease = pool.reserve(Kind::Request, chat, bytes.capacity() as u64 + 128)?;
         Ok(Self {
+            masked: None,
             inner: Arc::new(Backing::Resident(
                 String::from_utf8(bytes).map_err(|_| Error::InvalidMessage)?,
                 lease,
@@ -39,6 +43,28 @@ impl Payload {
             len,
             chunk: pool.policy().provider.chunk_kib as usize * 1024,
         })
+    }
+    pub(crate) fn mask(
+        &mut self,
+        preview: Vec<u8>,
+        pool: &Budget,
+        chat: Option<&SessionId>,
+    ) -> Result<()> {
+        let lease = pool.reserve(Kind::Request, chat, preview.capacity() as u64 + 128)?;
+        self.masked = Some(Arc::new((
+            String::from_utf8(preview).map_err(|_| Error::InvalidMessage)?,
+            lease,
+        )));
+        Ok(())
+    }
+    pub fn protected(&self) -> bool {
+        self.masked.is_some()
+    }
+    pub fn preview(&self) -> Option<&str> {
+        self.masked
+            .as_ref()
+            .map(|p| p.0.as_str())
+            .or_else(|| self.resident())
     }
     pub fn resident(&self) -> Option<&str> {
         match self.inner.as_ref() {

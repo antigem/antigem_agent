@@ -227,7 +227,7 @@ impl Database {
         let pool = self.budget();
         let p = pool.policy();
         let bytes = plan.payload().len() as u64;
-        if bytes <= p.provider.spool_after_mib * MIB {
+        if plan.payload().protected() || bytes <= p.provider.spool_after_mib * MIB {
             return Ok(());
         }
         if bytes > p.disk.job_spool_mib * MIB {

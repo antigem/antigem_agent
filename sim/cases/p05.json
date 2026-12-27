@@ -1,0 +1,9 @@
+[
+ {"id":"tool-projection","phase":"P05","revision":1,"tags":["B04","A23"],"requires":["preview"],"expect":{"registrations":1000,"selected":10}},
+ {"id":"trace-retention","phase":"P05","revision":1,"tags":["A21","A07","A23"],"requires":["storage-failure"],"expect":{"external":0,"leaks":0}},
+ {"id":"provider-editor","phase":"P05","revision":1,"tags":["quick","A03","A04","A21","A22"],"requires":["preview","api-recovery"],"expect":{"network":0}},
+ {"id":"dialect-matrix","phase":"P05","revision":1,"tags":["quick","A02","A04","A22"],"requires":["provider-editor","chat-splits"],"expect":{"dialects":7,"successfulBodies":12}},
+ {"id":"call-continuation","phase":"P05","revision":1,"tags":["A02","A07","A21"],"requires":["dialect-matrix","chat-first-turn"],"expect":{"groups":3,"leaks":0}},
+ {"id":"catalog","phase":"P05","revision":1,"tags":["A19","A23","B04"],"requires":["provider-editor","budget-reload"],"expect":{"providers":338,"partial":327,"blocked":9,"pending":2}},
+ {"id":"route-http","phase":"P05","revision":1,"tags":["A02","A04","A22"],"requires":["http-peer","dialect-matrix","api-recovery-restart"],"expect":{"dialects":7}}
+]
