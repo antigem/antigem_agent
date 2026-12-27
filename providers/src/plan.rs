@@ -220,6 +220,8 @@ pub struct Plan {
     #[serde(skip)]
     route: std::sync::Arc<Route>,
     method: &'static str,
+    #[serde(skip)]
+    service: bool,
     endpoint: String,
     headers: BTreeMap<String, String>,
     body: Payload,
@@ -234,6 +236,9 @@ pub struct Plan {
     max_response_bytes: usize,
 }
 impl Plan {
+    pub fn is_service(&self) -> bool {
+        self.service
+    }
     pub fn route(&self) -> &Route {
         &self.route
     }
@@ -366,95 +371,7 @@ impl Preparation<'_> {
             return Err(Error::Denied);
         }
         let guard = self.privacy;
-        for s in [
-            &p.endpoint,
-            &p.model,
-            p.account.as_str(),
-            p.provider.as_str(),
-            p.id.as_str(),
-        ] {
-            guard.require_clean(s)?
-        }
-        let mut headers = BTreeMap::from([
-            ("content-type".into(), "application/json".into()),
-            (
-                "accept".into(),
-                if p.stream {
-                    "text/event-stream".into()
-                } else {
-                    "application/json".into()
-                },
-            ),
-        ]);
-        guard.require_clean(&endpoint)?;
-        let mut query_credential = None;
-        if scope.is_some() {
-            match &p.route.auth {
-                Auth::Header { name } => {
-                    headers.insert(name.to_ascii_lowercase(), "[host credential]".into());
-                }
-                Auth::Query { name } => {
-                    query_credential = Some(name.clone());
-                }
-                Auth::Aws { .. } => {
-                    headers.insert("authorization".into(), "[host signature]".into());
-                }
-                _ => {
-                    headers.insert("authorization".into(), "Bearer [host credential]".into());
-                }
-            }
-        }
-        if p.route.dialect == Dialect::Messages {
-            headers.insert("anthropic-version".into(), "2023-06-01".into());
-        }
-        if p.route.gzip {
-            headers.insert("accept-encoding".into(), "gzip".into());
-        }
-        let mut custom = p.headers.clone();
-        let mut seen_headers = BTreeSet::new();
-        for (name, v) in &p.route.headers {
-            if !seen_headers.insert(name.to_ascii_lowercase()) {
-                return Err(Error::RequestConflict);
-            }
-            custom.retain(|k, _| !k.eq_ignore_ascii_case(name));
-            if let Some(text) = v {
-                custom.insert(name.clone(), text.clone());
-            }
-        }
-        for (k, v) in &custom {
-            guard.require_clean(k)?;
-            guard.require_clean(v)?;
-            let name = k.to_ascii_lowercase();
-            if matches!(
-                name.as_str(),
-                "host"
-                    | "content-length"
-                    | "content-encoding"
-                    | "transfer-encoding"
-                    | "connection"
-                    | "expect"
-                    | "upgrade"
-                    | "trailer"
-                    | "te"
-                    | "authorization"
-                    | "cookie"
-                    | "set-cookie"
-                    | "x-api-key"
-                    | "accept-encoding"
-            ) || name.starts_with("x-amz-")
-                || name.starts_with("proxy-")
-                || name.contains("token")
-                || name.contains("secret")
-                || name.ends_with("-key")
-                || http::HeaderName::from_bytes(k.as_bytes()).is_err()
-                || http::HeaderValue::from_str(v).is_err()
-                || v.trim() != v
-                || v.len() > 4096
-                || headers.insert(name, v.clone()).is_some()
-            {
-                return Err(Error::Denied);
-            }
-        }
+        let (headers, query_credential) = application_headers(p, &endpoint, &scope, guard)?;
         let reserved = p
             .route
             .price
@@ -663,6 +580,7 @@ impl Preparation<'_> {
         }
         Ok(Plan {
             method: "POST",
+            service: false,
             endpoint,
             route: std::sync::Arc::new(p.route.clone()),
             headers,
@@ -672,6 +590,228 @@ impl Preparation<'_> {
             credential_version: self.credential_version,
             stream: p.stream,
             max_response_bytes: p.max_response_bytes.min(policy.max_response_bytes as usize),
+        })
+    }
+}
+
+fn application_headers(
+    p: &Profile,
+    endpoint: &str,
+    scope: &Option<Scope>,
+    guard: &Privacy,
+) -> Result<(BTreeMap<String, String>, Option<String>)> {
+    for s in [
+        &p.endpoint,
+        &p.model,
+        p.account.as_str(),
+        p.provider.as_str(),
+        p.id.as_str(),
+    ] {
+        guard.require_clean(s)?
+    }
+    let mut headers = BTreeMap::from([
+        ("content-type".into(), "application/json".into()),
+        (
+            "accept".into(),
+            if p.stream {
+                "text/event-stream".into()
+            } else {
+                "application/json".into()
+            },
+        ),
+    ]);
+    guard.require_clean(endpoint)?;
+    let mut query_credential = None;
+    if scope.is_some() {
+        match &p.route.auth {
+            Auth::Header { name } => {
+                headers.insert(name.to_ascii_lowercase(), "[host credential]".into());
+            }
+            Auth::Query { name } => {
+                query_credential = Some(name.clone());
+            }
+            Auth::Aws { .. } => {
+                headers.insert("authorization".into(), "[host signature]".into());
+            }
+            _ => {
+                headers.insert("authorization".into(), "Bearer [host credential]".into());
+            }
+        }
+    }
+    if p.route.dialect == Dialect::Messages {
+        headers.insert("anthropic-version".into(), "2023-06-01".into());
+    }
+    if p.route.gzip {
+        headers.insert("accept-encoding".into(), "gzip".into());
+    }
+    let mut custom = p.headers.clone();
+    let mut seen_headers = BTreeSet::new();
+    for (name, v) in &p.route.headers {
+        if !seen_headers.insert(name.to_ascii_lowercase()) {
+            return Err(Error::RequestConflict);
+        }
+        custom.retain(|k, _| !k.eq_ignore_ascii_case(name));
+        if let Some(text) = v {
+            custom.insert(name.clone(), text.clone());
+        }
+    }
+    for (k, v) in &custom {
+        guard.require_clean(k)?;
+        guard.require_clean(v)?;
+        let name = k.to_ascii_lowercase();
+        if matches!(
+            name.as_str(),
+            "host"
+                | "content-length"
+                | "content-encoding"
+                | "transfer-encoding"
+                | "connection"
+                | "expect"
+                | "upgrade"
+                | "trailer"
+                | "te"
+                | "authorization"
+                | "cookie"
+                | "set-cookie"
+                | "x-api-key"
+                | "accept-encoding"
+        ) || name.starts_with("x-amz-")
+            || name.starts_with("proxy-")
+            || name.contains("token")
+            || name.contains("secret")
+            || name.ends_with("-key")
+            || http::HeaderName::from_bytes(k.as_bytes()).is_err()
+            || http::HeaderValue::from_str(v).is_err()
+            || v.trim() != v
+            || v.len() > 4096
+            || headers.insert(name, v.clone()).is_some()
+        {
+            return Err(Error::Denied);
+        }
+    }
+
+    Ok((headers, query_credential))
+}
+
+/// Host-built, separately consented media transfer. Raw inputs are never
+/// serialized as a transcript or accepted as profile overlays.
+pub struct ServiceRequest {
+    pub operation: OperationKind,
+    pub body: Vec<u8>,
+    pub content_type: String,
+    pub preview: serde_json::Value,
+    pub reserved_micros: u64,
+}
+impl ServiceRequest {
+    pub fn seal(
+        self,
+        p: &Profile,
+        binding: &Binding,
+        privacy: &Privacy,
+        version: Option<u64>,
+        now: u64,
+        pool: &Budget,
+    ) -> Result<Plan> {
+        if !matches!(
+            self.operation,
+            OperationKind::Generation
+                | OperationKind::Edit
+                | OperationKind::Status
+                | OperationKind::Vision
+        ) || !p.route.overlays.is_empty()
+            || !p.route.aliases.is_empty()
+            || p.route.cap_micros.is_some()
+            || p.route.dialect != Dialect::ChatCompletions
+            || p.preset != Preset::Blank
+            || !p.sources.is_empty()
+            || p.base.is_some()
+        {
+            return Err(Error::Denied);
+        }
+        if self.body.len() > 16 << 20 || self.body.is_empty() {
+            return Err(Error::TooLarge);
+        }
+        if self.content_type != "application/json"
+            && !(self.operation == OperationKind::Edit
+                && self
+                    .content_type
+                    .strip_prefix("multipart/form-data; boundary=")
+                    .is_some_and(|s| {
+                        s.len() <= 70
+                            && !s.is_empty()
+                            && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                    }))
+        {
+            return Err(Error::InvalidMessage);
+        }
+        let endpoint = p.route.build_url(p)?;
+        let mut scope = p.scope()?;
+        if scope.is_some() != version.is_some() {
+            return Err(Error::Authentication);
+        }
+        if let Some(s) = &mut scope {
+            s.purpose = format!("media/{:?}", self.operation);
+        }
+        let (mut headers, query_credential) = application_headers(p, &endpoint, &scope, privacy)?;
+        headers.insert("content-type".into(), self.content_type);
+        privacy.validate_json(&self.preview)?;
+        let body = Payload::binary(self.body, encode(&self.preview)?, pool, &binding.session_id)?;
+        privacy.check_payload(&body)?;
+        let mut selected = p.clone();
+        selected.route.operation = self.operation;
+        let (recovery, origins) = editor::resolve(&selected, None)?;
+        let limit = p
+            .max_response_bytes
+            .min(pool.policy().provider.max_response_bytes as usize);
+        let manifest = Manifest {
+            previous_calls: 0,
+            preview_only: p.route.preview_only,
+            model: p.model.clone(),
+            dialect: p.route.dialect,
+            operation: self.operation,
+            capabilities: Capabilities {
+                tools: false,
+                streaming: p.stream,
+                continuation: false,
+                model_in_url: p.endpoint.contains("{model}"),
+                version: "media/1",
+            },
+            pricing: None,
+            reserved_micros: Some(self.reserved_micros),
+            recovery_origins: origins,
+            query_credential,
+            private_network: p.route.private_network,
+            keep_alive_ms: p.route.keep_alive_ms.unwrap_or(30000),
+            overlay_paths: vec![],
+            profile: p.id.clone(),
+            revision: p.revision,
+            account: p.account.clone(),
+            provider: p.provider.clone(),
+            included: vec!["media".into()],
+            omitted: vec![],
+            redactions: vec![],
+            estimated_input_tokens: 0,
+            output_reserve: 0,
+            known_price: true,
+            requested_response_bytes: p.max_response_bytes,
+            effective_response_bytes: limit,
+            max_attempts: recovery.max_attempts(),
+            recovery,
+            grant_generation: binding.owner_generation,
+            expires_at: now.saturating_add(300000),
+        };
+        Ok(Plan {
+            service: true,
+            method: "POST",
+            endpoint,
+            scope,
+            headers,
+            body,
+            manifest,
+            route: std::sync::Arc::new(selected.route),
+            stream: p.stream,
+            credential_version: version,
+            max_response_bytes: limit,
         })
     }
 }

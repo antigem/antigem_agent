@@ -1,0 +1,8 @@
+[
+ {"id":"image-ingest","phase":"P07","revision":1,"tags":["quick","A07","A14","A23"],"requires":["preview","spool-full"],"expect":{"transfers":0,"max_side":8}},
+ {"id":"media-grants","phase":"P07","revision":1,"tags":["A14","A07","A22"],"requires":["image-ingest","provider-editor"],"expect":{"deniedUploads":0}},
+ {"id":"image-routes","phase":"P07","revision":1,"tags":["A14","A22","B07"],"requires":["media-grants","route-http"],"expect":{"requests":7}},
+ {"id":"image-job","phase":"P07","revision":1,"tags":["A14","A17","A22","B07"],"requires":["media-grants","api-recovery-restart"],"expect":{"generations":1,"status":1,"charges":1}},
+ {"id":"media-pressure","phase":"P07","revision":1,"tags":["A23","B07","B11"],"requires":["image-ingest","capacity-race"],"expect":{"images":96}},
+ {"id":"image-disconnect","phase":"P07","revision":1,"tags":["A14","A17","A22","B07"],"requires":["image-job"],"expect":{"generations":1,"status":1,"charges":1}}
+]

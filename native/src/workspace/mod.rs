@@ -639,3 +639,94 @@ impl Tools for Workspace {
         })
     }
 }
+
+/// A trusted service can prepare a separate operation only after the ordinary
+/// tool policy has inspected the model arguments. Confirmation remains owned
+/// by the session. The reviewer is consumed at the effect boundary.
+pub struct ServiceReview {
+    proposal: Proposal,
+    preview: Option<String>,
+    approval_ms: u64,
+}
+impl ServiceReview {
+    pub fn call(&self) -> &Call {
+        self.proposal.call()
+    }
+    pub fn describe(&mut self, preview: String) -> Result<()> {
+        if preview.is_empty() || preview.len() > 65536 {
+            return Err(Error::TooLarge);
+        }
+        self.preview = Some(preview);
+        Ok(())
+    }
+}
+impl Tools for ServiceReview {
+    fn review(&mut self, call: &Call) -> Review {
+        if self.proposal.original() != call {
+            return Review::Deny;
+        }
+        if let Some(preview) = &self.preview {
+            Review::Confirm(if self.proposal.audit().changed {
+                format!("{}\n{preview}", self.proposal.preview())
+            } else {
+                preview.clone()
+            })
+        } else {
+            Review::Deny
+        }
+    }
+    fn approval_ms(&self) -> u64 {
+        self.approval_ms
+    }
+    fn audit(&self) -> Option<Data> {
+        let a = self.proposal.audit();
+        Some(Data::PolicyChecked {
+            revision: a.revision,
+            decision: if self.preview.is_some() {
+                "Ask"
+            } else {
+                "Deny"
+            }
+            .into(),
+            rules: a.rules.clone(),
+            hooks: a.hooks.clone(),
+            changed: a.changed,
+            reason: a.reason.into(),
+        })
+    }
+}
+impl Workspace {
+    pub fn review_service(&mut self, call: &Call, now: Clock) -> Result<ServiceReview> {
+        let proposal = self.gate.review(&self.principal(), call, now.unix_ms)?;
+        if proposal.decision() != Decision::Ask || self.cancel.load(Ordering::Acquire) {
+            return Err(Error::Denied);
+        }
+        Ok(ServiceReview {
+            proposal,
+            preview: None,
+            approval_ms: self.approval_ms(),
+        })
+    }
+    pub fn authorize_service(
+        &mut self,
+        review: ServiceReview,
+        permit: &Permit,
+        now: Clock,
+    ) -> Result<Call> {
+        if review.preview.is_none()
+            || permit.actor() != &self.actor
+            || permit.binding() != &self.binding
+            || self.cancel.load(Ordering::Acquire)
+        {
+            return Err(Error::Denied);
+        }
+        self.root.recheck()?;
+        self.gate.authorize(
+            review.proposal,
+            &self.principal(),
+            permit.call(),
+            permit.approved(now),
+            now.unix_ms,
+        )
+    }
+}

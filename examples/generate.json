@@ -1,0 +1,7 @@
+{
+  "id": "illustration-1",
+  "action": "generate",
+  "model": "artist",
+  "prompt": "A small red kite above green hills",
+  "count": 1
+}

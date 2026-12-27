@@ -158,6 +158,9 @@ impl Database {
     }
 }
 impl SqlStore {
+    pub fn actor(&self) -> &ActorId {
+        &self.actor
+    }
     pub fn binding(&self) -> &Binding {
         &self.binding
     }

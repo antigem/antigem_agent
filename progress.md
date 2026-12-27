@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-27 · P06 standalone accepted**
+**2026-12-27 · P07 standalone accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **7 / 21** for standalone scope |
-| Local phase commits | **7** phase completions plus one P00 design addendum. Owner handles all pushes. |
-| Numbered work steps completed | **23 / 66** |
-| Implementation and release steps after P00 | **19 / 62** |
-| Offline checks | P00 design documented. **6 / 20** executable phase checks passed. |
+| Phases accepted | **8 / 21** for standalone scope |
+| Local phase commits | **8** phase completions plus one P00 design addendum. Owner handles all pushes. |
+| Numbered work steps completed | **26 / 66** |
+| Implementation and release steps after P00 | **22 / 62** |
+| Offline checks | P00 design documented. **7 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P07.1 · Add bounded image ingestion, local previews and per-destination vision approval.
+**Next** — P08.1 · Implement deterministic context selection, approved memory and isolated side requests.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -34,7 +34,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P04](ROADMAP.md#p04) | Durable CLI and phone feasibility | 3/3 | [Passed](evidence.md#run-004) | Reviewed | Accepted |
 | [P05](ROADMAP.md#p05) | Provider coverage and configuration | 4/4 | [Passed](evidence.md#run-005) | Reviewed | Accepted |
 | [P06](ROADMAP.md#p06) | Hooks, commands and jobs | 3/3 | [Passed](evidence.md#run-006) | Reviewed | Accepted |
-| [P07](ROADMAP.md#p07) | Image input, generation and editing | 0/3 | Pending | Open | Planned |
+| [P07](ROADMAP.md#p07) | Image input, generation and editing | 3/3 | [Passed](evidence.md#run-007) | Reviewed | Accepted |
 | [P08](ROADMAP.md#p08) | Memory, context and /btw | 0/3 | Pending | Open | Planned |
 | [P09](ROADMAP.md#p09) | Live MCP and cache behavior | 0/3 | Pending | Open | Planned |
 | [P10](ROADMAP.md#p10) | Code and Hybrid modes | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,20 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-27 · P07 standalone accepted
+
+- **Completed** — P07.1, P07.2, P07.3, P07.T, P07.E (0/3 to 3/3). Implemented [local image import, preview, transforms, masks, generation, editing and independent vision](docs/media.md). Added explicit image-profile selection, one-use consent, protected binary transfers, durable billing records and recovery by provider job ID.
+- **Evidence** — [RUN-007](evidence.md#run-007). Only synthetic image data and scripted HTTP peers were used. Provider quality, real billing, remote cancellation and mobile performance remain unconfirmed. Only the documented static PNG and JPEG subset is accepted. Visible pixel content needs manual privacy review.
+- **Recovery** — Disable the affected media profile and keep its artifacts and receipts. Poll a supported existing job only after review. Never regenerate an uncertain submission automatically.
+- **Local commit** — `P07: Add bounded media tools and recoverable image requests`. No push.
+- **Next** — P08.1 · Implement deterministic context selection, approved memory and isolated side requests.
+
+### 2026-12-27 · P07 image operations and interim verification
+
+- **In progress** — Implementations are in `media/`, `store/src/media.rs`, `providers/src/plan.rs`, `native/src/http.rs`, the [CLI media guide](docs/media.md) and `sim/src/p07/`. New commands handle local media, separately approved image tools and job status. See [RUN-007A](evidence.md#run-007a).
+- **Remaining** — Verify the final stress, feature selection and cross-build reports. Keep the parent work open until the exit review. Use the same private directory for receipt lookup, and keep images disabled if a route fails.
+- **Commit pending** — `P07: Add bounded media tools and recoverable image requests`. No push. P08 follows after this commit.
 
 ### 2026-12-27 · P06 standalone accepted
 

@@ -10,6 +10,7 @@ pub trait Spool: Send + Sync {
 }
 enum Backing {
     Resident(String, Lease),
+    Binary(Vec<u8>, Lease),
     Private(Arc<dyn Spool>),
 }
 #[derive(Clone)]
@@ -69,6 +70,30 @@ impl Payload {
     pub fn resident(&self) -> Option<&str> {
         match self.inner.as_ref() {
             Backing::Resident(s, _lease) => Some(s),
+            Backing::Private(_) | Backing::Binary(..) => None,
+        }
+    }
+    pub(crate) fn binary(
+        bytes: Vec<u8>,
+        preview: Vec<u8>,
+        pool: &Budget,
+        id: &SessionId,
+    ) -> Result<Self> {
+        let len = bytes.len();
+        let lease = pool.reserve(Kind::Request, Some(id), bytes.capacity() as u64 + 128)?;
+        let mut data = Self {
+            inner: Arc::new(Backing::Binary(bytes, lease)),
+            masked: None,
+            len,
+            chunk: pool.policy().provider.chunk_kib as usize * 1024,
+        };
+        data.mask(preview, pool, Some(id))?;
+        Ok(data)
+    }
+    pub fn resident_bytes(&self) -> Option<&[u8]> {
+        match self.inner.as_ref() {
+            Backing::Resident(text, _) => Some(text.as_bytes()),
+            Backing::Binary(data, _lease) => Some(data),
             Backing::Private(_) => None,
         }
     }
@@ -92,6 +117,10 @@ impl Payload {
         match self.inner.as_ref() {
             Backing::Resident(s, _) => {
                 buf.copy_from_slice(&s.as_bytes()[offset..offset + buf.len()]);
+                Ok(())
+            }
+            Backing::Binary(data, _) => {
+                buf.copy_from_slice(&data[offset..offset + buf.len()]);
                 Ok(())
             }
             Backing::Private(spool) => spool.read_exact_at(offset as u64, buf),

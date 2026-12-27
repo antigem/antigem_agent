@@ -308,6 +308,14 @@ impl<S: SessionStore> Session<S> {
     pub fn cursor(&self) -> u64 {
         self.seq
     }
+    pub fn proposed(&self) -> Option<&Call> {
+        self.run
+            .as_ref()
+            .filter(|r| r.state == State::Proposed)?
+            .pending
+            .front()
+            .map(AsRef::as_ref)
+    }
     pub fn request(&self) -> Option<&Request> {
         self.run
             .as_ref()

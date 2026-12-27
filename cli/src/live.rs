@@ -62,6 +62,12 @@ pub fn show(n: &Notice) {
     }
 }
 pub fn connect(p: &antigem_providers::plan::Profile) -> Result<(Client, Privacy)> {
+    connect_scoped(p, p.scope()?)
+}
+pub fn connect_scoped(
+    p: &antigem_providers::plan::Profile,
+    scope: Option<antigem_providers::plan::Scope>,
+) -> Result<(Client, Privacy)> {
     if p.route.preview_only {
         return Err(Error::Denied);
     }
@@ -69,7 +75,7 @@ pub fn connect(p: &antigem_providers::plan::Profile) -> Result<(Client, Privacy)
     let mut privacy = Privacy::default();
     privacy.require_clean(&p.endpoint)?;
     privacy.require_clean(p.account.as_str())?;
-    if let Some(scope) = p.scope()? {
+    if let Some(scope) = scope {
         if !io::stdin().is_terminal() || !io::stderr().is_terminal() {
             return Err(Error::Denied);
         }

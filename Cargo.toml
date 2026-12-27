@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["contract", "engine", "cli", "sim", "providers", "native", "store"]
+members = ["contract", "engine", "cli", "sim", "providers", "native", "store", "media"]
 default-members = ["cli"]
 
 [workspace.package]
@@ -11,6 +11,7 @@ license = "GPL-3.0-or-later"
 publish = false
 
 [workspace.dependencies]
+antigem-media = { path = "media" }
 antigem-store = { path = "store" }
 antigem-providers = { path = "providers" }
 antigem-native = { path = "native", default-features = false }

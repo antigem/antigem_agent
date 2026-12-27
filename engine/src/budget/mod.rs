@@ -35,6 +35,8 @@ pub struct Stats {
     pub control: u64,
     pub blocked: u64,
     pub leases: u64,
+    pub decoders: u64,
+    pub peak_decoders: u64,
     pub pressure: bool,
     pub pending: bool,
     pub evictions: u64,
@@ -53,6 +55,12 @@ struct State {
 }
 #[derive(Clone)]
 pub struct Budget(Arc<Mutex<State>>);
+pub struct DecodeSlot(Budget);
+impl Drop for DecodeSlot {
+    fn drop(&mut self) {
+        self.0.state().stats.decoders -= 1
+    }
+}
 struct Charge {
     pool: Budget,
     kind: Kind,
@@ -232,6 +240,15 @@ impl Budget {
                 }
             }
         }
+    }
+    pub fn begin_decode(&self) -> Result<DecodeSlot> {
+        let mut s = self.state();
+        if s.stats.decoders >= s.policy.images.concurrent_decodes {
+            return Err(Error::Busy);
+        }
+        s.stats.decoders += 1;
+        s.stats.peak_decoders = s.stats.peak_decoders.max(s.stats.decoders);
+        Ok(DecodeSlot(self.clone()))
     }
     pub fn reserve(&self, kind: Kind, chat: Option<&SessionId>, bytes: u64) -> Result<Lease> {
         let mut s = self.state();

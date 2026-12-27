@@ -183,13 +183,26 @@ impl Input {
         }
     }
 }
-pub fn open(path: &str, root: &str, private: Option<&str>, policy: Option<&str>) -> Result<()> {
-    launch(path, root, private, None, policy)
+pub fn open(
+    path: &str,
+    root: &str,
+    private: Option<&str>,
+    policy: Option<&str>,
+    images: Option<&str>,
+) -> Result<()> {
+    launch(path, root, private, None, policy, images)
 }
-pub fn resume(private: &str, id: &str, path: &str, root: &str, policy: Option<&str>) -> Result<()> {
+pub fn resume(
+    private: &str,
+    id: &str,
+    path: &str,
+    root: &str,
+    policy: Option<&str>,
+    images: Option<&str>,
+) -> Result<()> {
     let store =
         crate::database::open(private)?.attach(&ActorId::new("operator")?, &SessionId::new(id)?)?;
-    launch(path, root, Some(private), Some(store), policy)
+    launch(path, root, Some(private), Some(store), policy, images)
 }
 fn launch(
     path: &str,
@@ -197,7 +210,11 @@ fn launch(
     private: Option<&str>,
     existing: Option<SqlStore>,
     policy: Option<&str>,
+    images: Option<&str>,
 ) -> Result<()> {
+    if images.is_some() && (private.is_none() || !cfg!(feature = "media")) {
+        return Err(Error::Unsupported);
+    }
     let mut profile = load(path)?;
     if profile.preset == Preset::Blank || !profile.route.dialect.caps().tools {
         return Err(Error::Denied);
@@ -287,7 +304,25 @@ fn launch(
             store
         };
         eprintln!("Session {}", store.id());
-        let session = store.engine(ws.registry().into_keys().collect(), 16)?;
+        #[cfg(feature = "media")]
+        let images = images
+            .map(|path| {
+                if !ws.can_edit() {
+                    return Err(Error::Denied);
+                }
+                crate::media::coding::Tools::open(path, &store)
+            })
+            .transpose()?;
+        let registry = ws.registry();
+        #[cfg(feature = "media")]
+        let registry = {
+            let mut map = registry;
+            if let Some(m) = &images {
+                m.register(&mut map);
+            }
+            map
+        };
+        let session = store.engine(registry.into_keys().collect(), 16)?;
         if session.cursor() > 0 && session.state() != State::Ready {
             let window = store.window(antigem_store::Direction::Before, None, 12)?;
             eprintln!("Recent history on this host");
@@ -322,6 +357,8 @@ fn launch(
         }
         let mut host = Host {
             db: Some(store.db().clone()),
+            #[cfg(feature = "media")]
+            images,
             session,
             ws,
             client,
@@ -348,6 +385,8 @@ fn launch(
     )?;
     let mut host = Host {
         db: None,
+        #[cfg(feature = "media")]
+        images: None,
         session,
         ws,
         client,
@@ -358,6 +397,8 @@ fn launch(
     runtime()?.block_on(host.turn())
 }
 struct Host<S> {
+    #[cfg(feature = "media")]
+    images: Option<crate::media::coding::Tools>,
     db: Option<antigem_store::Database>,
     session: Session<S>,
     ws: Workspace,
@@ -454,6 +495,16 @@ impl<S: SessionStore> Host<S> {
     }
     async fn drive(&mut self, input: &mut Input, run: &RunId) -> Result<()> {
         let registry = self.ws.registry();
+        #[cfg(feature = "media")]
+        let registry = {
+            let mut map = registry;
+            if let Some(m) = &self.images {
+                m.register(&mut map);
+            }
+            map
+        };
+        #[cfg(feature = "media")]
+        let mut media_pending: Option<crate::media::coding::Pending> = None;
         let addition = self.ws.filter(Trigger::Prepare, "")?;
         if !addition.trim().is_empty() {
             self.profile.sources.push(Source {
@@ -516,12 +567,50 @@ impl<S: SessionStore> Host<S> {
                     continuation.extend(outcome.continuation)?;
                 }
                 State::Proposed => {
+                    #[cfg(feature = "media")]
+                    if let Some(images) = &self.images {
+                        media_pending = None;
+                        let call = self.session.proposed().ok_or(Error::Protocol)?;
+                        if images.handles(&call.name) {
+                            match self
+                                .ws
+                                .review_service(call, now(&self.client))
+                                .and_then(|r| images.propose(call, r))
+                            {
+                                Ok(mut pending) => {
+                                    self.session
+                                        .review(&mut pending.review, now(&self.client))?;
+                                    media_pending = Some(pending);
+                                }
+                                Err(e) => {
+                                    eprintln!("Image proposal blocked {e}");
+                                    self.session.review(&mut DenyAll, now(&self.client))?;
+                                }
+                            }
+                            continue;
+                        }
+                    }
                     self.session.review(&mut self.ws, now(&self.client))?;
                     if let Data::ToolResultReady { status, content } = self.last()?.data {
                         eprintln!("Tool {status:?} {content:?}");
                     }
                 }
                 State::Authorized => {
+                    #[cfg(feature = "media")]
+                    if let Some(pending) = media_pending.take() {
+                        self.images
+                            .as_ref()
+                            .ok_or(Error::Unavailable)?
+                            .execute(
+                                pending,
+                                &mut self.session,
+                                &mut self.ws,
+                                || now(&self.client),
+                                &mut input.rx,
+                            )
+                            .await?;
+                        continue;
+                    }
                     let result = self.ws.perform(&mut self.session, || now(&self.client))?;
                     eprintln!(
                         "Tool {:?} {}. Checkpoint {:?}",

@@ -175,13 +175,13 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P05**. Follow [image operations](docs/05-tools.md).
 
-- [ ] **P07.1** Add bounded artifact ingestion, input capability checks, local preview, vision disclosure, thumbnail and file picker adapters.
-- [ ] **P07.2** Implement one image-generation route, one edit path, mask validation, per-image model selection, progress and cost receipts. Include a hosted provider tool only with enforceable preauthorization.
-- [ ] **P07.3** Add alternate media routes incrementally. Keep text-only models usable with a separate image profile.
+- [x] **P07.1** Add bounded artifact ingestion, input capability checks, local preview, vision disclosure, thumbnail and file picker adapters.
+- [x] **P07.2** Implement one image-generation route, one edit path, mask validation, per-image model selection, progress and cost receipts. Include a hosted provider tool only with enforceable preauthorization.
+- [x] **P07.3** Add alternate media routes incrementally. Keep text-only models usable with a separate image profile.
 
-- [ ] **P07.T · Offline check** — Feed tiny image fixtures, edit masks, partial previews, corrupt data and fake billed receipts through the real media path. Verify model selection, upload consent, artifact limits, cleanup and no double billing in the simulated ledger. Run the A22 interrupted-job case.
+- [x] **P07.T · Offline check** — Feed tiny image fixtures, edit masks, partial previews, corrupt data and fake billed receipts through the real media path. Verify model selection, upload consent, artifact limits, cleanup and no double billing in the simulated ledger. Run the A22 interrupted-job case.
 
-- [ ] **P07.E · Exit review** — A14, A22 and B07, including cancellation after billing, oversized input and no unintended transfer. **Recovery**. Preserve generated artifacts and disable the affected model action.
+- [x] **P07.E · Exit review** — A14, A22 and B07, including cancellation after billing, oversized input and no unintended transfer. **Recovery**. Preserve generated artifacts and disable the affected model action.
 
 <a id="p08"></a>
 

@@ -572,6 +572,7 @@ impl Gate {
                 }
                 Decision::Ask
             }
+            "generate_image" | "edit_image" | "view_image" => Decision::Ask,
             _ => return Err(Error::Unsupported),
         };
         if self.policy.mode == Mode::ReadOnly && access != Decision::Allow {

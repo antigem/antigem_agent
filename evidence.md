@@ -6,6 +6,27 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-007"></a>
+
+### RUN-007 · 2026-12-27 · P07 standalone exit
+
+**Passed offline** on Linux x86_64 with Rust 1.97.0, working tree for `P07: Add bounded media tools and recoverable image requests`. Implemented [local image import, preview, transforms, masks, generation, editing and independent vision](docs/media.md). Added explicit image-profile selection, one-use consent, protected binary transfers, durable billing records and recovery by provider job ID.
+
+- Locked offline workspace tests (37 passed plus documentation targets), CLI tests with optional features disabled, release builds with and without media, formatting, Clippy and Rustdoc passed. The optimized seed 37 suites passed 21/21 for P07, 50/50 for all and 53/53 in release with stress. Cleanup and zero external attempts were verified from the reports. Repeated the six P07 cases five additional times. The [earlier development feedback](#run-007a) records the fixed decoder slot issue.
+- A07, A14, A17, A22. Verified JPEG orientation and metadata removal, stale artifact integrity, corrupt and oversized files, alpha and geometry enforcement, PNG ingestion, crop, cover, thumbnail, session ownership, billing scope, model selection, generation, multipart edit, vision, hosted and Gemini shapes and bounded partial previews. Cancellation and disconnection after synthetic billing each preserved the first receipt. Each recovery made one generation and one status lookup with one simulated charge. The CLI media harness confirmed denial, approval, handle-only model results, no project write, refused overwrite and duplicate submission. Prior terminal, synthetic credential and supervised job scenarios passed.
+- A23, B07, B11. The isolated image helper handled 96 samples plus a 4096 × 4096 input sampled into a 64 × 64 preview, refused the full decoded frame, released media reservations, reclaimed 21,447 bytes and peaked at 9,412 KiB. Long-history settled RSS medians were 9,204/9,328/9,180 KiB and peak was 9,512 KiB. Enabling media changed the Linux release executable from 9,970,568 to 10,769,512 bytes. The optional feature removed both codec crates when disabled.
+- Six cross-builds linked with 16 KiB alignment. Android lean/portable executables were 3,473,356/5,371,292 bytes on ARMv7, 4,515,240/7,435,416 on ARM64 and 4,795,640/8,068,600 on x86_64. No install or device run.
+
+**Limits** — Only synthetic image data and scripted HTTP peers were used. Provider quality, real billing, remote cancellation and mobile performance remain unconfirmed. Only the documented static PNG and JPEG subset is accepted. Visible pixel content needs manual privacy review.
+
+**Recovery** — Disable the affected media profile and keep its artifacts and receipts. Poll a supported existing job only after review. Never regenerate an uncertain submission automatically.
+
+<a id="run-007a"></a>
+
+### RUN-007A · 2026-12-27 · P07 image checks
+
+A parallel JPEG/PNG test exposed an independent host being denied a decoder slot held by another test. Admission now uses the shared host pool, with contention and independent-pool tests. The four media library cases passed. In `python3 sim/media_terminal.py` the text peer requested one separate image action. A refusal made zero image submissions. Approval made one submission and returned only a handle. The standalone case recovered a billed interrupted operation by status from a fresh process without regenerating. The fixture and every destination were synthetic.
+
 <a id="run-006"></a>
 
 ### RUN-006 · 2026-12-27 · P06 standalone exit

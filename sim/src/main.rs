@@ -8,6 +8,7 @@ mod p04;
 mod p05;
 #[cfg(target_os = "linux")]
 mod p06;
+mod p07;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fs, path::PathBuf, time::Instant};
@@ -70,6 +71,10 @@ fn catalog() -> Check<Vec<Case>> {
         serde_json::from_str::<Vec<Case>>(include_str!("../cases/p06.json"))
             .map_err(|e| e.to_string())?,
     );
+    cases.extend(
+        serde_json::from_str::<Vec<Case>>(include_str!("../cases/p07.json"))
+            .map_err(|e| e.to_string())?,
+    );
     let mut seen = BTreeSet::new();
     for c in &cases {
         if c.id.is_empty()
@@ -101,10 +106,20 @@ fn run_case(case: &Case, seed: u64, obs: &mut Observed, root: &std::path::Path) 
         "P05" => p05::run(case, root, obs),
         #[cfg(target_os = "linux")]
         "P06" => p06::run(case, root, obs),
+        "P07" => p07::run(case, root, obs),
         _ => Err("no case mapping".into()),
     }
 }
 fn suite(mut args: Vec<String>) -> Check {
+    if args == ["--image-fixture"] {
+        std::io::Write::write_all(&mut std::io::stdout().lock(), &p07::image(8, 4, 255))
+            .map_err(|_| "fixture write")?;
+        return Ok(());
+    }
+    if args == ["--image-pressure"] {
+        return p07::helper();
+    }
+
     #[cfg(target_os = "linux")]
     if args.first().is_some_and(|s| s == "--job-helper") {
         return p06::helper(&args);

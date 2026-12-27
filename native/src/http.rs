@@ -90,8 +90,23 @@ impl Vault for EphemeralVault {
     }
 }
 
+pub struct ServiceBytes(Bytes, Arc<std::sync::atomic::AtomicBool>);
+impl ServiceBytes {
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+    pub fn mark_progress(&self) {
+        self.1.store(true, std::sync::atomic::Ordering::Release);
+    }
+}
+impl std::fmt::Debug for ServiceBytes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("service bytes").field(&self.0.len()).finish()
+    }
+}
 #[derive(Debug)]
 pub enum Notice {
+    ServiceBytes(ServiceBytes),
     Checkpoint(Box<AttemptSnapshot>),
     Started { attempt: AttemptId, number: u16 },
     Progress(Stage),
@@ -688,6 +703,17 @@ impl Client {
                             break Some(Error::Denied);
                         }
                     }
+                    Wire::Data(bytes)
+                        if plan.is_service() && matches!(response, Some(200..=202)) =>
+                    {
+                        if !bytes.is_empty() {
+                            let useful = Arc::new(std::sync::atomic::AtomicBool::new(false));
+                            observe(Notice::ServiceBytes(ServiceBytes(bytes, useful.clone())))?;
+                            if !plan.stream() || useful.load(std::sync::atomic::Ordering::Acquire) {
+                                op.progress(Stage::StreamIdle, now);
+                            }
+                        }
+                    }
                     Wire::Data(bytes) if response != Some(200) => {
                         if error_body.len() + bytes.len() > 65536 {
                             break Some(Error::TooLarge);
@@ -709,6 +735,11 @@ impl Client {
                             continue;
                         }
                         break None;
+                    }
+                    Wire::End if plan.is_service() && matches!(response, Some(200..=202)) => {
+                        delivery = Delivery::Accepted;
+                        observe(checkpoint(&op, delivery, receipt.clone()))?;
+                        break 'attempts;
                     }
                     Wire::End => {
                         if response != Some(200) {
@@ -950,8 +981,8 @@ impl hyper::body::Body for Upload {
             return Poll::Ready(None);
         }
         let n = self.payload.chunk().min(self.payload.len() - offset);
-        let bytes = if let Some(text) = self.payload.resident() {
-            Bytes::copy_from_slice(&text.as_bytes()[offset..offset + n])
+        let bytes = if let Some(text) = self.payload.resident_bytes() {
+            Bytes::copy_from_slice(&text[offset..offset + n])
         } else {
             if self.reading.is_none() {
                 let payload = self.payload.clone();

@@ -10,6 +10,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+antigem-media.workspace = true
+base64 = "0.22"
+png = "0.18"
 antigem-store.workspace = true
 antigem-providers.workspace = true
 antigem-native = { workspace = true, features = ["http-client","jobs"] }

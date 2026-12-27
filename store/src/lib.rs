@@ -3,6 +3,8 @@
 mod trace;
 pub use trace::Trace;
 mod artifact;
+mod media;
+pub use media::{MediaReceipt, MediaState};
 mod catalog;
 pub use catalog::UpdateReview;
 mod history;
@@ -23,7 +25,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA: u32 = 3;
+pub const SCHEMA: u32 = 4;
 pub(crate) trait Sql<T> {
     fn sql(self) -> Result<T>;
 }
@@ -113,6 +115,9 @@ fn migrate(conn: &mut Connection) -> Result<()> {
     if version < 3 {
         tx.execute_batch(catalog::SCHEMA3).sql()?;
         tx.execute_batch(trace::TABLE).sql()?;
+    }
+    if version < 4 {
+        tx.execute_batch(media::MIGRATE).sql()?;
     }
     tx.commit().sql()
 }

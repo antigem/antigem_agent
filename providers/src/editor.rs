@@ -60,6 +60,7 @@ pub enum OperationKind {
     Child,
     Discovery,
     Generation,
+    Vision,
     Edit,
     Status,
     Embed,
@@ -594,6 +595,7 @@ impl Route {
         if matches!(
             self.operation,
             OperationKind::Generation
+                | OperationKind::Vision
                 | OperationKind::Edit
                 | OperationKind::Status
                 | OperationKind::Discovery

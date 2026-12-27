@@ -130,3 +130,7 @@ Run `cargo build --locked --offline -p antigem-cli` before using `python3 sim/te
 ### P06 job checks
 
 `cargo sim case recording-executor` and `cargo sim case hook-policy` exercise only the decision path. `cargo sim phase P06` also launches isolated instances of the simulator itself in a disposable workspace. It covers capture, cancellation, timeout, output limits, receipt recovery and descriptor cleanup. The optional system sandbox and a real Git checkout are unnecessary. Build the default debug CLI and release simulator before `python3 sim/jobs.py`. Build the default release CLI before `python3 sim/permissions.py`. The latter is a dry-run test.
+
+### Media regression
+
+Run `cargo build --workspace --locked --offline` before `python3 sim/media_terminal.py`. The CLI uses a separate image profile, the simulator supplies a tiny metadata-bearing PNG and the only peer listens on numeric loopback. The fixture tests approved and denied tool calls, explicit file export, a failed overwrite and asynchronous recovery across processes. `cargo sim case media-pressure` starts an isolated helper and checks both resource accounting and Linux resident peak for the image workload.

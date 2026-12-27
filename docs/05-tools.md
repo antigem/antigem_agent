@@ -36,6 +36,8 @@ Start with read, search, patch and user questions. Implement other families behi
 
 ## Image operations
 
+See the [standalone implementation guide](media.md) for implemented operations and limitations.
+
 The chat model and image model can be different providers. Give images a dedicated profile with exact model, preferred route, supported operations, size/aspect options, quality, format, count, transparency, safety settings where exposed, edit strength or seed where supported, spend ceiling and output location. Do not invent unsupported controls. Cover both [hosted OpenAI generation](https://developers.openai.com/api/docs/guides/tools-image-generation) and [Gemini image generation and editing](https://ai.google.dev/gemini-api/docs/image-generation) through capability-specific projections.
 
 | Path | Operation | Approval boundary |

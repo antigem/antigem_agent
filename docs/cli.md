@@ -73,6 +73,10 @@ Use `antigem sessions PRIVATE check` to check SQLite integrity. Keep a private b
 
 `antigem sessions PRIVATE delete ID confirm` deletes an idle conversation with no queued messages. `antigem sessions PRIVATE collect` removes eligible orphaned artifacts after the grace period. Checkpoints, other forks, exports, backups and provider-side records are independent. Local deletion cannot erase those copies.
 
+## Media
+
+The [image guide](media.md) covers local import, projection, masking, generation, editing, receipts and reviewed recovery.
+
 ## Memory and storage
 
 ```sh
