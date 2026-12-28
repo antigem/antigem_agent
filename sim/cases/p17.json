@@ -1,0 +1,7 @@
+[
+ {"id":"agent-mcp-scope","phase":"P17","revision":1,"tags":["A05","A11","A16","quick"],"requires":["native-sessions","mcp-stdio"],"expect":{"callers":2,"crossAccess":0,"admin":0}},
+ {"id":"agent-mcp-lost","phase":"P17","revision":1,"tags":["A16","A17"],"requires":["agent-mcp-scope"],"expect":{"children":1,"requests":1,"reviews":1}},
+ {"id":"agent-mcp-parity","phase":"P17","revision":1,"tags":["A11","A05","A16","B08"],"requires":["agent-mcp-scope","child-collision"],"expect":{"requests":2,"parentRequests":0}},
+ {"id":"agent-mcp-cancel","phase":"P17","revision":1,"tags":["A16","A22","A23"],"requires":["agent-mcp-scope"],"expect":{"waitersAfterClose":0,"uploads":0}},
+ {"id":"agent-mcp-budget","phase":"P17","revision":1,"tags":["A16","A11","B08"],"requires":["agent-mcp-scope","child-budget-race"],"expect":{"winners":1,"held":10}}
+]

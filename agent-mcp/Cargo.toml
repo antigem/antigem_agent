@@ -1,0 +1,26 @@
+[package]
+name = "antigem-agent-mcp"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+antigem-contract.workspace = true
+antigem-engine.workspace = true
+antigem-agents.workspace = true
+antigem-acp.workspace = true
+antigem-mcp.workspace = true
+antigem-providers.workspace = true
+antigem-store.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+getrandom = "0.3"
+subtle = "2"
+zeroize.workspace = true

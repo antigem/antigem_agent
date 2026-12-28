@@ -39,6 +39,17 @@ pub enum Backend {
     },
 }
 
+impl Backend {
+    pub fn profile_id(&self) -> &ProfileId {
+        match self {
+            Self::Api { profile } => &profile.id,
+            Self::Peer { profile, .. } => profile,
+            #[cfg(feature = "media")]
+            Self::Image { profile, .. } => &profile.id,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Target {

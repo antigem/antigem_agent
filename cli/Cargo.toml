@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+antigem-agent-mcp = {workspace=true,optional=true}
 antigem-acp = {workspace=true,optional=true}
 antigem-agents={workspace=true,features=["local"],optional=true}
 antigem-packages={workspace=true,features=["network"],optional=true}
@@ -33,6 +34,7 @@ name = "antigem"
 path = "src/main.rs"
 
 [features]
+agent-mcp=["agents","dep:antigem-agent-mcp","dep:zeroize","tokio/io-std"]
 acp-agent=["network","dep:antigem-acp","antigem-acp/agent"]
 acp-client=["network","dep:antigem-acp","antigem-acp/client","dep:rustix"]
 default = ["network","jobs","media","mcp","workflow","packages","agents"]
@@ -46,4 +48,4 @@ jobs = ["network","antigem-native/jobs","dep:rustix"]
 network = ["dep:console", "dep:tokio", "dep:antigem-native"]
 
 [target.'cfg(target_os = "linux")'.dependencies]
-rustix = { version = "1", features = ["process"], optional = true }
+rustix = { version = "1", features = ["process","fs"], optional = true }

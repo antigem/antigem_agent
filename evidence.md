@@ -6,6 +6,28 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-017"></a>
+
+### RUN-017 · 2026-12-28 · P17 Agent MCP server
+
+**Passed offline** on the Linux VM described in RUN-013, working tree based on `fcef072` for `P17: Authenticate scoped MCP delegation and enforce caller budgets`. See [wire and security boundaries](docs/agent-mcp.md), [fixture guide](docs/14-offline-testing.md#p17-agent-mcp) and [early findings](#run-017a).
+
+- A05, A11, A16 and B08. Verified wrong audience, wrong credential, unbound caller, stale expiry, recursive target, forged identity, unauthorized methods, conflicting nonce and cross-caller denial. Two connections with the same grant scope raced for the remaining 10 units. One reservation won. A lost spawn response produced the same opaque child ID and one native request. The direct and MCP cases had the same grant, two rejections, summary and measured charge. No parent model request was made.
+- The P09 production hub and P17 service negotiated the 2026-07-28 and 2025-11-25 paths in a byte-stream integration test. The independent terminal exercised a same-user Unix socket, operator consent and a loopback child. The API credential and private transcript were unavailable to the MCP caller.
+- Both workspace configurations passed 111 tests with Rust 1.96.0, including both wire versions. Locked offline formatting, all-target checks, warnings-denied Rustdoc, documentation tests, lean coordinator tests and Rust 1.97.0 strict Clippy passed, including 18 CLI feature selections and SDK checks. The ACP, child and MCP CLI regressions passed. The operator harness proved that a newly started service on the original tree with a fresh credential returned the same receipt and result without another upload.
+- The P17 selection passed 33/33. Fifteen more optimized processes across seeds 0–4 covered competing admissions, lost spawn replies and cancelled waits. The five lost-reply runs together observed exactly five native requests.
+- Cumulative 121/121, release 125/125. Seed 37 reports covered every registered case, with cleanup and zero external attempts. B11 peak RSS was 20,264 KiB, tracked peak 15,022,529 bytes. Median settled footprints were 17,516 / 19,896 / 19,896 KiB at 1K / 100K / 1M messages. Growth was 2,380 KiB. No trial grew from cycle 10 to 100. All 15 processes released leases.
+
+**Limits** — Only locally controlled callers and scripted provider or native peers were exercised. Same-user OS access is a separate trust boundary. No public listener, remote authorization, live account, app or vendor integration was verified.
+
+**Recovery** — Revoke the server credential and preserve direct controls. Inspect original effects and the original tree. Use a fresh scoped grant and the same nonce for a missing reply. Never resubmit an uncertain operation under a new identity.
+
+<a id="run-017a"></a>
+
+### RUN-017a · 2026-12-28 · P17 development
+
+A development compile identified a conflicting receipt type. The server now decodes only the child handle for its public response. The first CLI check showed the command parser had no dispatch entry. Connected the Linux subcommand and exercised it through a pseudo-terminal. All five debug cases passed, including duplicate delivery, two unprivileged caller scopes, no recursive parent, cancelled wait, expiry, direct permission parity and one reservation across two simultaneous transports. The Rust P09 client and P17 server also passed both negotiated versions over a local byte stream.
+
 <a id="run-016"></a>
 
 ### RUN-016 · 2026-12-28 · P16 native adapter contracts

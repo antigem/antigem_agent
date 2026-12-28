@@ -30,6 +30,20 @@ pub(super) struct Pending {
 }
 
 impl Caller {
+    /// Check redelivery before asking the owner to review a new message.
+    pub fn message_receipt(
+        &self,
+        id: &SessionId,
+        nonce: &RequestId,
+        text: &str,
+        now: u64,
+    ) -> Result<Option<u16>> {
+        self.check(now)?;
+        self.engine.0.book.read(|e| {
+            self.owned(e, id)?;
+            e.replay(&self.key, nonce, &digest(("mail", id, text))?)
+        })
+    }
     /// Messages stay attributed to their authenticated sender and are
     /// consumed only at a supported request boundary. Never spoof user input.
     pub fn send(&self, id: &SessionId, nonce: &RequestId, text: &str, now: u64) -> Result<u16> {

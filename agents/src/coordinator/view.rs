@@ -10,6 +10,7 @@ pub struct Caller {
     pub(super) lineage: bool,
     pub(super) admin: bool,
     pub(super) key: String,
+    pub(super) limits: Option<(u16, Option<u64>)>,
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct RoleInfo {
@@ -114,6 +115,7 @@ impl Coordinator {
             lineage,
             admin,
             key,
+            limits: None,
         })
     }
     pub fn wakeups(&self) -> watch::Receiver<u64> {
@@ -129,6 +131,15 @@ impl Coordinator {
     }
 }
 impl Caller {
+    /// Apply a caller ceiling inside the same transaction as the root hold.
+    /// The stable actor scope retains previous children across reconnects.
+    pub fn constrained(mut self, children: u16, micros: Option<u64>) -> Result<Self> {
+        if self.admin || children == 0 || children > 256 || self.limits.is_some() {
+            return Err(Error::Denied);
+        }
+        self.limits = Some((children, micros));
+        Ok(self)
+    }
     pub fn actor(&self) -> &ActorId {
         &self.actor
     }

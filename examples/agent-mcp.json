@@ -1,0 +1,17 @@
+{
+  "principal": "local-editor",
+  "profile": "external-review-caller",
+  "roles": ["reviewer"],
+  "methods": [
+    "agents_list",
+    "agent_spawn",
+    "agent_status",
+    "agent_wait",
+    "agent_result",
+    "agent_cancel"
+  ],
+  "max_children": 2,
+  "limit_micros": 100,
+  "ttl_ms": 600000,
+  "cancel_on_disconnect": false
+}

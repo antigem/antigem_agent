@@ -327,15 +327,17 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 ### P17 · Agent MCP server
 
-**After P09 and P12** for Rust-only clients. Add app targets after P16 and ACP targets after P15.
+**After P09 and P12** for Rust-only clients. The [standalone service](docs/agent-mcp.md) uses the P15 and P16 executor contracts.
 
-- [ ] **P17.1** Authenticate callers and bind scopes, register coordinator actions as MCP tools, limit exposed roles, implement wait and restricted result retrieval.
-- [ ] **P17.2** Preserve parent identity, idempotency IDs, cancellation and aggregate budgets. Deny recursive loops, unbound actors and privilege expansion.
-- [ ] **P17.3** Compare the direct Rust path with external MCP calls to equivalent synthetic tasks. The policy decision and recorded effect must agree.
+- [ ] **App follow-up** — Register live app targets with the managed service owner. Verify actual CLI credentials, process isolation and linked-device authorization separately.
 
-- [ ] **P17.T · Offline check** — Use two isolated MCP callers. Drop a spawn response and retry the same ID. Require one child, no cross-caller access and no recursive delegation. Compare direct and MCP result permissions.
+- [x] **P17.1** Authenticate callers and bind scopes, register coordinator actions as MCP tools, limit exposed roles, implement wait and restricted result retrieval.
+- [x] **P17.2** Preserve parent identity, idempotency IDs, cancellation and aggregate budgets. Deny recursive loops, unbound actors and privilege expansion.
+- [x] **P17.3** Compare the direct Rust path with external MCP calls to equivalent synthetic tasks. The policy decision and recorded effect must agree.
 
-- [ ] **P17.E · Exit review** — A05, A11, A16 and B08. Another compatible agent can delegate with no Rust parent model request. **Recovery**. Revoke the server session and retain independently authorized direct calls.
+- [x] **P17.T · Offline check** — Use two isolated MCP callers. Drop a spawn response and retry the same ID. Require one child, no cross-caller access and no recursive delegation. Compare direct and MCP result permissions.
+
+- [x] **P17.E · Exit review** — A05, A11, A16 and B08. Another compatible agent can delegate with no Rust parent model request. **Recovery**. Revoke the server session and retain independently authorized direct calls.
 
 <a id="p18"></a>
 

@@ -1,5 +1,7 @@
 #[cfg(all(feature = "acp-agent", target_os = "linux"))]
 mod acp;
+#[cfg(all(feature = "agent-mcp", target_os = "linux"))]
+mod agent_mcp;
 #[cfg(all(feature = "agents", target_os = "linux"))]
 mod agents;
 mod catalog;
@@ -146,6 +148,7 @@ fn run() -> Result<()> {
   antigem acp-recover PRIVATE ROOT SETTINGS ID inspect|export|resolve CURSOR DECISION
   antigem acp discover|digest|connect|history|recover ...    Linux ACP client feature
   antigem --acp PRIVATE ROOT SETTINGS    Linux ACP agent feature, stdio
+  antigem agent-mcp serve PRIVATE ROOT CONFIG GRANT [TREE] | connect TICKET    Linux agent-mcp feature
   antigem agents PRIVATE ROOT FILE [TREE]    Linux delegation console
   antigem automatic PRIVATE status|block|unblock
   antigem packages PRIVATE PROFILE list|parse|inspect|install|enable|disable|diff|rollback|search|load ...
@@ -169,6 +172,7 @@ fn run() -> Result<()> {
         #[cfg(all(feature="jobs",target_os="linux"))]
         Some("policy")=>policy::run(&args[1..])?,
         #[cfg(feature="media")] Some("media")=>media::run(&args[1..])?,
+        #[cfg(all(feature="agent-mcp",target_os="linux"))] Some("agent-mcp")=>agent_mcp::run(&args[1..])?,
         #[cfg(all(feature="agents",target_os="linux"))] Some("agents")=>agents::console(&args[1..])?,
         #[cfg(all(feature="agents",target_os="linux"))] Some("automatic")=>agents::automatic(&args[1..])?,
         #[cfg(feature="packages")] Some("packages")=>packages::run(&args[1..])?,

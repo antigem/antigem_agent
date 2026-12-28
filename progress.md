@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-28 · P16 standalone scope accepted**
+**2026-12-28 · P17 standalone scope accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **17 / 21** for standalone scope |
-| Local phase commits | **17** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
-| Numbered work steps completed | **53 / 66** for standalone scope |
-| Implementation and release steps after P00 | **49 / 62** |
-| Offline checks | P00 design documented. **16 / 20** executable phase checks passed. |
+| Phases accepted | **18 / 21** for standalone scope |
+| Local phase commits | **18** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
+| Numbered work steps completed | **56 / 66** for standalone scope |
+| Implementation and release steps after P00 | **52 / 62** |
+| Offline checks | P00 design documented. **17 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P17.1 · Expose the coordinator through a narrow authenticated MCP facade with independent caller grants.
+**Next** — P18.1 · Add stable portable threads, binding history, delivery positions and reviewed handoff policies.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -44,7 +44,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P14](ROADMAP.md#p14) | Embedded AntiGem backend | 3/3 | [Passed](evidence.md#run-014) | Reviewed | Accepted |
 | [P15](ROADMAP.md#p15) | ACP client and agent profiles | 3/3 | [Passed](evidence.md#run-015) | Reviewed | Accepted |
 | [P16](ROADMAP.md#p16) | Existing native integrations | 3/3 | [Passed](evidence.md#run-016) | Reviewed | Accepted |
-| [P17](ROADMAP.md#p17) | Agent MCP server | 0/3 | Pending | Open | Planned |
+| [P17](ROADMAP.md#p17) | Agent MCP server | 3/3 | [Passed](evidence.md#run-017) | Reviewed | Accepted |
 | [P18](ROADMAP.md#p18) | Same-chat switching | 0/3 | Pending | Open | Planned |
 | [P19](ROADMAP.md#p19) | Additional runtimes and linked hosts | 0/3 | Pending | Open | Planned |
 | [P20](ROADMAP.md#p20) | Release review per target | 0/4 | Pending | Open | Planned |
@@ -62,6 +62,14 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-28 · P17 standalone accepted
+
+- **Completed** — P17.1, P17.2, P17.3, P17.T, P17.E (0/3 to 3/3). Added the [Agent MCP library and Linux connector](docs/agent-mcp.md), authenticated streams, scoped projection, owner-controlled choices, cancellation, idempotent mutations and per-caller admission limits.
+- **Evidence** — [RUN-017](evidence.md#run-017). Only locally controlled callers and scripted provider or native peers were exercised. Same-user OS access is a separate trust boundary. No public listener, remote authorization, live account, app or vendor integration was verified.
+- **Recovery** — Revoke the server credential and preserve direct controls. Inspect original effects and the original tree. Use a fresh scoped grant and the same nonce for a missing reply. Never resubmit an uncertain operation under a new identity.
+- **Local commit** — `P17: Authenticate scoped MCP delegation and enforce caller budgets`. No push.
+- **Next** — P18.1 · Add stable portable threads, binding history, delivery positions and reviewed handoff policies.
 
 ### 2026-12-28 · P16 standalone accepted
 

@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+antigem-agent-mcp.workspace=true
 antigem-embedded = {path="../embedded", features=["media","skills","side"]}
 antigem-acp={workspace=true,features=["agent","media","mcp","delegation","client"]}
 antigem-agents={workspace=true,features=["local","media","packages"]}

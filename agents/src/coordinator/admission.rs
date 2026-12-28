@@ -294,6 +294,34 @@ impl Coordinator {
                 return Err(Error::Expired);
             }
             let ids = e.ids(None)?;
+            if let Some((count, limit)) = c.limits {
+                if limit.is_some() && !selected.guarded {
+                    return Err(Error::Denied);
+                }
+                let mut children = 0;
+                let mut total = 0u64;
+                for prior in &ids {
+                    let node: Node = e.node(prior)?;
+                    if node.scope != c.key {
+                        continue;
+                    }
+                    children += 1;
+                    let used = &node.meter.usage;
+                    if limit.is_some() && (used.unpriced > 0 || used.unpriced_reserved > 0) {
+                        return Err(Error::Budget);
+                    }
+                    total = total.checked_add(used.allocated()).ok_or(Error::Budget)?;
+                }
+                if children >= count
+                    || limit.is_some_and(|max| {
+                        selected
+                            .maximum_micros
+                            .is_none_or(|n| total.checked_add(n).is_none_or(|sum| sum > max))
+                    })
+                {
+                    return Err(Error::Budget);
+                }
+            }
             if ids.len() >= cfg.limits.descendants as usize {
                 return Err(Error::Budget);
             }

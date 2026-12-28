@@ -292,3 +292,15 @@ Run the feature-enabled CLI build immediately before the terminal test. A later 
 | native-loss | Wrong account, stale generation, missing send acknowledgement, read-only recovery and unconfirmed interruption. |
 | native-queues | Teams and Jarvis isolation, second-tree rejection, duplicate receipt recovery, target withdrawal and durable ID history on reopen. |
 | native-contention | Two simultaneous writers per family compete for the same path. A barrier keeps the winning simulated effect open until the other decision. Only one write authorization succeeds. No real workspace is edited. |
+
+## P17 Agent MCP
+
+Run `cargo sim phase P17` to exercise two isolated callers, conflicting and repeated IDs, revocation, bounded wait cancellation, a shared budget race, dropped replies and parity against the direct native fixture. The only services are scripted. Seed parity reverses the initial polling order in the budget case.
+
+```sh
+cargo test --locked --offline -p antigem-sim --test agent_mcp
+cargo build --locked --offline -p antigem-cli --features agent-mcp
+python3 -B sim/agent_mcp_terminal.py
+```
+
+The integration test uses the existing Rust MCP client's discovery, catalog, review and invocation code with both protocol versions over a byte relay. The terminal check uses separate owner and connector processes, an independent JSON-RPC caller and one synthetic model request on numeric loopback. It also verifies role isolation, transport revocation, retained direct access and a new owner process reading the original receipt without another request.
