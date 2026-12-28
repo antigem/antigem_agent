@@ -255,3 +255,27 @@ The [host contract and audit](embedded.md) distinguish Rust evidence from app an
 | embedded-grants, embedded-interrupt | Stale document revision, URI revocation after approval, successful in-process callback, forged route, bytewise stream, one slow warning, background cancellation, late response |
 | embedded-death, embedded-exit | Unsent recovery, exclusive generation fence, abrupt helper exit after upload, no blind replay, read-only history during review |
 | embedded-pressure, embedded-side | Memory save, skill inspection, thumbnail and range isolation, process budget exhaustion, 100 viewer rotations, volatile side request on loopback during a pending main request and cancellation on detach |
+
+## P15 outbound ACP
+
+Run `cargo sim phase P15` on Linux. Each subprocess is an instance of the digest-pinned simulator in a temporary directory. No installed agent, account or registry network request is used. See the [client ledger](acp-client-v1.md).
+
+| Fixture | Expected boundary |
+| --- | --- |
+| picker-discovery | Metadata only, disabled profile, altered digest, unsafe environment and stale launch confirmation |
+| picker-adapter | Synthetic adapter with agent-managed login, model and Boolean controls, grant selection, history, duplicate callback refusal and cross-account denial |
+| picker-isolation | Minimal peer continues after an incompatible version and a separate agent exit. A late chunk shares a write with the terminal reply. |
+| picker-cancel | Prompt cancellation during a permission request answers cancelled and excludes late content |
+| picker-services | Exact line disclosure, refusal, symlink and unlisted path checks, unsupported write, form and declined URL |
+| picker-child | Coordinator child prompt, approval routing, denied peer action, billing limit refusal and one upload |
+| picker-loss | Absent MCP capability and oversized response, readable review state, stale cursor and no resend |
+
+For a separate pseudo-terminal check, build the simulator, then the CLI with both roles. This uses one local command against the Rust agent and two independent synthetic peer paths.
+
+```sh
+cargo build -p antigem-sim --locked --offline
+cargo build -p antigem-cli --features acp-agent,acp-client --locked --offline
+python3 -B sim/picker_terminal.py
+```
+
+Run the feature-enabled CLI build immediately before the terminal test. A later default-feature workspace test can replace the executable with a build that has neither ACP entry point.

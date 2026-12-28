@@ -295,15 +295,17 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 ### P15 · Standalone ACP client and app profiles
 
-**After P12** for delegation. App client UI requires P14 or an equivalent shared interface. Reuse fixtures from P13.
+**After P12** for delegation. App client UI requires P14 or an equivalent shared interface. Reuse fixtures from P13. Numbered steps cover the [standalone Rust picker](docs/acp-client.md).
 
-- [ ] **P15.1** Choose the host’s client owner. Add registry discovery, manual profile configuration, reviewed launch and capability negotiation. Keep discovery separate from installation.
-- [ ] **P15.2** Implement independent picker sessions, dynamic options, approved server selection and external child execution. Track advertised, mounted and authorized capabilities separately.
-- [ ] **P15.3** Add absent-capability and cancellation tests, representative agent and adapter fixtures and a per-version protocol ledger.
+- [ ] **App follow-up** — Integrate the picker, account and service controls through the existing managed process owner. Verify the app can run an ACP session without a Rust parent model.
 
-- [ ] **P15.T · Offline check** — Reverse P13's roles. Connect the production ACP client to scripted agents with different versions, capabilities, prompts and resume support. Verify unrelated agent profiles stay usable after a simulated peer dies.
+- [x] **P15.1** Choose the host’s client owner. Add registry discovery, manual profile configuration, reviewed launch and capability negotiation. Keep discovery separate from installation.
+- [x] **P15.2** Implement independent picker sessions, dynamic options, approved server selection and external child execution. Track advertised, mounted and authorized capabilities separately.
+- [x] **P15.3** Add absent-capability and cancellation tests, representative agent and adapter fixtures and a per-version protocol ledger.
 
-- [ ] **P15.E · Exit review** — A15 and A11, including standalone Rust using an ACP child, and later an app ACP session with the Rust model loop unloaded. **Recovery**. Disable the offending profile only.
+- [x] **P15.T · Offline check** — Reverse P13's roles. Connect the production ACP client to scripted agents with different versions, capabilities, prompts and resume support. Verify unrelated agent profiles stay usable after a simulated peer dies.
+
+- [x] **P15.E · Exit review** — A15 and A11, including standalone Rust using an ACP child, and later an app ACP session with the Rust model loop unloaded. **Recovery**. Disable the offending profile only.
 
 <a id="p16"></a>
 

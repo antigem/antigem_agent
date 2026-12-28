@@ -6,6 +6,29 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-015"></a>
+
+### RUN-015 · 2026-12-28 · P15 standalone ACP client
+
+**Passed offline** on Linux x86_64 in the same isolated VM as RUN-013, working tree based on `6abfaf4` for `P15: Launch reviewed ACP profiles and route scoped external children`. See the [client ledger](docs/acp-client-v1.md), [fixture guide](docs/14-offline-testing.md#p15-outbound-acp) and [development record](#run-015a).
+
+- A05, A07, A11 and A15. The picker refused stale launch review, an unsafe environment, wrong executable digest, unsupported protocol and absent service capabilities. One adapter accepted the chosen server declaration, dynamic model and Boolean selections. Replaying then resuming produced two local transcript messages, with no cross-account access. A refused action in the ACP coordinator child consumed one mediated request allowance and could not be approved by peer text. The one task had a single upload and no parent model request.
+- A06, A17 and A23. Fenced an overlong frame, stale recovery cursor, unsolicited client write, unlisted file, symlink and duplicate permission callback. A cancelled permission returned cancelled and late output was excluded. An unrelated profile completed after a peer death. A simulated login does not prove the external account. Neither a registry record nor discovery launched an installer.
+- Both Linux workspace configurations passed 109 tests including malformed control shapes and duplicate IDs. Formatting, all-target checks, strict Rust 1.97.0 Clippy for both feature sets, 16 CLI combinations and the separate SDK, documentation tests and warnings-denied Rustdoc passed. The client-only ACP crate passed its own tests. The default CLI tree excluded the client and simulator. Enabling the client added the Rust ACP crate and no upstream SDK to the CLI.
+- The independent 5.10.0 SDK, local recovery, delegation and interrupted owner harnesses passed. The two-role CLI test passed the Rust loopback, adapter and child exchanges. A separate repetition immediately after the default workspace test used a binary lacking ACP and closed the PTY before launch. Rebuild both CLI roles immediately before the PTY test.
+- The feature-restored PTY rerun passed all three paths. The final phase selection passed 27/27. Five fresh optimized processes per case for isolation, cancellation, delegated review, file/form services and lost reply also passed (seeds 0, 1, 7, 36, 7919). The scheduling is fixed for these peers. Median process wall times ranged from 705,635 to 1,653,597 µs. The wait4 peak including the harness launcher was 18,032 KiB. This does not cap an external process.
+- Seed 37 cumulative 110/110, release 114/114. All registered fixtures were present, cleanup succeeded and external attempts were zero. B11 peak RSS was 19,864 KiB and tracked peak was 15,022,529 bytes. Median settled memory was 17,016 / 19,572 / 19,680 KiB for 1K / 100K / 1M messages. Growth was 2,664 KiB, with no increase from cycle 10 to 100 and all leases released in 15 processes.
+
+**Limits** — Only controlled local agents and adapters were used. Live vendor agents, credentials, installed registry entries, managed Go and Kotlin operation and device behavior remain unconfirmed. A trusted child can act outside the mediated tool and billing limits. No v2 support.
+
+**Recovery** — Disable the affected profile and keep the original private history. Check external state before recording any resolution. Lost delivery cannot silently launch a replacement, change accounts or repeat work.
+
+<a id="run-015a"></a>
+
+### RUN-015a · 2026-12-28 · P15 development
+
+The Linux debug client passed catalog-only discovery, negotiation, dynamic option selection, exact MCP selection, reload and resume, a peer crash while another process remained usable, cancellation at a permission request and scoped coordinator delegation. The first simulation compile needed an explicit string error type. File and form checks subsequently passed for one approved excerpt, denial, symlink refusal, absent write support and URL-mode refusal. A separate PTY test connected the client CLI to the server CLI for a local command and verified one history copy across replay. The scripted adapter and delegated child exchanges both passed in that harness. These were local processes with synthetic accounts.
+
 <a id="run-014"></a>
 
 ### RUN-014 · 2026-12-28 · P14 embedded Rust host

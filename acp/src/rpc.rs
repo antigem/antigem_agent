@@ -257,10 +257,14 @@ struct Output {
     frame: Frame,
     ack: oneshot::Sender<Answer<()>>,
 }
+struct Waiter {
+    method: String,
+    response: oneshot::Sender<Answer>,
+}
 struct Core {
     tx: mpsc::Sender<Output>,
     counter: Cell<u64>,
-    pending: RefCell<BTreeMap<Id, oneshot::Sender<Answer>>>,
+    pending: RefCell<BTreeMap<Id, Waiter>>,
     incoming: RefCell<BTreeMap<Id, Stop>>,
     pool: Budget,
     disconnected: Stop,
@@ -356,7 +360,13 @@ impl Peer {
         self.0.counter.set(n);
         let id = Id::Text(format!("host-{n}"));
         let (send, wait) = oneshot::channel();
-        self.0.pending.borrow_mut().insert(id.clone(), send);
+        self.0.pending.borrow_mut().insert(
+            id.clone(),
+            Waiter {
+                method: method.to_owned(),
+                response: send,
+            },
+        );
         let _guard = Pending(self.clone(), id.clone());
         self.write(
             json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}),
@@ -388,6 +398,8 @@ pub trait Handler: 'static {
         params: Value,
         stop: Stop,
     ) -> LocalTask<Answer>;
+    /// Observe the reply boundary before reading any following notification.
+    fn received(&self, _method: &str, _result: &Answer) {}
     fn notification(&self, peer: &Peer, method: &str, params: Value);
     fn completed(&self, _id: &Id) {}
     fn disconnect(&self);
@@ -583,8 +595,10 @@ where
                 };
                 match message {
                     Message::Reply { id, result } => {
-                        if let Some(tx) = conn.0.pending.borrow_mut().remove(&id) {
-                            let _ = tx.send(result);
+                        let waiter = conn.0.pending.borrow_mut().remove(&id);
+                        if let Some(waiter) = waiter {
+                            handler.received(&waiter.method, &result);
+                            let _ = waiter.response.send(result);
                         }
                     }
                     Message::Call {

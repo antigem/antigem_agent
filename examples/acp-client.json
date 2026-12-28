@@ -1,0 +1,17 @@
+{
+  "id": "reviewer",
+  "host": "desktop",
+  "revision": 1,
+  "provider": "local-adapter",
+  "account": "work",
+  "executable": "/opt/example/agent",
+  "sha256": "replace-with-the-reviewed-elf-digest",
+  "arguments": ["--acp"],
+  "environment": {},
+  "model": "review",
+  "permissions": true,
+  "files": ["README.md"],
+  "form": false,
+  "servers": {},
+  "disabled": true
+}

@@ -11,7 +11,7 @@ workspace = true
 
 [dependencies]
 antigem-embedded = {path="../embedded", features=["media","skills","side"]}
-antigem-acp={workspace=true,features=["agent","media","mcp","delegation"]}
+antigem-acp={workspace=true,features=["agent","media","mcp","delegation","client"]}
 antigem-agents={workspace=true,features=["local","media","packages"]}
 antigem-packages.workspace=true
 tar={version="0.4.47",default-features=false}

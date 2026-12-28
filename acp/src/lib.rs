@@ -6,3 +6,5 @@ pub mod rpc;
 pub use rpc::{Answer, Fault, Id, Peer, Stop};
 #[cfg(all(feature = "agent", target_os = "linux"))]
 pub mod agent;
+#[cfg(all(feature = "client", target_os = "linux"))]
+pub mod client;

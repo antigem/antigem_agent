@@ -27,6 +27,7 @@ base64={version="0.22",optional=true}
 
 [features]
 default=[]
+client=["dep:antigem-native","dep:antigem-store","dep:antigem-agents"]
 agent=["dep:antigem-native","dep:antigem-store"]
 media=["agent","dep:antigem-media","dep:base64"]
 delegation=["agent","dep:antigem-agents"]

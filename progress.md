@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-28 · P14 standalone scope accepted**
+**2026-12-28 · P15 standalone scope accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **15 / 21** for standalone scope |
-| Local phase commits | **15** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
-| Numbered work steps completed | **47 / 66** for standalone scope |
-| Implementation and release steps after P00 | **43 / 62** |
-| Offline checks | P00 design documented. **14 / 20** executable phase checks passed. |
+| Phases accepted | **16 / 21** for standalone scope |
+| Local phase commits | **16** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
+| Numbered work steps completed | **50 / 66** for standalone scope |
+| Implementation and release steps after P00 | **46 / 62** |
+| Offline checks | P00 design documented. **15 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P15.1 · Implement the standalone ACP client, reviewed profiles and negotiated child sessions.
+**Next** — P16.1 · Add the five native Rust adapter contracts and scripted host events. Keep real native backends with the app.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -42,7 +42,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P12](ROADMAP.md#p12) | Rust children and coordinator | 3/3 | [Passed](evidence.md#run-012) | Reviewed | Accepted |
 | [P13](ROADMAP.md#p13) | ACP agent for external editors | 3/3 | [Passed](evidence.md#run-013) | Reviewed | Accepted |
 | [P14](ROADMAP.md#p14) | Embedded AntiGem backend | 3/3 | [Passed](evidence.md#run-014) | Reviewed | Accepted |
-| [P15](ROADMAP.md#p15) | ACP client and agent profiles | 0/3 | Pending | Open | Planned |
+| [P15](ROADMAP.md#p15) | ACP client and agent profiles | 3/3 | [Passed](evidence.md#run-015) | Reviewed | Accepted |
 | [P16](ROADMAP.md#p16) | Existing native integrations | 0/3 | Pending | Open | Planned |
 | [P17](ROADMAP.md#p17) | Agent MCP server | 0/3 | Pending | Open | Planned |
 | [P18](ROADMAP.md#p18) | Same-chat switching | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,14 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-28 · P15 standalone accepted
+
+- **Completed** — P15.1, P15.2, P15.3, P15.T, P15.E (0/3 to 3/3). Added the optional [ACP client and picker](docs/acp-client.md), local discovery, reviewed launches, host and account scoped history, dynamic options, callback approvals, client text services and the ACP child route.
+- **Evidence** — [RUN-015](evidence.md#run-015). Only controlled local agents and adapters were used. Live vendor agents, credentials, installed registry entries, managed Go and Kotlin operation and device behavior remain unconfirmed. A trusted child can act outside the mediated tool and billing limits. No v2 support.
+- **Recovery** — Disable the affected profile and keep the original private history. Check external state before recording any resolution. Lost delivery cannot silently launch a replacement, change accounts or repeat work.
+- **Local commit** — `P15: Launch reviewed ACP profiles and route scoped external children`. No push.
+- **Next** — P16.1 · Add the five native Rust adapter contracts and scripted host events. Keep real native backends with the app.
 
 ### 2026-12-28 · P14 standalone accepted
 

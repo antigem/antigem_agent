@@ -1,0 +1,9 @@
+[
+ {"id":"picker-discovery","phase":"P15","revision":1,"tags":["A15","A05","quick"],"requires":["acp-standard"],"expect":{"launches":0}},
+ {"id":"picker-adapter","phase":"P15","revision":1,"tags":["A15","A01","A07"],"requires":["picker-discovery","acp-replay"],"expect":{"prompts":1,"replay":1,"mounts":1}},
+ {"id":"picker-isolation","phase":"P15","revision":1,"tags":["A15","A17"],"requires":["picker-discovery"],"expect":{"dead":1,"survivor":1,"fallback":0}},
+ {"id":"picker-cancel","phase":"P15","revision":1,"tags":["A15","A05"],"requires":["acp-cancel"],"expect":{"late":1,"grants":0}},
+ {"id":"picker-child","phase":"P15","revision":1,"tags":["A15","A11","A05","cold-budget"],"requires":["delegation-paths","picker-adapter"],"expect":{"children":1,"parentRequests":0}},
+ {"id":"picker-services","phase":"P15","revision":1,"tags":["A15","A05","A06"],"requires":["picker-adapter"],"expect":{"reads":2,"disclosures":1,"writes":0}},
+ {"id":"picker-loss","phase":"P15","revision":1,"tags":["A15","A17","A23"],"requires":["picker-isolation"],"expect":{"uploads":1,"retries":0,"mounts":0}}
+]

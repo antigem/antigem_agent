@@ -151,7 +151,26 @@ pub struct Report {
 }
 impl Workspace {
     pub fn identity(path: &Path) -> Result<WorkspaceId> {
-        WorkspaceId::new(root::root_id(&root::directory(path)?)?)
+        Self::directory_identity(&root::directory(path)?)
+    }
+    pub fn directory_identity(file: &std::fs::File) -> Result<WorkspaceId> {
+        WorkspaceId::new(root::root_id(file)?)
+    }
+    /// Obtain a protected snapshot for an explicitly allowlisted ACP read.
+    /// The caller must separately review the exact bytes before disclosure.
+    pub fn editor_text(
+        root: &Path,
+        expected: &WorkspaceId,
+        relative: &str,
+        guard: Privacy,
+    ) -> Result<String> {
+        let source = Root::bind(root, guard, vec![])?;
+        if source.identity != expected.as_str() {
+            return Err(Error::WrongBinding);
+        }
+        let snap = source.read(relative)?;
+        source.recheck()?;
+        Ok(snap.text)
     }
     pub fn open(
         path: &Path,

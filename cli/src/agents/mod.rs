@@ -40,6 +40,9 @@ pub(crate) fn now() -> u64 {
 #[serde(deny_unknown_fields)]
 struct Settings {
     config: Config,
+    #[cfg(feature = "acp-client")]
+    #[serde(default)]
+    acp_profiles: BTreeMap<Id, antigem_acp::client::Profile>,
     #[cfg(feature = "mcp")]
     #[serde(default)]
     servers: Vec<antigem_mcp::Server>,
@@ -177,6 +180,8 @@ impl Launch {
         let project = self.root.canonicalize().map_err(|_| Error::Unavailable)?;
         let Settings {
             mut config,
+            #[cfg(feature = "acp-client")]
+            acp_profiles,
             #[cfg(feature = "mcp")]
             servers,
             policy,
@@ -254,6 +259,16 @@ impl Launch {
             if t.host != host || t.disabled || !used.contains(id) {
                 continue;
             }
+            #[cfg(feature = "acp-client")]
+            if matches!(
+                t.backend,
+                Backend::Peer {
+                    protocol: agents::PeerKind::Acp,
+                    ..
+                }
+            ) {
+                continue;
+            }
             eprintln!("Child target {}", id.as_str());
             match register(id, t, privacy) {
                 Ok(value) => clients.push(value),
@@ -297,6 +312,25 @@ impl Launch {
             privacy: privacy.clone(),
         }));
         let support = local.support(&config)?;
+        let executor: Rc<dyn agents::Executor> = Rc::new(local);
+        #[cfg(feature = "acp-client")]
+        let (support, executor) = {
+            let mut support = support;
+            let mut router =
+                antigem_acp::client::delegation::Router::new(executor, &project, privacy.clone());
+            for (key, profile) in acp_profiles {
+                if !used.contains(&key) || profile.host != owner.host {
+                    continue;
+                }
+                match router.register(&key, profile, &config) {
+                    Ok(binding) => {
+                        support.insert(key, binding);
+                    }
+                    Err(e) => eprintln!("ACP profile {} unavailable ({e})", key.as_str()),
+                }
+            }
+            (support, Rc::new(router))
+        };
         let c = Coordinator::guarded(
             db,
             owner,
@@ -306,7 +340,7 @@ impl Launch {
             now(),
             move || guard(),
         )?;
-        Panel::start(c, Rc::new(local))
+        Panel::start(c, executor)
     }
 }
 

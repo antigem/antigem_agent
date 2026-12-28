@@ -17,7 +17,7 @@ fn amount(s: &str) -> Result<Option<Charge>> {
     }
 }
 impl Panel {
-    pub(super) fn start(c: Coordinator, local: Rc<Local>) -> Result<Self> {
+    pub(super) fn start(c: Coordinator, local: Rc<dyn agents::Executor>) -> Result<Self> {
         let operator = c.operator()?;
         let roles = c
             .config()

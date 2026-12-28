@@ -15,6 +15,8 @@ mod media;
 mod memory;
 #[cfg(feature = "packages")]
 mod packages;
+#[cfg(all(feature = "acp-client", target_os = "linux"))]
+mod picker;
 #[cfg(all(feature = "jobs", target_os = "linux"))]
 mod policy;
 mod profile;
@@ -142,6 +144,7 @@ fn run() -> Result<()> {
   antigem resume PRIVATE ID PROFILE ROOT [POLICY] [--images MEDIA_PROFILE] [--side PROFILE] [--mcp FILE] [--workflows FILE] [--packages SCOPE] [--agents FILE]
   antigem media new|import|mask|thumbnail|preview|save|release|plan|run|receipt|poll PRIVATE ...
   antigem acp-recover PRIVATE ROOT SETTINGS ID inspect|export|resolve CURSOR DECISION
+  antigem acp discover|digest|connect|history|recover ...    Linux ACP client feature
   antigem --acp PRIVATE ROOT SETTINGS    Linux ACP agent feature, stdio
   antigem agents PRIVATE ROOT FILE [TREE]    Linux delegation console
   antigem automatic PRIVATE status|block|unblock
@@ -154,6 +157,8 @@ fn run() -> Result<()> {
         ),
         #[cfg(all(feature="acp-agent",target_os="linux"))]
         Some("--acp")=>acp::serve(&args[1..])?,
+        #[cfg(all(feature="acp-client",target_os="linux"))]
+        Some("acp")=>picker::run(&args[1..])?,
         #[cfg(all(feature="acp-agent",target_os="linux"))]
         Some("acp-recover")=>acp::recover(&args[1..])?,
         Some("profile"|"profile-copy"|"profile-restore"|"profile-export"|"set"|"preview"|"decode"|"edit"|"compare"|"capabilities"|"recovery")=>profile::command(&args)?,

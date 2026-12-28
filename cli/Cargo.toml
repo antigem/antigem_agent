@@ -34,6 +34,7 @@ path = "src/main.rs"
 
 [features]
 acp-agent=["network","dep:antigem-acp","antigem-acp/agent"]
+acp-client=["network","dep:antigem-acp","antigem-acp/client","dep:rustix"]
 default = ["network","jobs","media","mcp","workflow","packages","agents"]
 agents = ["network","dep:antigem-agents","dep:rustix","antigem-acp?/delegation"]
 packages = ["dep:antigem-packages","mcp","antigem-agents?/packages"]
