@@ -171,7 +171,19 @@ impl Preview {
         spend: &Spend,
         operation: &RequestId,
         controls: &mut mpsc::Receiver<Control>,
+        emit: impl FnMut(&str),
+    ) -> Result<Answer> {
+        self.send_observed(client, spend, operation, controls, emit, |_| Ok(()))
+            .await
+    }
+    pub async fn send_observed(
+        self,
+        client: &Client,
+        spend: &Spend,
+        operation: &RequestId,
+        controls: &mut mpsc::Receiver<Control>,
         mut emit: impl FnMut(&str),
+        mut observe: impl FnMut(&Notice) -> Result<()>,
     ) -> Result<Answer> {
         let Self { plan, mut answer } = self;
         let generation = plan.manifest().grant_generation;
@@ -179,13 +191,9 @@ impl Preview {
         let auth = plan.authorize(generation, client.now())?;
         let limit = auth.plan().manifest().max_attempts;
         let outcome = client
-            .run(
-                auth,
-                operation,
-                generation,
-                limit,
-                controls,
-                |notice| match notice {
+            .run(auth, operation, generation, limit, controls, |notice| {
+                observe(&notice)?;
+                match notice {
                     Notice::Progress(antigem_providers::recovery::Stage::Upload) => {
                         budget.dispatch();
                         Ok(())
@@ -193,8 +201,8 @@ impl Preview {
                     Notice::Frame(frame) => answer.push(frame, &mut emit),
                     Notice::ServiceBytes(_) => Err(Error::Denied),
                     _ => Ok(()),
-                },
-            )
+                }
+            })
             .await?;
         budget.settle(if outcome.delivery == Delivery::Unsent {
             Some(0)

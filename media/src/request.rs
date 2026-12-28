@@ -441,7 +441,7 @@ pub fn prepare(
         return Err(Error::RequestConflict);
     }
     let action = r.action.operation();
-    let base = p.transport(&r.model, action)?;
+    let mut base = p.transport(&r.model, action)?;
     let source = r
         .source
         .as_ref()
@@ -460,6 +460,15 @@ pub fn prepare(
     let raw = source.as_ref().map_or(0, |(_, s)| s.as_bytes().len())
         + mask.as_ref().map_or(0, |(_, s)| s.as_bytes().len());
     let pool = store.db().budget();
+    if let Some(left) = pool.child_available(&store.binding().session_id) {
+        // The receiver budgets three copies (wire, JSON and decoded body).
+        // Leave space for the service transport, canvas and PNG writer.
+        let response = left.saturating_sub(7 * MIB + raw as u64 * 2) / 3;
+        if response < 65536 {
+            return Err(Error::Budget);
+        }
+        base.max_response_bytes = base.max_response_bytes.min(response as usize);
+    }
     if raw > 8 << 20 {
         return Err(Error::Budget);
     }

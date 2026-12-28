@@ -134,26 +134,46 @@ impl Drop for Worker {
         }
     }
 }
+fn worker_bytes(cap: Limits, rhai: bool, source: usize) -> u64 {
+    let script_memory = if rhai {
+        cap.variables as u64 * (cap.items as u64 * 192 + cap.string_bytes as u64)
+            + cap.compiled_nodes as u64 * 256
+    } else {
+        0
+    };
+    2 * MIB + source as u64 * 16 + 524288 + script_memory
+}
+impl Policy {
+    /// Resolve the data and parallel read ceilings against the child share
+    /// before projecting a schema. Reserve for a worst-case source, the worker,
+    /// a bounded receipt and the actual number of simultaneously active reads.
+    pub fn fit_child(&mut self, available: u64, per_tool: u64) -> Result<()> {
+        self.limits.validate()?;
+        if per_tool == 0 {
+            return Err(Error::InvalidMessage);
+        }
+        let cap = &mut self.limits;
+        let free = available.saturating_sub(
+            worker_bytes(*cap, self.languages.contains("rhai"), cap.source_bytes) + 262144,
+        );
+        let data = (free.saturating_sub(per_tool)).min(cap.data_bytes as u64);
+        if data < 1024 {
+            return Err(Error::Budget);
+        }
+        cap.data_bytes = data as usize;
+        cap.parallel = u64::from(cap.parallel).min((free - data) / per_tool) as u16;
+        cap.validate()
+    }
+}
 impl Worker {
     pub fn spawn(plan: Plan, pool: &Budget, chat: &SessionId, privacy: Privacy) -> Result<Self> {
         let cap = plan.options.limits;
         let worker_stack = 2 * MIB;
         let _slot = pool.begin_workflow()?;
-        let script_memory = if plan.language() == Language::Rhai {
-            // Conservative scope allowance for map/array entries and string
-            // data, plus one bounded syntax tree. No cached workers.
-            cap.variables as u64 * (cap.items as u64 * 192 + cap.string_bytes as u64)
-                + cap.compiled_nodes as u64 * 256
-        } else {
-            0
-        };
+        let scratch = worker_bytes(cap, plan.language() == Language::Rhai, plan.source_bytes);
         let _resources = vec![
             pool.reserve(Kind::Workflow, Some(chat), cap.data_bytes as u64)?,
-            pool.reserve(
-                Kind::Tool,
-                Some(chat),
-                worker_stack + plan.source_bytes as u64 * 16 + 524288 + script_memory,
-            )?,
+            pool.reserve(Kind::Tool, Some(chat), scratch)?,
         ];
         let cancel = Cancellation::default();
         let stopped = cancel.clone();

@@ -55,7 +55,7 @@ pub struct Connections {
     owner: Rc<Service>,
     loaded: Rc<RefCell<BTreeSet<Handle>>>,
 }
-#[cfg(feature = "workflow")]
+#[cfg(any(feature = "workflow", feature = "agents"))]
 impl Pending {
     pub fn read_only(&self) -> bool {
         self.intent.effect() == Effect::Read
@@ -449,4 +449,159 @@ fn present(result: &mut Output, store: Option<&SqlStore>) -> Result<String> {
         }
     }
     result.text()
+}
+
+#[cfg(feature = "agents")]
+pub(crate) struct ChildServers {
+    items: BTreeMap<ServerId, (Server, Option<Zeroizing<String>>)>,
+}
+#[cfg(feature = "agents")]
+impl ChildServers {
+    pub fn configure(
+        servers: Vec<Server>,
+        config: &antigem_agents::Config,
+        guard: &mut Privacy,
+    ) -> Result<Self> {
+        let mut items = BTreeMap::new();
+        if servers.len() > 32 {
+            return Err(Error::Budget);
+        }
+        for server in servers {
+            server.validate(guard)?;
+            let id = server.id.clone();
+            if items.contains_key(&id) {
+                return Err(Error::RequestConflict);
+            }
+            if server.connect == Connect::Disabled
+                || server.exposure == Exposure::Hidden
+                || !config
+                    .roles
+                    .values()
+                    .any(|role| role.enabled() && role.servers.contains(&id))
+            {
+                continue;
+            }
+            if matches!(server.endpoint, Endpoint::Host { .. }) {
+                return Err(Error::Unsupported);
+            }
+            let key = if server.endpoint.requires_secret()
+                && !matches!(&server.endpoint, Endpoint::Http { oauth: Some(_), .. })
+            {
+                eprintln!(
+                    "Provision child MCP {}. {}",
+                    id.as_str(),
+                    serde_json::json!(&server.endpoint)
+                );
+                if line("Type trust to supply an independent child service credential or skip.")?
+                    != "trust"
+                {
+                    continue;
+                }
+                let data = Zeroizing::new(
+                    console::Term::stderr()
+                        .read_secure_line()
+                        .map_err(|_| Error::Authentication)?,
+                );
+                guard.register(data.to_string())?;
+                Some(data)
+            } else {
+                None
+            };
+            items.insert(id, (server, key));
+        }
+        Ok(Self { items })
+    }
+    pub fn support(&self, offered: &mut antigem_agents::Support) -> Result<()> {
+        for (id, (server, _)) in &self.items {
+            offered.server(id, server)?;
+            if matches!(server.endpoint, Endpoint::Stdio { .. }) {
+                offered.process_servers.insert(id.clone());
+            }
+            if server
+                .grants
+                .tools
+                .values()
+                .any(|g| g.effect != Effect::Read)
+            {
+                offered.writing_servers.insert(id.clone());
+            }
+        }
+        Ok(())
+    }
+    pub async fn bind(
+        &self,
+        run: &antigem_agents::Run,
+        role: &antigem_agents::Role,
+        profile: &Profile,
+        store: &SqlStore,
+        privacy: &Privacy,
+    ) -> Result<Connections> {
+        let session = Session {
+            actor: store.actor().clone(),
+            binding: store.binding().clone(),
+            auth_generation: 1,
+        };
+        let hub = Hub::new(
+            session.clone(),
+            privacy.clone(),
+            store.db().budget(),
+            RequestId::new(random_id("child-mcp")?)?,
+        )?;
+        let mut grants = BTreeMap::new();
+        let mut eager = vec![];
+        for id in &role.servers {
+            let (server, secret) = self.items.get(id).ok_or(Error::Unavailable)?;
+            if server.exposure == Exposure::Native && !profile.route.client_search {
+                return Err(Error::Unsupported);
+            }
+            if matches!(server.endpoint, Endpoint::Stdio { .. })
+                && (!role.allow_unmediated
+                    || run.coordinator().config().limits.limit_micros.is_some())
+            {
+                return Err(Error::Denied);
+            }
+            hub.add(server.clone())?;
+            let review = Review::new(hub.server(id)?, session.clone(), privacy)?;
+            if !run
+                .ask(
+                    "mcp_connect",
+                    review.preview().to_owned(),
+                    run.now().saturating_add(60000),
+                )
+                .await?
+            {
+                return Err(Error::Denied);
+            }
+            if server.connect == Connect::Eager {
+                eager.push(id.clone());
+            }
+            grants.insert(
+                id.clone(),
+                Rc::new(Grant {
+                    fence: None,
+                    signal: protocol::Signal::default(),
+                    token: secret.clone(),
+                    generation: Cell::new(0),
+                    monitor: RefCell::new(None),
+                }),
+            );
+        }
+        let connections = Connections {
+            owner: Rc::new(Service {
+                hub,
+                session,
+                privacy: privacy.clone(),
+                grants: RefCell::new(grants),
+            }),
+            loaded: Rc::default(),
+        };
+        for id in eager {
+            run.assignment(run.now())?;
+            tokio::select! {
+                r=connections.connect(&id)=>r?,
+                e=run.stopped()=>return Err(e),
+            }
+        }
+        Ok(connections)
+    }
 }

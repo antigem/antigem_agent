@@ -247,13 +247,13 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 **After P05 and P06**. Follow [model selection](docs/08-agents.md).
 
-- [ ] **P12.1** Add exact target selection, mentions, always-ask and eligible pool rules. Include a global kill switch for automatic model jobs and disclose spend by category.
-- [ ] **P12.2** Implement task-only delegation, direct in-process Rust child sessions, event subscription, wait, report, approval routing, cancellation and conflict detection. Share transport pools and immutable data only within compatible scopes. Reserve child memory from the same process budget and repeat A23/B11 under concurrency.
-- [ ] **P12.3** Add lineage, tree-wide reservations, concurrency, limits, partial recovery, optional worktrees and capability projection. Add snapshot context and memory after P08. Add direct image routing after P07.
+- [x] **P12.1** Add exact target selection, mentions, always-ask and eligible pool rules. Include a global kill switch for automatic model jobs and disclose spend by category.
+- [x] **P12.2** Implement task-only delegation, direct in-process Rust child sessions, event subscription, wait, report, approval routing, cancellation and conflict detection. Share transport pools and immutable data only within compatible scopes. Reserve child memory from the same process budget and repeat A23/B11 under concurrency.
+- [x] **P12.3** Add lineage, tree-wide reservations, concurrency, limits, partial recovery, optional worktrees and capability projection. Add snapshot context and memory after P08. Add direct image routing after P07.
 
-- [ ] **P12.T · Offline check** — Script a pinned reviewer, selectable explorer and unavailable role. Race two children for the remaining budget, cancel a branch and reject cycles. Check A22 shared cooldowns and retry reservations with unrelated accounts. In stress mode queue 100 simulated children while enforcing the configured active limit.
+- [x] **P12.T · Offline check** — Script a pinned reviewer, selectable explorer and unavailable role. Race two children for the remaining budget, cancel a branch and reject cycles. Check A22 shared cooldowns and retry reservations with unrelated accounts. In stress mode queue 100 simulated children while enforcing the configured active limit.
 
-- [ ] **P12.E · Exit review** — A11, A22 and B08. Model choice is explainable and deterministic. Parent work continues without polling calls. **Recovery**. Disable spawning and keep active child status visible until reconciled.
+- [x] **P12.E · Exit review** — A11, A22 and B08. Model choice is explainable and deterministic. Parent work continues without polling calls. **Recovery**. Disable spawning and keep active child status visible until reconciled.
 
 ## Milestone 4 • interfaces and app
 

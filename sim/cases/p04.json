@@ -3,7 +3,7 @@
  {"id":"host-batch","phase":"P04","revision":1,"tags":["A01","A02"],"requires":["duplicate-send"],"expect":{"requests":1,"batchBytes":4096}},
  {"id":"crash-after-write","phase":"P04","revision":1,"tags":["A01","A17","B10"],"requires":["edit-journal","duplicate-send"],"expect":{"terminationPoints":14}},
  {"id":"api-recovery-restart","phase":"P04","revision":1,"tags":["quick","A22"],"requires":["api-recovery"],"expect":{"remainingWaitMs":7000}},
- {"id":"long-chat","phase":"P04","revision":1,"tags":["stress","A23","B03","B11"],"requires":["event-burst"],"expect":{"messages":[1000,100000,1000000],"samples":15}},
+ {"id":"long-chat","phase":"P04","revision":2,"tags":["stress","A23","B03","B11"],"requires":["event-burst"],"expect":{"messages":[1000,100000,1000000],"samples":15,"childrenPerTrial":2,"previewSide":32}},
  {"id":"capacity-race","phase":"P04","revision":1,"tags":["A23"],"requires":["first-turn"],"expect":{"winners":1}},
  {"id":"budget-reload","phase":"P04","revision":1,"tags":["A23"],"requires":["first-turn"],"expect":{"budgetMiB":64}},
  {"id":"pressure-control","phase":"P04","revision":1,"tags":["A23"],"requires":["first-turn"],"expect":{"terminal":"Cancelled"}},

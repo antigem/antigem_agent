@@ -6,6 +6,44 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-012"></a>
+
+### RUN-012 · 2026-12-28 · P12 standalone exit
+
+**Passed offline** on Linux x86_64 with Rust 1.97.0, working tree for `P12: Coordinate isolated Rust children with scoped approvals and tree budgets`. Added the [standalone delegation console and coding tools](docs/delegation.md), exact model and role selection, an exclusive SQLite v8 tree ledger, scoped events and decisions, child transcripts, per-route and aggregate holds, controlled history and memory, image generation and edits, isolated worktrees, MCP and workflows.
+
+- Both locked offline workspace configurations passed 100 tests, including the permission preview and 13 authority regressions. The coordinator also passed with optional features off. Formatting, all-target workspace checks, strict Clippy with both feature selections, eight additional CLI feature combinations, Rustdoc with warnings denied and documentation tests passed. Cargo metadata listed 12 GPL-3.0-or-later workspace packages. The only new lockfile package was the coordinator.
+- A05, A07, A11, A17 and A22. Used [the P12 scripts and harnesses](docs/14-offline-testing.md#p12-child-sessions). Verified both release orders for the 100-unit budget, a 35-unit initial spend and 20-unit final charge leaving 45. A shared 12-second cooldown had 7 seconds left at the 5-second mark. An unrelated account progressed. Tests covered override versus pin, model visibility and suggestions, timeout without cancellation, cascade cancellation, expired clients, stale approvals and decision ownership, cycle rejection, role and memory revocation, queued steering, account isolation and exact route recovery. See [development findings](#run-012b).
+- A10, A14 and B08. Two writers competed for the same revision while a side question and a limited account ran. One approved patch succeeded and the other was blocked. The main transcript was unchanged. The media peer received one generation request and one masked edit, with separate artifact scopes and a combined synthetic estimate of 40 millionths. The parent image path also refused an over-budget upload. The child MCP, structured and restricted Rhai paths passed through individual approvals including a changed-file conflict. The original terminal, credential, job, image, context, MCP, workflow and package tests passed.
+- A23. A full 60 MiB ordinary pool blocked image intake, preserved cancellation of two active and two queued tasks and allowed a thumbnail after release. Five extra optimized 100-child runs (seeds 0, 4, 7, 36, 7919) each issued 100 loopback requests with 25,190 request bytes and two active children at peak. Drain time ranged from 673,728 to 877,585 µs, median 698,536 µs. Peak VmHWM reached 16,112 KiB and tracked reservations peaked at 19,564,899 bytes. The seven non-stress P12 cases also passed ten more seeds each.
+- The release CLI passed the credential, owner-crash, delegation and child service scripts. The baseline, 10 policy previews, catalog checks, 336 protocol probes, package example and 204 archive probes passed. The default Linux binary measured 19,919,816 bytes. The median ready time in 11 completed replay launches was 1,464 µs, with one thread and no child process. Cargo trees excluded the simulator and the bare CLI omitted coordination. A marker scan found no selected fixture strings in the release binary.
+- Android API 24 lean and portable cross-builds passed all 24 LOAD segment checks for 16 KiB alignment. ARMv7 sizes were 3,795,684 and 7,401,076 bytes, ARM64 5,033,784 and 10,513,576 bytes, x86_64 5,389,496 and 11,549,112 bytes. The terminal executor was exercised on Linux only.
+- The optimized P12 selection passed 41/41, cumulative 76/76 and release 80/80. Seed 37 reports had no external attempts and successful cleanup. Under B11 revision 2 all 15 fresh processes ran two children, the volatile request and the 32-pixel preview. Peak resident memory was 19,144 KiB and tracked peak was 15,022,493 bytes. Settled medians were 15,928 / 18,360 / 18,740 KiB at 1K / 100K / 1M messages. Growth from 1K to 1M was 2,812 KiB. No trial grew between the tenth and hundredth cycle. All released their leases.
+
+**Limits** — All model and service responses were synthetic. The simulated worktree had a Git marker. No branch management, automated merge, external agent execution, real provider billing, Kotlin, Go or device behavior was established. An independently authorized stdio process can act outside mediated resource limits.
+
+**Recovery** — Block automatic work or disable spawning, cancel the affected branch and inspect its original host, session and operation receipts. Resume only a confirmed unsent assignment. Reconcile uncertain delivery with the service, then close the partial report without replay. Export any required transcript before deletion.
+
+<a id="run-012b"></a>
+
+### RUN-012b · 2026-12-28 · P12 execution and review
+
+All thirteen focused authority tests passed with the optional features. They covered permission scope, single-use choices, missing providers, disabled automatic work, interrupted uploads, changing policy, forgotten memory, lost receipts, stale owners and package roles. The terminal tests also exercised restart during approval, independent owner decisions, isolated worktree writes, an intervening edit, scoped MCP connections and nested workflow steps. The first 100-child debug workload spent 14.32 s draining the queue, with two active slots. An indexed deadline and count queries reduced this to 3.40 s in a subsequent development run with the same request count. These observations are local debug timings.
+
+Review exposed several issues. A Rhai fixture used an unquoted reserved key. Correcting it exposed a working-set refusal under the default child share. The host now projects the worker and tool costs before setting data and parallelism limits. Structured and Rhai terminal paths both passed. A memory fixture originally attempted to forward history containing a remembered fact between different accounts. The existing rejection was correct. There are now separate refusal, same-account success and post-revocation tests.
+
+A two-account loopback peer revealed that the child inspector rejected even the masked authorization field. The revised preview describes host-provided fields separately and preserves the reviewed payload. After this fix a fragmented response echoing both synthetic credentials showed a sibling credential in a child export. The shared redaction set now applies before the text decoder and storage. Three alternating requests passed with exact account headers and neither synthetic credential present in the inspector, report, export or private files. No real credential was used. A subsequent parent-image probe confirmed that a shared limit of 20 units refused the 20-unit image after a one-unit parent hold and that 50 units allowed it. An overlapping development build saw the updated CLI with the previous media interface. It was rerun after the two crates were rebuilt. Full exit checks are recorded separately.
+
+Seed 0 of the initial budget race exposed a fixture issue. Yielding a future did not guarantee the specified first actor. The coordinator admitted exactly one application, while the assertion expected a particular winner. Revision 2 uses a barrier and a notification to control release order, verifies the identity of the winner and still checks the rejection, balance and settlement. Fifteen debug seeds then passed.
+
+A process exit after upload left the child session in dispatch even after the tree had been reconciled. The new transaction closes the transcript together with the partial report and accounting. The regression passed after injecting a SQLite abort between those changes and verifying rollback, a single upstream request, export and deletion. The parent media harness also passed four repetitions after switching from an incomplete terminal read to parsing the complete accounting object.
+
+<a id="run-012a"></a>
+
+### RUN-012a · 2026-12-28 · P12 development feedback
+
+Seven initial coordinator tests passed with all optional features. The tests exercised locks, caller isolation, competing reservations, stale receipt recovery, a parked parent freeing its only active lane, cancellation during approval, ordered mail and shared time limits. The first schema v8 build passed all 15 store tests. An initial compile found an incorrect Rc comparison and a private cleanup method. Both were corrected. Production execution and end-to-end testing remain open.
+
 <a id="run-011"></a>
 
 ### RUN-011 · 2026-12-28 · P11 standalone exit

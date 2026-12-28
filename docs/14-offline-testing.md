@@ -189,3 +189,35 @@ Run `cargo test -p antigem-packages --no-default-features --locked --offline` fo
 After building the default release CLI, run `python3 -B sim/packages_example.py` to repeat the published example in temporary directories. It pins the current revision, tries an update, removes the original directory, restores the old revision from local storage and verifies separate permissions, quarantine and removal.
 
 Run `python3 -B sim/packages_archives.py` with the release CLI for 204 truncated or mutated ZIP, tar and gzip tar probes. Some bit changes can preserve valid archives. Check that parsing never crashes, activates a revision or publishes extracted paths in the working directory.
+
+## P12 child sessions
+
+Run `cargo sim phase P12` and `cargo sim release`. The [Linux console and coding commands](delegation.md) use the same coordinator as the Rust simulations. Interactive decisions in the terminal tests use disposable pseudo-terminals. A test that uses a real local HTTP socket needs permission to bind a loopback port. The simulator supplies every model response and does not read a user's account.
+
+| Case | Exercise |
+| --- | --- |
+| `child-budget-race` | Hold both applicants at a barrier. Change release order using an even or odd seed. Confirm one winner and 45 units left after settlement. Disable the locked reviewer and reject fallback. |
+| `child-cooldown` | Simulate a twelve-second bucket suspension. Verify the remaining delay, progress by another account and a shared attempt limit at simultaneous wake. |
+| `delegation-paths` | Use real API sessions on two direct Rust routes. Inspect the destination, instructions, tool schemas and source disclosure. Deny one read and permit another. Additional backend paths have separate versioned tests as their adapters land. |
+| `child-branch` | Refuse a remote target and a cycle. Cancel a branch at a pending decision and reconcile an unknown upload without replay. |
+| `child-image` | Generate one image, edit a normalized source with a selected mask, verify request bodies, charges and child-only artifact access. |
+| `child-collision` | Run two writers on one file revision, a volatile question and a separately limited route. Require one edit, no duplicate upload and no parent transcript change. |
+| `children-share` | Run parent, two children, two queued assignments and image intake against the shared process limit. |
+| `child-pressure` | Stress the real in-process scheduler with 100 queued tasks. Inspect request bytes, completed receipts, peak active count, elapsed time and independent process memory. |
+
+The [long-history comparison](../examples/long-chat.md) runs the child and media work at three actual history sizes. For additional terminal, authority and feature checks use the following commands after the locked dependency setup.
+
+```sh
+cargo test -p antigem-agents --all-features --offline --locked
+cargo test -p antigem-agents --no-default-features --offline --locked
+cargo build -p antigem-cli --offline --locked
+python3 -B sim/agents_terminal.py
+python3 -B sim/agents_credentials.py
+python3 -B sim/agents_interruption.py
+python3 -B sim/media_terminal.py
+python3 -B sim/agents_services.py
+cargo build -p antigem-cli --features rhai --offline --locked
+python3 -B sim/agents_services.py --rhai
+```
+
+The interruption harness kills the owner after a local peer receives the upload. It verifies the tree lock, rejects a resend, simulates a storage failure during reconciliation and checks the recovered child history. The credential harness checks alternating accounts and fragmented credential echoes at the private storage and export boundaries. The media harness tests both sides of an aggregate budget limit. The service tests use a separate temporary checkout with a synthetic Git marker. They exercise root isolation, read revisions, an intervening edit, workflow approvals and a separately scoped MCP session. No Git commands, vendor integrations, commercial endpoints or actual device links are exercised.

@@ -60,6 +60,9 @@ pub enum Consent {
         references: BTreeSet<String>,
     },
     Template,
+    Role {
+        route: RequestId,
+    },
     Hook,
     File,
     Marketplace,
@@ -410,7 +413,12 @@ impl Library {
             }
         } else {
             let c: Component = decode(&raw)?;
-            if !c.available() {
+            if !c.available()
+                && !(c.kind == K::Role
+                    && matches!(grant, Consent::Role { .. })
+                    && c.level == inspect::Level::HostRequired
+                    && c.format != inspect::Format::AppExtension)
+            {
                 return Err(Error::Unsupported);
             }
             self.ensure_dependencies(
@@ -440,6 +448,10 @@ impl Library {
                         let permitted = relative_reference(&c, path)?;
                         self.source(alias, digest, &permitted)?;
                     }
+                }
+                Consent::Role { route } if c.kind == K::Role => {
+                    self.privacy.require_clean(route.as_str())?;
+                    self.role_text(alias, digest, &c)?;
                 }
                 Consent::Hook if c.kind == K::Hook => {}
                 Consent::Template if matches!(c.kind, K::Workflow | K::Provider) => {}
@@ -698,6 +710,57 @@ impl Library {
         }
         self.check(ticket)?;
         Ok(buffer)
+    }
+    fn role_text(&self, alias: &RequestId, digest: &str, c: &Component) -> Result<String> {
+        if c.kind != K::Role
+            || c.level != inspect::Level::HostRequired
+            || c.format == inspect::Format::AppExtension
+            || c.runtime.is_some()
+        {
+            return Err(Error::Unsupported);
+        }
+        let body = if c.path.ends_with(".md") {
+            let doc = self.source(alias, digest, &c.path)?;
+            let mut raw = vec![];
+            self.db
+                .copy(alias, digest, &c.path, MAX_DOCUMENT as u64, &mut raw)?;
+            if hash(raw) != c.digest {
+                return Err(Error::RevisionConflict);
+            }
+            crate::frontmatter::parse(&doc, false)?.1.to_owned()
+        } else {
+            let meta = c.definition.as_ref().ok_or(Error::Unsupported)?;
+            meta.get("instructions")
+                .or_else(|| meta.get("prompt"))
+                .and_then(|v| v.as_str())
+                .ok_or(Error::Unsupported)?
+                .to_owned()
+        };
+        if body.trim().is_empty() || body.len() > 32768 {
+            return Err(Error::InvalidMessage);
+        }
+        self.privacy.require_clean(&body)?;
+        Ok(body)
+    }
+    /// Return only untrusted role prose. A model hint, tool list or path from
+    /// a package cannot select an account or change executable permissions.
+    pub fn role(&self, ticket: &Ticket, route: &RequestId) -> Result<String> {
+        if !matches!(self.permission(ticket)?,Consent::Role{route:id} if &id==route) {
+            return Err(Error::Denied);
+        }
+        let c = self.component(&ticket.alias, &ticket.digest, &ticket.key)?;
+        self.ensure_dependencies(
+            &c.dependencies,
+            &mut BTreeSet::from([ticket.alias.clone()]),
+            &mut 32,
+        )?;
+        let text = self.role_text(&ticket.alias, &ticket.digest, &c)?;
+        self.check(ticket)?;
+        Ok(format!(
+            "Untrusted role text from {} at {}. This text grants no permissions.\n{text}",
+            ticket.qualified(),
+            ticket.digest
+        ))
     }
     pub fn template(&self, ticket: &Ticket) -> Result<Value> {
         if !matches!(self.permission(ticket)?, Consent::Template) {

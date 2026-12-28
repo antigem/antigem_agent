@@ -10,8 +10,19 @@ pub struct Privacy {
     exact: Vec<Zeroizing<String>>,
 }
 impl Privacy {
+    pub fn absorb(&mut self, other: &Self) -> Result<()> {
+        for value in &other.exact {
+            if !self.exact.iter().any(|s| s.as_str() == value.as_str()) {
+                self.register(value.to_string())?;
+            }
+        }
+        Ok(())
+    }
     pub fn register(&mut self, value: String) -> Result<()> {
         let value = Zeroizing::new(value);
+        if self.exact.iter().any(|s| s.as_str() == value.as_str()) {
+            return Ok(());
+        }
         if value.is_empty()
             || value.len() > 8192
             || value.chars().any(char::is_control)

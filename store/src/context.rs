@@ -996,11 +996,17 @@ impl SqlStore {
         tx.commit().sql()
     }
     pub fn allow_side_destination(&self, profile: &Profile) -> Result<()> {
-        self.check_chain()?;
-        let p = self.context_policy()?.1;
-        if !p.side {
+        if !self.context_policy()?.1.side {
             return Err(Error::Denied);
         }
+        self.allow_history_destination(&profile.provider, &profile.account)
+    }
+    pub fn allow_history_destination(
+        &self,
+        provider: &ProviderId,
+        account: &AccountId,
+    ) -> Result<()> {
+        self.check_chain()?;
         let sensitive: bool = self
             .db
             .conn()
@@ -1010,10 +1016,7 @@ impl SqlStore {
                 |r| r.get(0),
             )
             .sql()?;
-        if sensitive
-            && (self.binding.account != profile.account
-                || self.binding.provider != profile.provider)
-        {
+        if sensitive && (&self.binding.account != account || &self.binding.provider != provider) {
             return Err(Error::Denied);
         }
         Ok(())

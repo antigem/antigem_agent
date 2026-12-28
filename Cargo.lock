@@ -33,9 +33,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "antigem-agents"
+version = "0.1.0"
+dependencies = [
+ "antigem-contract",
+ "antigem-engine",
+ "antigem-flow",
+ "antigem-media",
+ "antigem-native",
+ "antigem-packages",
+ "antigem-providers",
+ "antigem-store",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "antigem-cli"
 version = "0.1.0"
 dependencies = [
+ "antigem-agents",
  "antigem-contract",
  "antigem-engine",
  "antigem-flow",
@@ -207,6 +227,7 @@ dependencies = [
 name = "antigem-sim"
 version = "0.1.0"
 dependencies = [
+ "antigem-agents",
  "antigem-contract",
  "antigem-engine",
  "antigem-flow",

@@ -199,9 +199,11 @@ impl Selector {
                 .as_ref()
                 .is_none_or(|v| a["args"] == json!(v))
             && self.origin.as_ref().is_none_or(|v| {
+                let origin = who.origin.strip_prefix("child:").unwrap_or(&who.origin);
                 *v == who.origin
-                    || who
-                        .origin
+                    || v == origin
+                    || v == "child" && who.origin.starts_with("child:")
+                    || origin
                         .strip_prefix("workflow:")
                         .is_some_and(|base| v == "workflow" || v == base)
             })
@@ -251,12 +253,20 @@ pub struct Capabilities {
     pub sandbox: bool,
     pub git: bool,
 }
+/// All work under a policy revision shares the same bounded-use grants.
+#[derive(Clone, Default)]
+pub struct Uses(std::sync::Arc<std::sync::Mutex<BTreeMap<RequestId, u32>>>);
+impl Uses {
+    fn read(&self) -> std::sync::MutexGuard<'_, BTreeMap<RequestId, u32>> {
+        self.0.lock().unwrap_or_else(|poison| poison.into_inner())
+    }
+}
 pub struct Gate {
     policy: Policy,
     privacy: Privacy,
     capabilities: Capabilities,
     hooks: BTreeMap<Trigger, Vec<usize>>,
-    counts: BTreeMap<RequestId, u32>,
+    counts: Uses,
     log: VecDeque<Audit>,
 }
 fn banned_program(path: &str) -> bool {
@@ -487,7 +497,7 @@ impl Gate {
             privacy,
             capabilities,
             hooks,
-            counts: BTreeMap::new(),
+            counts: Uses::default(),
             log: VecDeque::new(),
         })
     }
@@ -495,13 +505,24 @@ impl Gate {
         if hooks.is_empty() {
             return Ok(());
         }
-        if !self.log.is_empty() || !self.counts.is_empty() {
+        if !self.log.is_empty() || !self.counts.read().is_empty() {
             return Err(Error::Busy);
         }
         let mut policy = self.policy.clone();
         policy.hooks.extend(hooks);
         policy.revision = policy.revision.checked_add(1).ok_or(Error::Budget)?;
         *self = Self::new(policy, self.privacy.clone(), self.capabilities)?;
+        Ok(())
+    }
+    pub fn uses(&self) -> Uses {
+        self.counts.clone()
+    }
+    #[cfg(target_os = "linux")]
+    pub(crate) fn share_uses(&mut self, uses: Uses) -> Result<()> {
+        if !self.log.is_empty() || !self.counts.read().is_empty() {
+            return Err(Error::Busy);
+        }
+        self.counts = uses;
         Ok(())
     }
     pub fn policy(&self) -> &Policy {
@@ -596,6 +617,8 @@ impl Gate {
             }
             name if name.starts_with("mcp_") => Decision::Ask,
             "generate_image" | "edit_image" | "view_image" => Decision::Ask,
+            "agents_list" | "agent_spawn" | "agent_wait" | "agent_send" | "agent_cancel"
+            | "agent_status" | "agent_result" => Decision::Ask,
             "execute_workflow" | "search_skills" | "load_skill" => Decision::Ask,
             "memory_propose" | "memory_correct" | "memory_search" | "memory_get"
             | "search_history" | "get_decisions" | "get_changed_files" | "read_message" => {
@@ -622,8 +645,9 @@ impl Gate {
                     check.rules.push(r.id.clone());
                 }
                 if r.expires_ms.is_some_and(|until| now >= until)
-                    || r.max_uses
-                        .is_some_and(|n| self.counts.get(&r.id).copied().unwrap_or_default() >= n)
+                    || r.max_uses.is_some_and(|n| {
+                        self.counts.read().get(&r.id).copied().unwrap_or_default() >= n
+                    })
                 {
                     return Err(Error::Expired);
                 }
@@ -756,9 +780,21 @@ impl Gate {
         self.hard(&proposal.actual)?;
         self.rules(who, original, now, &mut check)?;
         self.rules(who, &proposal.actual, now, &mut check)?;
-        for id in proposal.uses {
-            let count = self.counts.entry(id).or_default();
-            *count = count.saturating_add(1)
+        if !proposal.uses.is_empty() {
+            let mut counts = self.counts.read();
+            for rule in &self.policy.rules {
+                if proposal.uses.contains(&rule.id)
+                    && rule
+                        .max_uses
+                        .is_some_and(|n| counts.get(&rule.id).copied().unwrap_or(0) >= n)
+                {
+                    return Err(Error::Expired);
+                }
+            }
+            for id in proposal.uses {
+                let count = counts.entry(id).or_default();
+                *count = count.saturating_add(1)
+            }
         }
         check.reason = "authorized";
         self.log_entry(check);

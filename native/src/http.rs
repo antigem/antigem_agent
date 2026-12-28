@@ -513,6 +513,23 @@ async fn exchange(
     send(tx, Wire::End).await
 }
 
+/// A child shares the engine budget. Its owner supplies the current shared
+/// account cooldown before every network attempt, including retries.
+pub struct Traffic<'a, F> {
+    pub pool: Budget,
+    pub child: Option<&'a SessionId>,
+    pub cooldown: F,
+}
+static SLOTS: std::sync::OnceLock<watch::Sender<()>> = std::sync::OnceLock::new();
+struct NetworkSlot(Option<antigem_engine::budget::AttemptSlot>);
+impl Drop for NetworkSlot {
+    fn drop(&mut self) {
+        drop(self.0.take());
+        if let Some(sender) = SLOTS.get() {
+            sender.send_replace(());
+        }
+    }
+}
 pub struct Client {
     vault: Arc<dyn Vault>,
     privacy: Privacy,
@@ -528,6 +545,18 @@ impl Client {
             origin: Instant::now(),
         }
     }
+    /// Extend the inbound redaction set before decoder or storage access.
+    /// Retain the exact route's vault, time origin and connection pool.
+    pub fn screened(&self, guard: &Privacy) -> Result<Self> {
+        let mut privacy = self.privacy.clone();
+        privacy.absorb(guard)?;
+        Ok(Self {
+            vault: self.vault.clone(),
+            privacy,
+            pool: self.pool.clone(),
+            origin: self.origin,
+        })
+    }
     pub fn now(&self) -> u64 {
         self.origin.elapsed().as_millis() as u64
     }
@@ -540,23 +569,40 @@ impl Client {
         generation: u64,
         limit: u16,
         controls: &mut mpsc::Receiver<Control>,
+        observe: impl FnMut(Notice) -> Result<()>,
+    ) -> Result<Outcome> {
+        self.run_with(
+            auth,
+            operation,
+            generation,
+            limit,
+            controls,
+            Traffic {
+                pool: Budget::process(),
+                child: None,
+                cooldown: &|| Ok(0),
+            },
+            observe,
+        )
+        .await
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub async fn run_with(
+        &self,
+        auth: Authorized,
+        operation: &RequestId,
+        generation: u64,
+        limit: u16,
+        controls: &mut mpsc::Receiver<Control>,
+        traffic: Traffic<'_, impl Fn() -> Result<u64>>,
         mut observe: impl FnMut(Notice) -> Result<()>,
     ) -> Result<Outcome> {
         let plan = auth.plan();
-        let pool = Budget::process();
+        let pool = &traffic.pool;
         let settings = pool.policy();
-        let _attempt = pool.begin_attempt(
-            plan.manifest().operation == antigem_providers::editor::OperationKind::Side,
-        )?;
-        let _lease = pool.reserve(
-            Kind::Stream,
-            None,
-            (settings.provider.event_kib * 4
-                + settings.provider.draft_total_kib * 2
-                + settings.provider.chunk_kib * 6)
-                * 1024
-                + MIB,
-        )?;
+        let mut slots = traffic
+            .child
+            .map(|_| SLOTS.get_or_init(|| watch::channel(()).0).subscribe());
         let start = self.now();
         let seed = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
@@ -631,6 +677,56 @@ impl Client {
                     continue;
                 }
             }
+            let _attempt = loop {
+                let delay = (traffic.cooldown)()?;
+                let remaining = op.overall().saturating_sub(self.now());
+                if remaining == 0 || delay >= remaining {
+                    return Err(Error::Timeout);
+                }
+                if delay > plan.manifest().recovery.max_auto_server_wait_ms {
+                    return Err(Error::RateLimited);
+                }
+                if delay == 0 {
+                    if let Some(rx) = &mut slots {
+                        rx.borrow_and_update();
+                    }
+                    match pool.begin_scoped_attempt(
+                        plan.manifest().operation == antigem_providers::editor::OperationKind::Side,
+                        traffic.child.is_some(),
+                    ) {
+                        Ok(v) => break NetworkSlot(Some(v)),
+                        Err(Error::Busy) if slots.is_some() => {}
+                        Err(e) => return Err(e),
+                    }
+                } else {
+                    observe(Notice::Countdown {
+                        remaining_ms: delay,
+                    })?;
+                }
+                tokio::select! {
+                    _=tokio::time::sleep(Duration::from_millis(if delay==0{remaining}else{delay}))=>{},
+                    _=async { if let Some(rx)=&mut slots{let _=rx.changed().await;} },if delay==0&&slots.is_some()=>{},
+                    ctl=controls.recv(),if channel=>match ctl{
+                        Some(Control::Cancel|Control::Revoke)=>{op.cancel();continue 'attempts},
+                        Some(Control::DisableRetries)=>op.disable_retries(),
+                        Some(_)=>{},
+                        None=>channel=false
+                    }
+                }
+            };
+            let _lease = pool.reserve(
+                Kind::Stream,
+                traffic.child,
+                // Service responses have their own bounded receiver and never
+                // feed the text event or tool-draft decoder.
+                (if plan.is_service() {
+                    0
+                } else {
+                    settings.provider.event_kib * 4 + settings.provider.draft_total_kib * 2
+                } + settings.provider.chunk_kib * 6)
+                    * 1024
+                    + MIB,
+            )?;
             plan.check(generation, self.now())?;
             let number = op.start(self.now())?;
             let attempt = AttemptId::new(format!("{}-{number}", operation.as_str()))?;

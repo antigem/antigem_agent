@@ -48,7 +48,27 @@ impl SqlStore {
     pub fn claim(&self, now: Clock) -> Result<Self> {
         let _guard = self.effect_lock()?;
         let tx = self.db.conn().unchecked_transaction().sql()?;
+        if tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM agent_nodes WHERE id=? AND state!='finished')",
+                [self.id()],
+                |r| r.get::<_, bool>(0),
+            )
+            .sql()?
+        {
+            return Err(Error::Busy);
+        }
+        let next = self.recover_in(&tx, now.unix_ms, false)?;
+        tx.commit().sql()?;
+        Ok(next)
+    }
+    /// Called inside the tree's transaction when a trusted owner closes a
+    /// reviewed branch. In that case even a Ready payload must be retired.
+    pub(crate) fn recover_in(&self, tx: &Connection, now_ms: u64, retire: bool) -> Result<Self> {
         let summary = self.summary()?;
+        if retire && summary.queued != 0 {
+            return Err(Error::Busy);
+        }
         let mut binding = self.binding.clone();
         binding.owner_generation = binding
             .owner_generation
@@ -56,7 +76,7 @@ impl SqlStore {
             .ok_or(Error::Budget)?;
         let mut phase = summary.phase;
         let mut seq = summary.cursor;
-        if !matches!(phase, Phase::Idle | Phase::Ready | Phase::Review) {
+        if !matches!(phase, Phase::Idle | Phase::Review) && (retire || phase != Phase::Ready) {
             let uncertain = matches!(
                 phase,
                 Phase::Dispatch | Phase::Partial | Phase::Effect | Phase::Backoff
@@ -72,7 +92,7 @@ impl SqlStore {
             seq += 1;
             event.owner_generation = binding.owner_generation;
             event.seq = seq;
-            event.time = now.unix_ms;
+            event.time = now_ms;
             event.data = terminal;
             event.cause_id = None;
             tx.execute(
@@ -80,8 +100,8 @@ impl SqlStore {
                 params![self.id(), seq, encode(&event)?],
             )
             .sql()?;
-            context::index_event(&tx, self.id(), &event)?;
-            self.interrupt_workflows(&tx, now.unix_ms)?;
+            context::index_event(tx, self.id(), &event)?;
+            self.interrupt_workflows(tx, now_ms)?;
             phase = if uncertain {
                 Phase::Review
             } else {
@@ -94,7 +114,7 @@ impl SqlStore {
             Phase::Review => "review",
             _ => return Err(Error::Storage),
         };
-        let changed=tx.execute("UPDATE sessions SET binding=?,generation=?,seq=?,phase=?4,run=CASE WHEN ?4='idle' THEN NULL ELSE run END,turn=CASE WHEN ?4='idle' THEN NULL ELSE turn END WHERE id=? AND generation=?",
+        let changed=tx.execute("UPDATE sessions SET binding=?,generation=?,seq=?,phase=?4,ready=CASE WHEN ?4='idle' THEN NULL ELSE ready END,run=CASE WHEN ?4='idle' THEN NULL ELSE run END,turn=CASE WHEN ?4='idle' THEN NULL ELSE turn END WHERE id=? AND generation=?",
             params![encode(&binding)?,binding.owner_generation,seq,name,self.id(),self.binding.owner_generation]).sql()?;
         if changed != 1 {
             return Err(Error::StaleOwner);
@@ -116,7 +136,6 @@ impl SqlStore {
         }
         drop(rows);
         drop(queue);
-        tx.commit().sql()?;
         Ok(Self {
             db: self.db.clone(),
             binding,
@@ -125,6 +144,10 @@ impl SqlStore {
     }
     pub fn acknowledge(&self, decision: Resolution) -> Result<()> {
         let tx = self.db.conn().unchecked_transaction().sql()?;
+        self.acknowledge_in(&tx, decision)?;
+        tx.commit().sql()
+    }
+    pub(crate) fn acknowledge_in(&self, tx: &Connection, decision: Resolution) -> Result<()> {
         let summary = self.summary()?;
         if summary.phase != Phase::Review {
             return Err(Error::StaleReply);
@@ -145,7 +168,7 @@ impl SqlStore {
         )
         .sql()?;
         tx.execute("UPDATE sessions SET phase='idle' ,run=NULL,turn=NULL,active_effect=NULL,ready=NULL WHERE id=?",[self.id()]).sql()?;
-        tx.commit().sql()
+        Ok(())
     }
     pub(crate) fn effect_lock(&self) -> Result<fs::File> {
         let file = fs::OpenOptions::new()

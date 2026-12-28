@@ -7,7 +7,7 @@ use antigem_engine::{
     SessionStore,
     budget::{Kind, MIB},
 };
-use antigem_native::http::{Client, Control, Notice};
+use antigem_native::http::{Client, Control, Notice, Traffic};
 use antigem_providers::{
     editor::OperationKind,
     privacy::Privacy,
@@ -161,7 +161,7 @@ impl ReceiverState<'_> {
             return Err(Error::Protocol);
         }
         let raw = decoded(b64)?;
-        let info = pixels::ingest(self.store, &raw[..], Default::default(), false)?;
+        let info = pixels::from_response(self.store, raw)?;
         self.receipt.outputs.push(info.artifact.id.clone());
         if let Err(e) = self.save() {
             let _ = self.store.release(&info.artifact.id);
@@ -361,7 +361,20 @@ impl Job {
         observer: impl FnMut(Progress),
     ) -> Result<Output> {
         let _fence = store.fence()?;
-        self.execute(store, client, guard, controls, observer).await
+        self.execute(
+            store,
+            client,
+            guard,
+            controls,
+            observer,
+            Traffic {
+                pool: store.db().budget(),
+                child: None,
+                cooldown: || Ok(0),
+            },
+            |_| Ok(()),
+        )
+        .await
     }
     pub async fn run_as_tool(
         self,
@@ -371,6 +384,20 @@ impl Job {
         guard: &Privacy,
         controls: &mut Receiver<Control>,
         observer: impl FnMut(Progress),
+    ) -> Result<Output> {
+        self.run_as_tool_observed(permit, store, client, guard, controls, observer, |_| Ok(()))
+            .await
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub async fn run_as_tool_observed(
+        self,
+        permit: &antigem_engine::Permit,
+        store: &SqlStore,
+        client: &Client,
+        guard: &Privacy,
+        controls: &mut Receiver<Control>,
+        observer: impl FnMut(Progress),
+        admit: impl FnMut(&Notice) -> Result<()>,
     ) -> Result<Output> {
         if permit.binding() != store.binding() || permit.actor() != store.actor() {
             return Err(Error::Denied);
@@ -384,8 +411,42 @@ impl Job {
         if permit.call().name != expected {
             return Err(Error::Denied);
         }
-        self.execute(store, client, guard, controls, observer).await
+        self.execute(
+            store,
+            client,
+            guard,
+            controls,
+            observer,
+            Traffic {
+                pool: store.db().budget(),
+                child: None,
+                cooldown: || Ok(0),
+            },
+            admit,
+        )
+        .await
     }
+    /// A delegated image job shares account and memory limits with the
+    /// coordinator and records every attempt before dispatch.
+    pub async fn run_child(
+        self,
+        store: &SqlStore,
+        client: &Client,
+        guard: &Privacy,
+        controls: &mut Receiver<Control>,
+        cooldown: impl Fn() -> Result<u64>,
+        admit: impl FnMut(&Notice) -> Result<()>,
+    ) -> Result<Output> {
+        let _fence = store.fence()?;
+        let traffic = Traffic {
+            pool: store.db().budget(),
+            child: Some(&store.binding().session_id),
+            cooldown,
+        };
+        self.execute(store, client, guard, controls, |_| {}, traffic, admit)
+            .await
+    }
+    #[allow(clippy::too_many_arguments)]
     async fn execute(
         self,
         store: &SqlStore,
@@ -393,6 +454,8 @@ impl Job {
         guard: &Privacy,
         controls: &mut Receiver<Control>,
         mut observer: impl FnMut(Progress),
+        traffic: Traffic<'_, impl Fn() -> Result<u64>>,
+        mut admit: impl FnMut(&Notice) -> Result<()>,
     ) -> Result<Output> {
         let binding = &self.preview.binding;
         if binding != store.binding() {
@@ -445,13 +508,15 @@ impl Job {
         let mut delivery = Delivery::Unsent;
         let attempts = plan.manifest().max_attempts;
         let outcome = client
-            .run(
+            .run_with(
                 self.auth,
                 &request,
                 binding.owner_generation,
                 attempts,
                 controls,
+                traffic,
                 |notice| {
+                    admit(&notice)?;
                     match notice {
                         Notice::Started { number, .. } => {
                             if state.action != OperationKind::Status {

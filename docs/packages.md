@@ -70,7 +70,7 @@ Use `--target agent` for ordinary private imports. The other target values are `
 | HTTP MCP service or native single-tool mapping | `service` with separately reviewed `connect`, `exposure`, optional `bearer` and explicit [MCP grants](mcp-client.md). IDs and aliases are qualified by the revision. Connection trust and action approvals still apply. |
 | Provider or structured workflow template | `template`. Use `template QUALIFIED_ID` to inspect or export a declarative template. Provider templates are preview-only. A workflow must pass the [normal workflow policy](workflows.md). |
 | Marketplace entry | `marketplace`. Select and enable the individual `marketplace:NAME` key before resolving it. No blanket authorization of nested entries. |
-| Role | May be selected as data. A separate routing decision is required before it can run. |
+| Role | Use `role` with an owner-defined `route` and [select the exact digest](delegation.md#select-context-or-services). A role supplies prose only. Model and tool hints do not change authority. |
 | Scripts, installers, native binaries, vendor hooks, hosted apps or unsupported matchers | Inactive. Their presence grants no runtime, credential, process or network rights. |
 
 For example, a portable service grant can specify `{"permission":"service","connect":"lazy","exposure":"portable","grants":{"tools":{"lookup":{"effect":"read"}}}}`. This does not grant other tools, resources or prompts. The terminal reviews the exact host separately. See [revocation](mcp-client.md#connection-and-visibility).

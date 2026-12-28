@@ -1,0 +1,10 @@
+[
+ {"id":"child-budget-race","phase":"P12","revision":2,"tags":["quick","A11","B08"],"requires":["capacity-race"],"expect":{"oneWinner":true,"remaining":45}},
+ {"id":"child-cooldown","phase":"P12","revision":1,"tags":["A11","A22","B08"],"requires":["child-budget-race","api-recovery-restart"],"expect":{"sharedWait":7000,"separateWait":0}},
+ {"id":"child-image","phase":"P12","revision":2,"tags":["A07","A11","A14","A23","cold-budget"],"requires":["image-routes"],"expect":{"images":2,"quote":40}},
+ {"id":"delegation-paths","phase":"P12","revision":1,"tags":["A05","A11","A07","cold-budget"],"requires":["file-refusal","child-budget-race"],"expect":{"peerProcesses":0,"policyReads":0}},
+ {"id":"child-branch","phase":"P12","revision":1,"tags":["A05","A11","A17"],"requires":["child-budget-race","package-rollback"],"expect":{"recursiveCalls":0,"uncertainReplays":0}},
+ {"id":"child-collision","phase":"P12","revision":1,"tags":["A05","A11","A22","B08","cold-budget"],"requires":["child-cooldown","btw-isolation","file-conflict"],"expect":{"writes":1,"side":1}},
+ {"id":"children-share","phase":"P12","revision":1,"tags":["A23","B11","cold-budget"],"requires":["child-branch","image-ingest","pressure-control"],"expect":{"active":2,"queued":2,"cancelled":4}},
+ {"id":"child-pressure","phase":"P12","revision":1,"tags":["A23","B08","B11","stress","cold-budget"],"requires":["child-collision","pressure-control"],"expect":{"queued":100,"active":2}}
+]

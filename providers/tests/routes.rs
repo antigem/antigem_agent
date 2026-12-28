@@ -219,3 +219,43 @@ fn gemini_omitted_ids_do_not_collide_across_steps() {
         });
     }
 }
+
+#[test]
+fn screenable_permission_view_preserves_payload_and_describes_injected_headers() {
+    let mut p = base();
+    p.headers.insert("x-revision".into(), "v1".into());
+    for auth in [
+        Auth::Bearer,
+        Auth::Header {
+            name: "x-api-key".into(),
+        },
+        Auth::Query {
+            name: "access".into(),
+        },
+    ] {
+        p.route.auth = auth.clone();
+        let plan = prepare(&p).unwrap();
+        let text = plan.approval_text(128 << 10).unwrap();
+        Privacy::default().require_clean(&text).unwrap();
+        assert!(plan.approval_text(8).is_err());
+        let view: serde_json::Value = decode(text.as_bytes()).unwrap();
+        assert_eq!(view["body"], plan.body().unwrap());
+        assert_eq!(view["headers"]["x-revision"], "v1");
+        match auth {
+            Auth::Bearer => {
+                assert_eq!(
+                    view["host_header"],
+                    json!({"name":"authorization","scheme":"bearer"})
+                );
+                assert_eq!(plan.headers()["authorization"], "Bearer [host credential]");
+            }
+            Auth::Query { .. } => assert_eq!(view["manifest"]["query_credential"], "access"),
+            _ => assert_eq!(
+                view["host_header"],
+                json!({"name":"x-api-key","scheme":"credential"})
+            ),
+        }
+    }
+    p.headers.insert("authorization".into(), "fake".into());
+    assert!(prepare(&p).is_err());
+}

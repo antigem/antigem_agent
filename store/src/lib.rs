@@ -8,6 +8,7 @@ pub use media::{MediaReceipt, MediaState};
 mod catalog;
 pub use catalog::UpdateReview;
 pub mod context;
+pub mod delegation;
 mod history;
 pub mod knowledge;
 pub mod packages;
@@ -30,7 +31,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA: u32 = 7;
+pub const SCHEMA: u32 = 8;
 pub(crate) trait Sql<T> {
     fn sql(self) -> Result<T>;
 }
@@ -133,6 +134,9 @@ fn migrate(conn: &mut Connection) -> Result<()> {
     }
     if version < 7 {
         tx.execute_batch(include_str!("packages.sql")).sql()?;
+    }
+    if version < 8 {
+        tx.execute_batch(include_str!("delegation.sql")).sql()?;
     }
     tx.commit().sql()
 }

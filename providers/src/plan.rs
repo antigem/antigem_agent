@@ -260,6 +260,27 @@ impl Plan {
     pub fn headers(&self) -> &BTreeMap<String, String> {
         &self.headers
     }
+    /// Produce an ordinary, screenable inspector view. Host credentials are
+    /// described by source and scheme, never formatted as key/value secrets.
+    /// All user-configured fields and the frozen outbound bytes are unchanged.
+    pub fn approval_text(&self, limit: usize) -> Result<String> {
+        let max = limit.min(MAX_MESSAGE);
+        let mut view: Value = decode(&bounded_json(self, max)?)?;
+        if let Some(scope) = &self.scope {
+            let host_header = match &scope.auth {
+                Auth::Header { name } => Some((name.to_ascii_lowercase(), "credential")),
+                Auth::Query { .. } => None,
+                Auth::Aws { .. } => Some(("authorization".into(), "signature")),
+                _ => Some(("authorization".into(), "bearer")),
+            };
+            if let Some((name, scheme)) = host_header {
+                let headers = view["headers"].as_object_mut().ok_or(Error::Protocol)?;
+                headers.remove(&name).ok_or(Error::Protocol)?;
+                view["host_header"] = json!({"name":name,"scheme":scheme});
+            }
+        }
+        String::from_utf8(bounded_json(&view, max)?).map_err(|_| Error::Protocol)
+    }
     pub fn scope(&self) -> Option<&Scope> {
         self.scope.as_ref()
     }

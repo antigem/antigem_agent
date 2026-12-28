@@ -1,0 +1,183 @@
+{
+  "config": {
+    "revision": 1,
+    "limits": {
+      "allow_automatic": false,
+      "active": 2,
+      "depth": 1,
+      "fanout": 4,
+      "descendants": 4
+    },
+    "targets": {
+      "reader": {
+        "host": "desktop",
+        "backend": {
+          "kind": "api",
+          "profile": {
+            "id": "read",
+            "revision": 1,
+            "preset": "coding",
+            "endpoint": "https://model.example.invalid/v1/chat/completions",
+            "provider": "example",
+            "account": "local",
+            "model": "reader-model",
+            "credential": null,
+            "stream": false,
+            "base": "Work only on the explicitly assigned task.",
+            "sources": [],
+            "context_tokens": 32768,
+            "output_reserve": 4096,
+            "max_response_bytes": 4194304,
+            "recovery": {
+              "mode": "safe_automatic",
+              "max_retries": 1,
+              "overall_timeout_ms": 300000,
+              "attempt_timeout_ms": 180000
+            }
+          }
+        },
+        "bucket": "example-chat"
+      },
+      "writer": {
+        "host": "desktop",
+        "backend": {
+          "kind": "api",
+          "profile": {
+            "id": "code",
+            "revision": 1,
+            "preset": "coding",
+            "endpoint": "https://model.example.invalid/v1/chat/completions",
+            "provider": "example",
+            "account": "local",
+            "model": "coding-model",
+            "credential": null,
+            "stream": false,
+            "base": "Work only on the explicitly assigned task.",
+            "sources": [],
+            "context_tokens": 32768,
+            "output_reserve": 4096,
+            "max_response_bytes": 4194304,
+            "recovery": {
+              "mode": "safe_automatic",
+              "max_retries": 1,
+              "overall_timeout_ms": 300000,
+              "attempt_timeout_ms": 180000
+            }
+          }
+        },
+        "bucket": "example-chat"
+      },
+      "illustrator": {
+        "host": "desktop",
+        "backend": {
+          "kind": "image",
+          "model": "image-model",
+          "profile": {
+            "id": "drawing",
+            "provider": "example",
+            "account": "local",
+            "credential": null,
+            "revision": 1,
+            "format": "images",
+            "endpoint": "https://model.example.invalid/v1/images/{operation}",
+            "models": [
+              {
+                "id": "image-model",
+                "actions": [
+                  "generate",
+                  "edit"
+                ],
+                "quote_micros": 100
+              }
+            ],
+            "currency": "USD",
+            "max_micros": 100
+          }
+        }
+      }
+    },
+    "roles": {
+      "explorer": {
+        "name": "Explorer",
+        "purpose": "Answer a question about a project",
+        "select": {
+          "mode": "pool",
+          "prefer": "order",
+          "allow_suggestion": false
+        },
+        "targets": [
+          "reader",
+          "writer"
+        ],
+        "invocation": "ask",
+        "tools": [
+          "list_files",
+          "search",
+          "read_file"
+        ],
+        "instructions": "Investigate the task and cite file paths. State what remains unknown."
+      },
+      "implementer": {
+        "name": "Implementer",
+        "purpose": "Prepare a reviewed change",
+        "select": {
+          "mode": "always_ask"
+        },
+        "targets": [
+          "writer",
+          "reader"
+        ],
+        "invocation": "manual",
+        "tools": [
+          "list_files",
+          "search",
+          "read_file",
+          "apply_patch"
+        ],
+        "isolation": "serialized",
+        "instructions": "Read before editing and report the tests you could verify."
+      },
+      "reviewer": {
+        "name": "Reviewer",
+        "purpose": "Check a proposed change",
+        "select": {
+          "mode": "pinned",
+          "target": "reader"
+        },
+        "targets": [
+          "reader",
+          "writer"
+        ],
+        "invocation": "ask",
+        "tools": [
+          "list_files",
+          "search",
+          "read_file"
+        ],
+        "history": true,
+        "memory": true,
+        "triggers": [
+          "review",
+          "after_edit"
+        ],
+        "instructions": "Describe concrete defects and evidence. Use only the selected context."
+      },
+      "image": {
+        "name": "Image specialist",
+        "purpose": "Create or edit one explicitly selected image",
+        "select": {
+          "mode": "pinned",
+          "target": "illustrator"
+        },
+        "targets": [
+          "illustrator"
+        ],
+        "invocation": "manual",
+        "images": true,
+        "max_requests": 1,
+        "retries": 1,
+        "max_micros": 100
+      }
+    }
+  }
+}

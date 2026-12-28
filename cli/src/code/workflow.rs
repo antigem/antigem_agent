@@ -94,7 +94,7 @@ pub(super) fn project(
 }
 pub(super) struct Pending {
     pub review: ServiceReview,
-    plan: flow::Plan,
+    pub(super) plan: flow::Plan,
 }
 impl Pending {
     pub fn prepare(
@@ -125,11 +125,88 @@ impl Pending {
         Ok(Self { review, plan })
     }
 }
+pub(super) enum Controller<'a> {
+    Terminal(&'a mut Input),
+    #[cfg(feature = "agents")]
+    Child {
+        run: &'a antigem_agents::Run,
+        #[cfg(feature = "mcp")]
+        mcp: Option<crate::mcp::Connections>,
+    },
+}
+impl Controller<'_> {
+    fn cancelled(&self) -> bool {
+        match self {
+            Self::Terminal(input) => input.cancel.load(Ordering::Acquire),
+            #[cfg(feature = "agents")]
+            Self::Child { run, .. } => run.check(run.now()).is_err(),
+        }
+    }
+    async fn receive(&mut self) -> Option<String> {
+        match self {
+            Self::Terminal(input) => input.rx.recv().await,
+            #[cfg(feature = "agents")]
+            Self::Child { run, .. } => {
+                run.stopped().await;
+                None
+            }
+        }
+    }
+    fn control(&mut self, text: &str, ws: &Workspace) -> Result<bool> {
+        match self {
+            Self::Terminal(input) => input.control(text, ws),
+            #[cfg(feature = "agents")]
+            Self::Child { .. } => Err(Error::Denied),
+        }
+    }
+    async fn prompt(
+        &mut self,
+        prompt: &str,
+        ws: &Workspace,
+        _op: &Operation,
+        _remaining: u64,
+    ) -> Result<String> {
+        match self {
+            Self::Terminal(input) => input.prompt(prompt, ws).await,
+            #[cfg(feature = "agents")]
+            Self::Child { run, .. } => {
+                if run
+                    .ask(
+                        &_op.call.name,
+                        prompt.to_owned(),
+                        run.now().saturating_add(_remaining),
+                    )
+                    .await?
+                {
+                    Ok("approve".into())
+                } else {
+                    Ok("deny".into())
+                }
+            }
+        }
+    }
+    #[cfg(feature = "mcp")]
+    fn side_control(&mut self, value: &str) -> bool {
+        match self {
+            Self::Terminal(i) => i.panel.handle(value),
+            #[cfg(feature = "agents")]
+            Self::Child { .. } => false,
+        }
+    }
+    #[cfg(feature = "mcp")]
+    fn mcp(&self) -> Option<crate::mcp::Connections> {
+        match self {
+            Self::Terminal(input) => input.mcp.clone(),
+            #[cfg(feature = "agents")]
+            Self::Child { mcp, .. } => mcp.clone(),
+        }
+    }
+}
 pub(super) struct Runner<'a> {
     pub store: &'a SqlStore,
     pub ws: &'a mut Workspace,
     pub client: &'a Client,
-    pub input: &'a mut Input,
+    pub input: Controller<'a>,
     pub privacy: &'a Privacy,
     #[cfg(feature = "mcp")]
     pub surface: &'a antigem_mcp::catalog::Surface,
@@ -232,7 +309,7 @@ impl Runner<'_> {
         loop {
             let event = tokio::select! {
                 result=worker.next()=>result?,
-                input=self.input.rx.recv()=>{
+                input=self.input.receive()=>{
                     let Some(text)=input else{cancel.cancel();return Err(Error::Cancelled)};
                     match self.input.control(&text,self.ws){
                         Ok(true)=>{},Ok(false)=>eprintln!("Enter stop to cancel the workflow."),
@@ -323,14 +400,13 @@ impl Runner<'_> {
         skipped: bool,
     ) -> Result<Work> {
         let at = now(self.client);
-        let reason =
-            if skipped || ctx.cancel.cancelled() || self.input.cancel.load(Ordering::Acquire) {
-                Some(Error::Cancelled)
-            } else if ctx.remaining.is_zero() {
-                Some(Error::Timeout)
-            } else {
-                None
-            };
+        let reason = if skipped || ctx.cancel.cancelled() || self.input.cancelled() {
+            Some(Error::Cancelled)
+        } else if ctx.remaining.is_zero() {
+            Some(Error::Timeout)
+        } else {
+            None
+        };
         #[cfg(feature = "mcp")]
         let mut remote = None;
         let (checked, audit) = if reason.is_some() {
@@ -343,7 +419,7 @@ impl Runner<'_> {
             {
                 let candidate = self
                     .input
-                    .mcp
+                    .mcp()
                     .as_ref()
                     .ok_or(Error::Unavailable)
                     .and_then(|service| service.review(self.surface, self.ws, &op.call, at));
@@ -387,7 +463,7 @@ impl Runner<'_> {
                 );
                 let value = tokio::time::timeout(
                     Duration::from_millis(remaining),
-                    self.input.prompt(&prompt, self.ws),
+                    self.input.prompt(&prompt, self.ws, op, remaining),
                 )
                 .await;
                 *ctx.approval += shown.elapsed();
@@ -442,12 +518,27 @@ impl Runner<'_> {
             Ok(v) => v,
             Err(e) => return Ok(Work::failure(e)),
         };
-        if self.input.cancel.load(Ordering::Acquire) || ctx.cancel.cancelled() {
+        if self.input.cancelled() || ctx.cancel.cancelled() {
             return Ok(Work::failure(Error::Cancelled));
+        }
+        #[cfg(feature = "agents")]
+        if let Controller::Child { run, .. } = &self.input {
+            let writing = op.call.name == "apply_patch";
+            let path = if writing {
+                self.ws.pending_write_path()
+            } else {
+                None
+            };
+            if let Err(e) = run
+                .assignment(run.now())
+                .and_then(|_| run.tool(&op.call.name, path, run.now()))
+            {
+                return Ok(Work::failure(e));
+            }
         }
         #[cfg(feature = "mcp")]
         if let Some(pending) = remote {
-            let Some(service) = self.input.mcp.clone() else {
+            let Some(service) = self.input.mcp() else {
                 return Ok(Work::failure(Error::Unavailable));
             };
             let run = service.execute(
@@ -464,9 +555,9 @@ impl Runner<'_> {
                 tokio::select! {
                     result=&mut run=>break result,
                     _=&mut deadline=>break Err(Error::DeliveryUnknown),
-                    line=self.input.rx.recv()=>{
+                    line=self.input.receive()=>{
                         let Some(value)=line else{break Err(Error::DeliveryUnknown)};
-                        if self.input.panel.handle(&value){continue}
+                        if self.input.side_control(&value){continue}
                         if service.control(&value,Some(self.store))==Err(Error::Cancelled){break Err(Error::DeliveryUnknown)}
                     }
                 }
@@ -486,6 +577,14 @@ impl Runner<'_> {
             });
         }
         let result = self.ws.perform_step(&permit, || now(self.client));
+        #[cfg(feature = "agents")]
+        if let Controller::Child { run, .. } = &self.input {
+            if op.call.name == "apply_patch"
+                && result.as_ref().is_ok_and(|r| r.status != Status::Uncertain)
+            {
+                run.close_effect(run.now())?
+            }
+        }
         Ok(match result {
             Ok(r) => Work::Ready(r.status, r.content, r.checkpoint),
             Err(e) => Work::failure(e),

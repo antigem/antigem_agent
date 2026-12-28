@@ -363,7 +363,7 @@ impl SqlStore {
         })
     }
     pub fn delete(self) -> Result<()> {
-        let removed=self.db.conn().execute("DELETE FROM sessions WHERE id=? AND actor=? AND generation=? AND phase='idle' AND NOT EXISTS(SELECT 1 FROM queue WHERE session=sessions.id)",
+        let removed=self.db.conn().execute("DELETE FROM sessions WHERE id=? AND actor=? AND generation=? AND phase='idle' AND NOT EXISTS(SELECT 1 FROM queue WHERE session=sessions.id) AND NOT EXISTS(SELECT 1 FROM agent_nodes WHERE id=sessions.id AND state!='finished')",
             params![self.id(),self.actor.as_str(),self.binding.owner_generation]).sql()?;
         if removed != 1 {
             return Err(Error::Busy);

@@ -224,8 +224,8 @@ impl Canvas {
         }
         Ok(())
     }
-    fn png(&self) -> Result<Vec<u8>> {
-        let mut sink = Sink(Vec::new());
+    fn png(&self, limit: usize) -> Result<Vec<u8>> {
+        let mut sink = Sink(Vec::new(), limit);
         {
             let mut writer = png::Encoder::new(&mut sink, self.out_w, self.out_h);
             writer.set_color(png::ColorType::Rgba);
@@ -239,12 +239,15 @@ impl Canvas {
         Ok(sink.0)
     }
 }
-struct Sink(Vec<u8>);
+struct Sink(Vec<u8>, usize);
 impl Write for Sink {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        if buf.len() > COMPRESSED_LIMIT as usize - self.0.len() {
+        if buf.len() > self.1 - self.0.len() {
             return Err(io::ErrorKind::FileTooLarge.into());
         }
+        self.0
+            .try_reserve_exact(buf.len())
+            .map_err(|_| io::ErrorKind::OutOfMemory)?;
         self.0.extend_from_slice(buf);
         Ok(buf.len())
     }
@@ -346,11 +349,31 @@ pub fn ingest(store: &SqlStore, mut source: impl Read, t: Transform, mask: bool)
     let image = decode(&data, t, &pool, id)?;
     drop(data);
     drop(_input);
+    publish_canvas(store, image, mask)
+}
+/// The service receiver already charges for the decoded compressed bytes.
+pub(crate) fn from_response(store: &SqlStore, data: Vec<u8>) -> Result<Image> {
+    if data.len() > COMPRESSED_LIMIT as usize {
+        return Err(Error::TooLarge);
+    }
+    let image = decode(
+        &data,
+        Transform::default(),
+        &store.db().budget(),
+        &store.binding().session_id,
+    )?;
+    drop(data);
+    publish_canvas(store, image, false)
+}
+fn publish_canvas(store: &SqlStore, image: Canvas, mask: bool) -> Result<Image> {
+    let pool = store.db().budget();
+    let id = &store.binding().session_id;
     if mask && !image.raw.chunks_exact(4).any(|p| p[3] == 0) {
         return Err(Error::InvalidMessage);
     }
-    let _encode = pool.reserve(Kind::Artifact, Some(id), COMPRESSED_LIMIT + 2 * MIB)?;
-    let bytes = image.png()?;
+    let limit = COMPRESSED_LIMIT.min(image.raw.len() as u64 * 5 / 4 + 65536);
+    let _encode = pool.reserve(Kind::Artifact, Some(id), limit + 2 * MIB)?;
+    let bytes = image.png(limit as usize)?;
     let artifact = store.publish("image/png", bytes.as_slice(), COMPRESSED_LIMIT)?;
     Ok(Image {
         artifact,

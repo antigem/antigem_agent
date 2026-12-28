@@ -355,6 +355,21 @@ pub mod coding {
             rx: &mut tokio::sync::mpsc::Receiver<String>,
             panel: &mut crate::side::Panel,
         ) -> Result<()> {
+            #[cfg(feature = "agents")]
+            let mut cost = panel
+                .tree
+                .as_ref()
+                .map(|c| {
+                    if pending.prepared.preview().currency != c.config().limits.currency {
+                        return Err(Error::Budget);
+                    }
+                    crate::agents::Cost::start(
+                        c,
+                        antigem_agents::Category::Image,
+                        pending.prepared.plan(),
+                    )
+                })
+                .transpose()?;
             let permit = session.begin(now())?;
             let (_, _, client, guard) = &self.clients[pending.index];
             let run=async{
@@ -362,7 +377,11 @@ pub mod coding {
                 let decision=grant(&pending.prepared);
                 let job=pending.prepared.approve(&self.session,decision,client.now())?;
                 let(tx,mut controls)=tokio::sync::mpsc::channel(8);
-                let run=job.run_as_tool(&permit,&self.session,client,guard,&mut controls,progress);
+                let run=job.run_as_tool_observed(&permit,&self.session,client,guard,&mut controls,progress,|_n|{
+                    #[cfg(feature="agents")]
+                    if let Some(c)=&mut cost{c.observe(_n)?;}
+                    Ok(())
+                });
                 tokio::pin!(run);
                 let mut stopping=false;
                 loop{
@@ -382,6 +401,11 @@ pub mod coding {
             }.await;
             let (status, content) = match run {
                 Ok(out) => {
+                    #[cfg(feature = "agents")]
+                    if let Some(cost) = cost {
+                        cost.image(&out.receipt)
+                            .map_err(|_| Error::DeliveryUnknown)?;
+                    }
                     let status = if out.receipt.state == antigem_store::MediaState::Review
                         || out.error.is_some()
                     {

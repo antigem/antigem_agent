@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-28 · P11 standalone accepted**
+**2026-12-28 · P12 standalone accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **12 / 21** for standalone scope |
-| Local phase commits | **12** phase completions plus one P00 design addendum. Owner handles all pushes. |
-| Numbered work steps completed | **38 / 66** |
-| Implementation and release steps after P00 | **34 / 62** |
-| Offline checks | P00 design documented. **11 / 20** executable phase checks passed. |
+| Phases accepted | **13 / 21** for standalone scope |
+| Local phase commits | **13** phase completions plus one P00 design addendum. Owner handles all pushes. |
+| Numbered work steps completed | **41 / 66** |
+| Implementation and release steps after P00 | **37 / 62** |
+| Offline checks | P00 design documented. **12 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P12.1 · Add exact selection, mention and automatic-job rules, account-aware limits and spend reporting.
+**Next** — P13.1 · Pin the standard ACP agent schema and map editor sessions, prompts, streaming, permissions, cancellation and replay to the typed engine.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -39,7 +39,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P09](ROADMAP.md#p09) | Live MCP and cache behavior | 3/3 | [Passed](evidence.md#run-009) | Reviewed | Accepted |
 | [P10](ROADMAP.md#p10) | Code and Hybrid modes | 3/3 | [Passed](evidence.md#run-010) | Reviewed | Accepted |
 | [P11](ROADMAP.md#p11) | Skills and plugin imports | 3/3 | [Passed](evidence.md#run-011) | Reviewed | Accepted |
-| [P12](ROADMAP.md#p12) | Rust children and coordinator | 0/3 | Pending | Open | Planned |
+| [P12](ROADMAP.md#p12) | Rust children and coordinator | 3/3 | [Passed](evidence.md#run-012) | Reviewed | Accepted |
 | [P13](ROADMAP.md#p13) | ACP agent for external editors | 0/3 | Pending | Open | Planned |
 | [P14](ROADMAP.md#p14) | Embedded AntiGem backend | 0/3 | Pending | Open | Planned |
 | [P15](ROADMAP.md#p15) | ACP client and agent profiles | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,24 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-28 · P12 standalone accepted
+
+- **Completed** — P12.1, P12.2, P12.3, P12.T, P12.E (0/3 to 3/3). Added the [standalone delegation console and coding tools](docs/delegation.md), exact model and role selection, an exclusive SQLite v8 tree ledger, scoped events and decisions, child transcripts, per-route and aggregate holds, controlled history and memory, image generation and edits, isolated worktrees, MCP and workflows.
+- **Evidence** — [RUN-012](evidence.md#run-012). All model and service responses were synthetic. The simulated worktree had a Git marker. No branch management, automated merge, external agent execution, real provider billing, Kotlin, Go or device behavior was established. An independently authorized stdio process can act outside mediated resource limits.
+- **Recovery** — Block automatic work or disable spawning, cancel the affected branch and inspect its original host, session and operation receipts. Resume only a confirmed unsent assignment. Reconcile uncertain delivery with the service, then close the partial report without replay. Export any required transcript before deletion.
+- **Local commit** — `P12: Coordinate isolated Rust children with scoped approvals and tree budgets`. No push.
+- **Next** — P13.1 · Pin the standard ACP agent schema and map editor sessions, prompts, streaming, permissions, cancellation and replay to the typed engine.
+
+### 2026-12-28 · P12 execution and review
+
+- **Work** — Added the [console and coding controls](docs/delegation.md), child file tools, scoped workflows and MCP, direct media, accounting and the shared memory exercises. See [RUN-012b](evidence.md#run-012b) for the credential-isolation regression and fixes in `native/src/http.rs`, `providers/src/plan.rs` and `agents/src/local/`.
+- **Pending at this point** — Verify the final revision with the complete phase and cumulative suites and API 24 build probes. Keep the original tree for review if interrupted. A prior upload does not become safe to repeat on restart.
+
+### 2026-12-28 · P12 development checks
+
+- **Work** — Added the `agents/` routing contract, scoped snapshots, scheduling, settlement, expiry and recovery. `store/src/delegation.rs` persists assignments, progress and financial holds. `engine/src/budget` and `native/src/http.rs` share capacity. [RUN-012a](evidence.md#run-012a).
+- **Pending at this point** — Complete direct execution, trusted controls, simulation and release checks for P12. Reconcile uncertain effects in the owning tree before authorizing another assignment. P11 is committed as `620b3a0`.
 
 ### 2026-12-28 · P11 standalone accepted
 

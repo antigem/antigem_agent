@@ -41,7 +41,7 @@ fn fixture(root: &Path) -> SqlStore {
     b.owner_generation = 1;
     db.create(&ActorId::new("operator").unwrap(), b).unwrap()
 }
-fn profile(format: Format, endpoint: String) -> ImageProfile {
+pub(super) fn profile(format: Format, endpoint: String) -> ImageProfile {
     ImageProfile {
         id: ProfileId::new("media").unwrap(),
         revision: 3,

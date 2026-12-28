@@ -25,6 +25,7 @@ use std::{
     },
 };
 
+pub const FILE_TOOL_BYTES: u64 = 5 << 20;
 fn preview() -> usize {
     antigem_engine::budget::Budget::process()
         .policy()
@@ -140,7 +141,8 @@ pub struct Workspace {
     cancel: Arc<AtomicBool>,
     write_revoked: bool,
     workflow: bool,
-    grants: Option<Box<dyn Fn() -> Result<()>>>,
+    child_role: Option<RequestId>,
+    grants: Option<std::rc::Rc<dyn Fn() -> Result<()>>>,
 }
 pub struct Report {
     pub status: Status,
@@ -148,6 +150,9 @@ pub struct Report {
     pub checkpoint: Option<ArtifactId>,
 }
 impl Workspace {
+    pub fn identity(path: &Path) -> Result<WorkspaceId> {
+        WorkspaceId::new(root::root_id(&root::directory(path)?)?)
+    }
     pub fn open(
         path: &Path,
         private: Option<&Path>,
@@ -178,6 +183,7 @@ impl Workspace {
             cancel: Arc::default(),
             write_revoked: false,
             workflow: false,
+            child_role: None,
             grants: None,
         })
     }
@@ -211,8 +217,22 @@ impl Workspace {
         }
         check()?;
         self.gate.add_reviewed_hooks(hooks)?;
-        self.grants = Some(Box::new(check));
+        self.grants = Some(std::rc::Rc::new(check));
         Ok(())
+    }
+    pub fn policy(&self) -> &Policy {
+        self.gate.policy()
+    }
+    pub fn uses(&self) -> crate::policy::Uses {
+        self.gate.uses()
+    }
+    pub fn share_uses(&mut self, uses: crate::policy::Uses) -> Result<()> {
+        self.gate.share_uses(uses)
+    }
+    pub fn grant_check(&self) -> std::rc::Rc<dyn Fn() -> Result<()>> {
+        self.grants
+            .clone()
+            .unwrap_or_else(|| std::rc::Rc::new(|| Ok(())))
     }
     pub fn check_grants(&self) -> Result<()> {
         if let Some(guard) = &self.grants {
@@ -220,11 +240,23 @@ impl Workspace {
         }
         Ok(())
     }
+    pub fn for_child(mut self, role: RequestId) -> Result<Self> {
+        if self.child_role.is_some()
+            || self.workflow
+            || self.pending.is_some()
+            || !self.gate.log().is_empty()
+        {
+            return Err(Error::Busy);
+        }
+        self.child_role = Some(role);
+        Ok(self)
+    }
     pub fn principal(&self) -> Principal {
         let mut who = Principal::local(self.actor.clone(), self.binding.clone());
-        if self.workflow {
-            who.origin = "workflow:native".into()
+        if let Some(role) = &self.child_role {
+            who.role = role.as_str().to_owned();
         }
+        who.origin = self.service_origin("native");
         who
     }
     pub fn registry(&self) -> BTreeMap<String, Value> {
@@ -258,6 +290,12 @@ impl Workspace {
             self.root.privacy.require_clean(&pair.content)?;
         }
         Ok(())
+    }
+    pub fn pending_write_path(&self) -> Option<&str> {
+        match &self.pending {
+            Some((_, Task::Patch(edit))) => Some(&edit.path),
+            _ => None,
+        }
     }
     pub fn can_edit(&self) -> bool {
         self.journal.is_some() && !self.write_revoked
@@ -592,7 +630,7 @@ impl Workspace {
         let _lease = session.store().budget().reserve(
             antigem_engine::budget::Kind::Tool,
             Some(&self.binding.session_id),
-            5 << 20,
+            FILE_TOOL_BYTES,
         )?;
         let permit = session.begin(clock())?;
         let outcome = self.execute(&permit, &clock, &mut observer);
@@ -624,7 +662,7 @@ impl Workspace {
         let _lease = antigem_engine::budget::Budget::process().reserve(
             antigem_engine::budget::Kind::Tool,
             Some(&self.binding.session_id),
-            5 << 20,
+            FILE_TOOL_BYTES,
         )?;
         let result = self.execute(permit, &clock, &mut |_, _| Ok(()));
         Ok(self.tool_report(permit.call(), result))
@@ -780,10 +818,15 @@ impl Tools for ServiceReview {
 }
 impl Workspace {
     fn service_origin(&self, origin: &str) -> String {
-        if self.workflow && origin != "workflow" {
+        let origin = if self.workflow && origin != "workflow" {
             format!("workflow:{origin}")
         } else {
             origin.to_owned()
+        };
+        if self.child_role.is_some() {
+            format!("child:{origin}")
+        } else {
+            origin
         }
     }
     pub fn enter_workflow(&mut self, permit: &Permit, now: Clock) -> Result<WorkflowScope<'_>> {
@@ -964,7 +1007,19 @@ impl Workspace {
         if !self.workflow {
             return Err(Error::Denied);
         }
-        let permit = step.permit();
+        self.prepare_read(
+            step.permit(),
+            now,
+            &antigem_engine::budget::Budget::process(),
+        )
+    }
+    pub fn prepare_read(
+        &mut self,
+        permit: &Permit,
+        now: Clock,
+        pool: &antigem_engine::budget::Budget,
+    ) -> Result<PreparedRead> {
+        self.check_grants()?;
         let (proposal, task) = self.pending.take().ok_or(Error::Denied)?;
         let task = match task {
             Task::Read(a) => FileTask::Read(a),
@@ -985,10 +1040,10 @@ impl Workspace {
             permit.approved(now),
             now.unix_ms,
         )?;
-        let lease = antigem_engine::budget::Budget::process().reserve(
+        let lease = pool.reserve(
             antigem_engine::budget::Kind::Tool,
             Some(&self.binding.session_id),
-            5 << 20,
+            FILE_TOOL_BYTES,
         )?;
         Ok(PreparedRead {
             root: self.root.try_clone()?,

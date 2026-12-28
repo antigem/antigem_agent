@@ -18,7 +18,7 @@ PNG = subprocess.check_output([SIM, "--image-fixture"], env={})
 CANARY = b"SYNTHETIC_MEDIA_METADATA"
 
 
-def exercise(allowed):
+def exercise(allowed, tree_limit=None):
     requests = []
     failures = []
     result = {}
@@ -73,8 +73,16 @@ def exercise(allowed):
         private.mkdir(mode=0o700)
         root.mkdir()
         origin = f"http://127.0.0.1:{peer.server_port}"
-        Path(home, "chat.json").write_text(json.dumps(dict(PROFILE, preset="coding", credential=None,
-                                                          endpoint=origin + "/chat", model="text-only")))
+        profile = dict(PROFILE, preset="coding", credential=None, endpoint=origin + "/chat", model="text-only")
+        options = []
+        if tree_limit is not None:
+            profile["route"] = {"price": {"version": 1, "currency": "USD", "input": 1, "output": 1}}
+            conf = Path(home, "agents.json")
+            conf.write_text(json.dumps({"config": {"revision": 1, "roles": {}, "targets": {},
+                                                  "limits": {"limit_micros": tree_limit}}}))
+            conf.chmod(0o600)
+            options = ["--agents", str(conf)]
+        Path(home, "chat.json").write_text(json.dumps(profile))
         config = dict(id="images", revision=1, provider="visual", account="isolated", format="images",
                       endpoint=origin + "/images/{operation}", credential=None, currency="USD", max_micros=50,
                       models=[dict(id="artist", actions=["generate"], quote_micros=20)])
@@ -82,7 +90,7 @@ def exercise(allowed):
         thread = threading.Thread(target=peer.serve_forever, args=(0.02,), daemon=True)
         thread.start()
         master, slave = pty.openpty()
-        child = subprocess.Popen([CLI, "code", "chat.json", root, private,"--images","image.json"],
+        child = subprocess.Popen([CLI, "code", "chat.json", root, private,"--images","image.json",*options],
                                  env=env,cwd=home,stdin=slave,stdout=slave,stderr=slave)
         os.close(slave)
 
@@ -110,7 +118,18 @@ def exercise(allowed):
             view=wait(b"Enter approve")
             assert b"artist" in view and b"amount_micros" in view and requests==["/chat"]
             os.write(master,b"approve\n" if allowed else b"deny\n")
+            if tree_limit == 20:
+                wait(b"Budget")
+                assert child.wait(timeout=8) == 1 and requests == ["/chat"] and not failures
+                print("Combined parent and image limit refused before image upload")
+                return
             wait(b"Anything else stops.")
+            if tree_limit is not None:
+                os.write(master, b"/agent-spend\n")
+                response = wait(b"\r\n}\r\n")
+                totals = json.loads(response[response.index(b"{"):])["totals"]
+                assert totals["categories"]["image"]["estimated"] == 20
+                assert totals["categories"]["main"]["uncertain"] == 1
             os.write(master,b"send\n")
             assert child.wait(timeout=8)==0 and not failures
             assert requests==(["/chat","/images/generations","/chat"] if allowed else ["/chat","/chat"])
@@ -143,6 +162,8 @@ def exercise(allowed):
 if __name__ == "__main__":
     exercise(False)
     exercise(True)
+    exercise(True, 20)
+    exercise(True, 50)
 
 
 def standalone():

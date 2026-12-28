@@ -1,6 +1,6 @@
 # 08 · Subagents, model selection and same-chat switching
 
-[Overview](../README.md) · [T3 Code research](../research/reference-agents.md) · [Protocols](10-protocols.md)
+[Overview](../README.md) · [Linux delegation guide](delegation.md) · [T3 Code research](../research/reference-agents.md) · [Protocols](10-protocols.md)
 
 ## Three different user actions
 

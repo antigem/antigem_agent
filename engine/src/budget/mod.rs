@@ -40,6 +40,9 @@ pub struct Stats {
     pub decoders: u64,
     pub provider_attempts: u64,
     pub side_requests: u64,
+    pub background_attempts: u64,
+    pub active_children: u64,
+    pub peak_children: u64,
     pub workflow_workers: u64,
     pub peak_decoders: u64,
     pub pressure: bool,
@@ -57,14 +60,28 @@ struct State {
     hold_until: Option<Instant>,
     last_sample: Option<Instant>,
     by_chat: BTreeMap<(SessionId, Kind), u64>,
+    children: std::collections::BTreeSet<SessionId>,
 }
 #[derive(Clone)]
 pub struct Budget(Arc<Mutex<State>>);
-pub struct AttemptSlot(Budget, bool);
+/// Enforces process-wide concurrency even across unrelated task trees.
+pub struct ChildSlot(Budget, SessionId);
+impl Drop for ChildSlot {
+    fn drop(&mut self) {
+        let mut state = self.0.state();
+        state.children.remove(&self.1);
+        state.stats.active_children -= 1;
+        state.refresh()
+    }
+}
+pub struct AttemptSlot(Budget, bool, bool);
 impl Drop for AttemptSlot {
     fn drop(&mut self) {
         let mut s = self.0.state();
         s.stats.provider_attempts -= 1;
+        if self.2 {
+            s.stats.background_attempts -= 1
+        }
         if self.1 {
             s.stats.side_requests -= 1
         }
@@ -127,6 +144,13 @@ fn release<K: Ord>(map: &mut BTreeMap<K, u64>, key: &K, n: u64) {
     }
 }
 impl State {
+    fn chat_capacity(&self, id: &SessionId) -> u64 {
+        if self.children.contains(id) {
+            self.policy.children.per_child_mib * MIB
+        } else {
+            self.policy.foreground_chat_mib * MIB
+        }
+    }
     fn excess(&self) -> bool {
         let p = &self.policy;
         self.stats.current > p.budget_mib * MIB
@@ -135,8 +159,8 @@ impl State {
             || self
                 .stats
                 .chats
-                .values()
-                .any(|n| *n > p.foreground_chat_mib * MIB)
+                .iter()
+                .any(|(id, n)| *n > self.chat_capacity(id))
             || self
                 .stats
                 .categories
@@ -204,6 +228,7 @@ impl Budget {
             hold_until: None,
             last_sample: None,
             by_chat: BTreeMap::new(),
+            children: Default::default(),
         }))))
     }
     pub fn process() -> Self {
@@ -264,10 +289,45 @@ impl Budget {
             }
         }
     }
-    pub fn begin_attempt(&self, side: bool) -> Result<AttemptSlot> {
+    pub fn child_available(&self, id: &SessionId) -> Option<u64> {
+        let s = self.state();
+        s.children.contains(id).then(|| {
+            s.chat_capacity(id)
+                .saturating_sub(s.stats.chats.get(id).copied().unwrap_or(0))
+        })
+    }
+    pub fn begin_child(&self, id: &SessionId) -> Result<ChildSlot> {
         let mut s = self.state();
         s.refresh();
-        if s.stats.provider_attempts >= s.policy.provider.concurrent_attempts
+        if s.stats.active_children >= s.policy.children.max_active || s.children.contains(id) {
+            return Err(Error::Busy);
+        }
+        if s.stats.pending
+            || s.stats.chats.get(id).copied().unwrap_or(0) > s.policy.children.per_child_mib * MIB
+        {
+            return Err(Error::Budget);
+        }
+        s.children.insert(id.clone());
+        s.stats.active_children += 1;
+        s.stats.peak_children = s.stats.peak_children.max(s.stats.active_children);
+        Ok(ChildSlot(self.clone(), id.clone()))
+    }
+    pub fn begin_attempt(&self, side: bool) -> Result<AttemptSlot> {
+        self.begin_scoped_attempt(side, false)
+    }
+    pub fn begin_scoped_attempt(&self, side: bool, child: bool) -> Result<AttemptSlot> {
+        let mut s = self.state();
+        s.refresh();
+        let auxiliary = side || child;
+        // Leave a lane for the foreground. A single-lane host serializes all work.
+        if auxiliary
+            && s.stats.background_attempts
+                >= s.policy
+                    .provider
+                    .concurrent_attempts
+                    .saturating_sub(1)
+                    .max(1)
+            || s.stats.provider_attempts >= s.policy.provider.concurrent_attempts
             || side
                 && (s.stats.pressure
                     || s.stats.side_requests >= s.policy.children.side_requests
@@ -279,7 +339,10 @@ impl Budget {
         if side {
             s.stats.side_requests += 1
         }
-        Ok(AttemptSlot(self.clone(), side))
+        if auxiliary {
+            s.stats.background_attempts += 1;
+        }
+        Ok(AttemptSlot(self.clone(), side, auxiliary))
     }
     pub fn begin_workflow(&self) -> Result<WorkflowSlot> {
         let mut s = self.state();
@@ -316,9 +379,7 @@ impl Budget {
                 return s.reject("ordinary capacity");
             }
             if let Some(id) = chat {
-                if s.stats.chats.get(id).copied().unwrap_or(0) + n
-                    > s.policy.foreground_chat_mib * MIB
-                {
+                if s.stats.chats.get(id).copied().unwrap_or(0) + n > s.chat_capacity(id) {
                     return s.reject("foreground_chat_mib");
                 }
                 if s.by_chat.get(&(id.clone(), kind)).copied().unwrap_or(0) + n > s.chat_limit(kind)

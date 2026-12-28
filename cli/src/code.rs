@@ -1,4 +1,8 @@
 //! Interactive host. Local effects and provider disclosures have separate gates.
+#[cfg(feature = "agents")]
+mod agents;
+#[cfg(all(feature = "agents", any(feature = "workflow", feature = "mcp")))]
+pub(crate) mod children;
 #[cfg(feature = "workflow")]
 mod workflow;
 use crate::{
@@ -21,6 +25,8 @@ use std::{
 use tokio::sync::mpsc;
 
 struct Input {
+    #[cfg(feature = "agents")]
+    agents: Option<crate::agents::Panel>,
     #[cfg(feature = "mcp")]
     mcp: Option<crate::mcp::Connections>,
     #[cfg(feature = "mcp")]
@@ -52,6 +58,8 @@ impl Input {
         });
         eprintln!("Use /resources to inspect memory and /reload to apply saved host limits.");
         Self {
+            #[cfg(feature = "agents")]
+            agents: None,
             #[cfg(feature = "mcp")]
             mcp: None,
             #[cfg(feature = "mcp")]
@@ -63,6 +71,12 @@ impl Input {
         }
     }
     fn control(&mut self, value: &str, workspace: &Workspace) -> Result<bool> {
+        #[cfg(feature = "agents")]
+        if let Some(agents) = &mut self.agents {
+            if agents.control(value)? {
+                return Ok(true);
+            }
+        }
         if self.panel.handle(value) {
             return Ok(true);
         }
@@ -160,6 +174,12 @@ impl Input {
             .panel
             .spend
             .reserve(auth.plan().manifest().reserved_micros)?;
+        #[cfg(feature = "agents")]
+        let mut cost = self
+            .agents
+            .as_ref()
+            .map(|p| crate::agents::Cost::start(&p.c, antigem_agents::Category::Main, auth.plan()))
+            .transpose()?;
         let mut observer = TurnObserver::default();
         let (tx, mut rx) = mpsc::channel(8);
         let id = RequestId::new(format!("request-{}", session.cursor()))?;
@@ -185,6 +205,10 @@ impl Input {
                 limit,
                 &mut rx,
                 |notice| {
+                    #[cfg(feature = "agents")]
+                    if let Some(m) = &mut cost {
+                        m.observe(&notice)?;
+                    }
                     if matches!(
                         notice,
                         Notice::Progress(antigem_providers::recovery::Stage::Upload)
@@ -231,6 +255,11 @@ impl Input {
         if self.mcp.is_some() {
             print_json(&timing.finish(outcome.usage, outcome.cost_micros, false))?;
         }
+        #[cfg(feature = "agents")]
+        if let Some(m) = cost {
+            let usage = outcome.usage.unwrap_or_default();
+            m.close(outcome.cost_micros, usage.input, usage.output)?;
+        }
         budget.settle(
             if outcome.delivery == antigem_providers::recovery::Delivery::Unsent {
                 Some(0)
@@ -246,6 +275,7 @@ impl Input {
     }
 }
 pub struct Extensions {
+    pub agents: Option<String>,
     pub packages: Option<String>,
     pub workflows: Option<String>,
     pub images: Option<String>,
@@ -282,12 +312,16 @@ fn launch(
     extensions: Extensions,
 ) -> Result<()> {
     let Extensions {
+        agents,
         images,
         side,
         mcp,
         workflows,
         packages,
     } = extensions;
+    if agents.is_some() && (!cfg!(feature = "agents") || private.is_none()) {
+        return Err(Error::Unsupported);
+    }
     if packages.is_some() && (!cfg!(feature = "packages") || private.is_none()) {
         return Err(Error::Unsupported);
     }
@@ -437,7 +471,17 @@ fn launch(
             .unsent_tools()?
             .unwrap_or_else(|| registry.into_keys().collect());
         let session = store.engine(names, 16)?;
+        #[cfg(feature = "agents")]
+        if agents.is_some() && profile.preset != Preset::Coding {
+            return Err(Error::Denied);
+        }
         let mut host = Host {
+            #[cfg(feature = "agents")]
+            agents: agents.map(|file| crate::agents::Launch {
+                root: root.into(),
+                private: path.into(),
+                path: file.into(),
+            }),
             store: Some(store.clone()),
             #[cfg(feature = "packages")]
             packages,
@@ -479,6 +523,8 @@ fn launch(
         16,
     )?;
     let mut host = Host {
+        #[cfg(feature = "agents")]
+        agents: None,
         store: None,
         #[cfg(feature = "packages")]
         packages: None,
@@ -505,6 +551,8 @@ fn launch(
     tokio::task::LocalSet::new().block_on(&runtime()?, host.turn())
 }
 struct Host<S> {
+    #[cfg(feature = "agents")]
+    agents: Option<crate::agents::Launch>,
     #[cfg(feature = "packages")]
     packages: Option<crate::packages::coding::Active>,
     #[cfg(feature = "workflow")]
@@ -582,6 +630,19 @@ impl<S: SessionStore> Host<S> {
         } else {
             None
         };
+        #[cfg(feature = "agents")]
+        let agents = if let Some(launch) = self.agents.take() {
+            let s = self.store.as_ref().ok_or(Error::Unavailable)?;
+            Some(launch.open(
+                s.db(),
+                Some((s, &self.profile, &self.ws)),
+                None,
+                &mut self.privacy,
+            )?)
+        } else {
+            None
+        };
+        self.client = self.client.screened(&self.privacy)?;
         let panel = crate::side::Panel::new(
             &self.profile,
             &self.privacy,
@@ -599,7 +660,22 @@ impl<S: SessionStore> Host<S> {
             input.mcp = connections;
             input.store = self.store.clone();
         }
+        #[cfg(feature = "agents")]
+        {
+            input.panel.tree = agents.as_ref().map(|p| p.c.clone());
+            input.agents = agents;
+        }
         let result = self.active_turn(&mut input).await;
+        #[cfg(feature = "agents")]
+        if let Some(panel) = &mut input.agents {
+            panel
+                .console(
+                    &mut input.rx,
+                    false,
+                    result.is_err() || input.cancel.load(Ordering::Acquire),
+                )
+                .await?;
+        }
         #[cfg(feature = "jobs")]
         for job in self.ws.shutdown_jobs() {
             eprintln!(
@@ -631,6 +707,8 @@ impl<S: SessionStore> Host<S> {
                             let name = &pair.call.name;
                             matches!(name.as_str(), "load_skill" | "search_skills")
                                 || name.starts_with("mcp_")
+                                || name.starts_with("agent_")
+                                || name == "agents_list"
                                 || matches!(
                                     name.as_str(),
                                     "antigem_tool_search"
@@ -768,6 +846,12 @@ impl<S: SessionStore> Host<S> {
         }
         #[cfg(feature = "packages")]
         let mut package_pending: Option<crate::packages::coding::Pending> = None;
+        #[cfg(feature = "agents")]
+        let mut agent_pending = None;
+        #[cfg(feature = "agents")]
+        if let Some(p) = &input.agents {
+            p.expose(&mut registry)?
+        }
         let mut knowledge: Option<(
             antigem_native::workspace::ServiceReview,
             antigem_store::recall::Intent,
@@ -923,6 +1007,26 @@ impl<S: SessionStore> Host<S> {
                 State::Proposed => {
                     knowledge = None;
                     let call = self.session.proposed().ok_or(Error::Protocol)?;
+                    #[cfg(feature = "agents")]
+                    {
+                        agent_pending = None;
+                        if antigem_agents::tools::NAMES.contains(&call.name.as_str()) {
+                            match input
+                                .delegation(&mut self.ws, call, now(&self.client))
+                                .await
+                            {
+                                Ok(mut p) => {
+                                    self.session.review(&mut p.review, now(&self.client))?;
+                                    agent_pending = Some(p);
+                                }
+                                Err(e) => {
+                                    eprintln!("Delegation blocked {e}");
+                                    self.session.review(&mut DenyAll, now(&self.client))?;
+                                }
+                            }
+                            continue;
+                        }
+                    }
                     #[cfg(feature = "packages")]
                     {
                         package_pending = None;
@@ -1045,6 +1149,20 @@ impl<S: SessionStore> Host<S> {
                     }
                 }
                 State::Authorized => {
+                    #[cfg(feature = "agents")]
+                    if let Some(p) = agent_pending.take() {
+                        let permit = self.session.begin(now(&self.client))?;
+                        let (status, text) = match input
+                            .execute_agent(p, &mut self.ws, &permit, now(&self.client))
+                            .await
+                        {
+                            Ok(v) => (Status::Success, v),
+                            Err(e) => (Status::Blocked, e.to_string()),
+                        };
+                        self.session
+                            .finish(permit, status, text, None, now(&self.client))?;
+                        continue;
+                    }
                     #[cfg(feature = "packages")]
                     if let Some(pending) = package_pending.take() {
                         let permit = self.session.begin(now(&self.client))?;
@@ -1070,7 +1188,7 @@ impl<S: SessionStore> Host<S> {
                             store,
                             ws: &mut scope,
                             client: &self.client,
-                            input,
+                            input: workflow::Controller::Terminal(input),
                             privacy: &self.privacy,
                             #[cfg(feature = "mcp")]
                             surface: &surface,

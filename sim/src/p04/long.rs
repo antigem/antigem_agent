@@ -173,7 +173,13 @@ fn run_probe(path: &Path, n: u64, aid: &str) -> Check {
         .enable_all()
         .build()
         .unwrap()
-        .block_on(side_question(&s, &profile))?;
+        .block_on(
+            tokio::task::LocalSet::new().run_until(crate::p12::during_long_chat(
+                &s,
+                path,
+                side_question(&s, &profile),
+            )),
+        )?;
     assert_eq!(engine.cursor(), cursor);
     assert_eq!(s.summary().unwrap().cursor, cursor);
     let mut copy = Vec::new();
@@ -211,7 +217,7 @@ fn run_probe(path: &Path, n: u64, aid: &str) -> Check {
     drop(detail);
     sample(
         "active",
-        json!({"requests":1,"sideRequests":1,"historyRows":64,"compactedRows":32,"retrievalHits":20,"attempts":op.attempts(),"effects":0,"bytes":expected.len()}),
+        json!({"requests":1,"sideRequests":1,"childRequests":2,"previewSide":32,"historyRows":64,"compactedRows":32,"retrievalHits":20,"attempts":op.attempts(),"effects":0,"bytes":expected.len()}),
     );
     wait_for_observer();
     let mut cmd = command(&s, "second");
@@ -469,7 +475,7 @@ pub(super) fn run(root: &Path, o: &mut Observed) -> Check {
         samples.len() == 15,
         "15 fresh measured processes, separate generators",
     )?;
-    o.requests = samples.len() * 2;
+    o.requests = samples.len() * 4;
     o.metrics = json!({"medianSettledKiB":medians,"runs":samples});
     Ok(())
 }

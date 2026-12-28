@@ -27,6 +27,8 @@ struct Peer {
 pub struct Panel {
     peer: Option<Peer>,
     pub spend: Spend,
+    #[cfg(all(feature = "agents", target_os = "linux"))]
+    pub tree: Option<antigem_agents::Coordinator>,
     store: Option<SqlStore>,
     session: SessionId,
     parent_revision: u64,
@@ -108,6 +110,8 @@ impl Panel {
         Ok(Self {
             peer,
             spend: Spend::new(base.route.cap_micros),
+            #[cfg(all(feature = "agents", target_os = "linux"))]
+            tree: None,
             store,
             session: binding.session_id.clone(),
             parent_revision: base.revision,
@@ -234,12 +238,39 @@ impl Panel {
         let shared = self.state.clone();
         let (stop, mut rx) = mpsc::channel(4);
         let operation = RequestId::new(random_id("side")?)?;
+        #[cfg(all(feature = "agents", target_os = "linux"))]
+        let mut cost = self
+            .tree
+            .as_ref()
+            .map(|tree| {
+                crate::agents::Cost::start(tree, antigem_agents::Category::Side, preview.plan())
+            })
+            .transpose()?;
         let task = spawn_local(async move {
             let result = preview
-                .send(&client, &spend, &operation, &mut rx, |text| {
-                    eprintln!("[Side] {:?}", parent_privacy.clean(text))
-                })
+                .send_observed(
+                    &client,
+                    &spend,
+                    &operation,
+                    &mut rx,
+                    |text| eprintln!("[Side] {:?}", parent_privacy.clean(text)),
+                    |_n| {
+                        #[cfg(all(feature = "agents", target_os = "linux"))]
+                        if let Some(m) = &mut cost {
+                            m.observe(_n)?;
+                        }
+                        Ok(())
+                    },
+                )
                 .await;
+            #[cfg(all(feature = "agents", target_os = "linux"))]
+            if let Some(m) = cost {
+                if let Err(e) = m.close(result.as_ref().ok().and_then(|a| a.cost_micros), 0, 0) {
+                    eprintln!("Side accounting needs review {e}");
+                    *shared.borrow_mut() = State::Closed;
+                    return;
+                }
+            }
             let mut state = shared.borrow_mut();
             *state = match result {
                 Ok(answer) if parent_privacy.require_clean(answer.text()).is_ok() => {

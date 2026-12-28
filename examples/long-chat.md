@@ -30,7 +30,11 @@ Use a private temporary project, an isolated synthetic provider and release-mode
 
 For each applicable case record tracked current and high-water bytes, reserved control space, queue depths, open files, blocked work, cache evictions, spilled bytes and final durable records. Assert actual output, not just a successful return code. A refusal only passes in a case that explicitly expects it. Normal Balanced text work must still complete.
 
+Since P12, `children-share` fills the ordinary portion of the Balanced pool while two approvals and two queued assignments are live. It verifies four cancellation receipts, then retries a PNG preview after releasing the reservation. The separate `child-pressure` run increases the wait queue to 100 and provider attempts to three. It keeps two active child slots and uses real engine sessions with scripted local HTTP replies.
+
 ## B11 · Memory versus history length
+
+Revision 2 adds two simultaneous API children, an image preview and a volatile question to every trial. Keep the children at separate request approvals during the image and side operations. Both receive task-only inputs, and the original main request bytes and cursor must remain unchanged. Run this comparison with `cargo sim case long-chat` or `cargo sim release`.
 
 For each history length, run a fresh standalone process using the same binary, settings and clock-independent script. Perform at least five interleaved runs per size under the [comparison protocol](../docs/12-acceptance.md#performance-experiment-design). Keep the benchmark executable separate from any launcher whose own startup peak could distort results.
 
