@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-28 · P19 standalone scope accepted**
+**2026-12-28 · P20 paused at owner request · resume on the next PC**
 
 | Measure | Current state |
 | --- | --- |
 | Phases accepted | **20 / 21** for standalone scope |
 | Local phase commits | **20** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
-| Numbered work steps completed | **62 / 66** for standalone scope |
-| Implementation and release steps after P00 | **58 / 62** |
+| Numbered work steps completed | **64 / 66** for standalone scope |
+| Implementation and release steps after P00 | **60 / 62** |
 | Offline checks | P00 design documented. **19 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P20.1 · Freeze the standalone target and feature matrix, exercise rollback and attach the release evidence review.
+**Next** — Resume P20.T, P20.2, the measurements in P20.4 and P20.E. Start with [the PC handoff](#p20-transfer). P13–P19 are committed and accepted for standalone scope. No test or build is running on the previous machine.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -47,7 +47,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P17](ROADMAP.md#p17) | Agent MCP server | 3/3 | [Passed](evidence.md#run-017) | Reviewed | Accepted |
 | [P18](ROADMAP.md#p18) | Same-chat switching | 3/3 | [Passed](evidence.md#run-018) | Reviewed | Accepted |
 | [P19](ROADMAP.md#p19) | Additional runtimes and linked hosts | 3/3 | [Passed](evidence.md#run-019) | Reviewed | Accepted |
-| [P20](ROADMAP.md#p20) | Release review per target | 0/4 | Pending | Open | Planned |
+| [P20](ROADMAP.md#p20) | Release review per target | 2/4 | [Incomplete](evidence.md#run-020c) | Open | Evidence pending |
 
 ## How to count progress
 
@@ -62,6 +62,31 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+<a id="p20-transfer"></a>
+
+### 2026-12-28 · P20 PC transfer checkpoint
+
+**Local commit** — `P20 WIP: Checkpoint Linux release gate and remaining verification for PC transfer`. The owner explicitly requested this partial checkpoint before leaving. P20 is still open. Do not amend this commit. Keep the completion commit separate.
+
+**Completed** — P20.1 froze the [scope](sim/release-scope.json), dependency inventory and claims for Linux x86_64. P20.3 added `antigem sessions PRIVATE transcript ID` and verified recovery from interrupted work, actual schema-9 refusal of the upgraded schema-12 store and restoration into a separate directory. Both Linux workspace configurations passed 115 tests. See [RUN-020c](evidence.md#run-020c) for the successful checks and the incomplete run.
+
+**On the next PC**
+
+1. Use this repository with its Git history, including `d6d2e34`. Read [AGENTS.md](AGENTS.md), [P20](ROADMAP.md#p20) and the [reproduction commands](docs/release.md#repeat-the-review). Use Linux x86_64 with a private loopback-only guest for the independent network audit. Prepare the locked main, SDK and historical build dependencies before disconnecting. No API credentials are required.
+2. Keep the source and scripts together. The tested input digest was `8be66b4b87a4c4aa455bfc193e58baa3fae99a82a680453075058f5884451dfe`. Build outputs under `target/` are machine-local. Regenerate the candidate builds, rollback report, idle measurements and all 15 feature measurements there. The first PC's feature comparison was stopped during the Rhai build. Rerun it from the start.
+3. Run the [full sequence](docs/release.md#repeat-the-review) without competing compiler jobs. The 100-child test hit the 60-second limit once, then passed alone in 53.77 seconds at seed 37. The second traced suite was stopped during B11. Restart the full audit. After it passes, run `cargo sim phase P20`, `cargo sim all` and `cargo sim release` untraced. Preserve all 144 cases, zero external attempts and zero real spend. Run `sim/summary.py`, `sim/mcp_bench.py` and `sim/workflow_bench.py` separately using Python 3 with `-B`.
+4. Run `python3 -B sim/release_record.py`. Inspect `target/sim/review.json` and `third-party.md`. Save the reviewed, content-free record as `docs/releases/linux-x86_64.json` and refresh the notice inventory. Finalize the workload map, measured costs, limitations, release decision and ledgers. Accept P20 only after these checks pass. Commit locally without pushing. Never modify the sibling app or claim live interoperability.
+
+### 2026-12-28 · P20 verification checkpoint
+
+- CLI builds, the cross-version rollback, the two 115-test Linux workspace runs and operator checks passed. The initial traced release timed out in the final child-pressure case. [RUN-020b](evidence.md#run-020b) records the rejected run and the successful unchanged isolated replay.
+- The full rerun, independent trace, cost comparison and final evidence review remain open here. Keep the original package and control settings. No release action is authorized.
+
+### 2026-12-28 · P20 development
+
+- The working tree based on `4f96343` adds a frozen release scope, source digest, separate cumulative and stress profiles, readable export, build inspection and independent evidence checks. Preliminary [RUN-020a](evidence.md#run-020a) covers the focused fixtures only.
+- Keep external distribution on hold. Use a separate closed-store backup with the matching old binary for rollback. No real accounts or installed app services were used.
 
 ### 2026-12-28 · P19 standalone accepted
 

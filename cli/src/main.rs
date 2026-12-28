@@ -102,6 +102,38 @@ fn replay(input: Recording) -> Result<()> {
     Ok(())
 }
 
+fn version() -> Result<()> {
+    macro_rules! built {
+        ($($name:literal),+) => {{
+            let mut enabled=Vec::<&str>::new();
+            $(if cfg!(feature=$name){enabled.push($name);})+
+            enabled
+        }};
+    }
+    let features = built!(
+        "acp-agent",
+        "acp-client",
+        "agent-mcp",
+        "agents",
+        "jobs",
+        "mcp",
+        "media",
+        "network",
+        "packages",
+        "rhai",
+        "workflow"
+    );
+    profile::print_json(&serde_json::json!({
+        "name":"antigem","version":env!("CARGO_PKG_VERSION"),"license":env!("CARGO_PKG_LICENSE"),
+        "os":std::env::consts::OS,"arch":std::env::consts::ARCH,"features":features,
+        "schema":antigem_store::SCHEMA,"contract":VERSION,"catalog":antigem_providers::catalog::VERSION,
+        "linuxWorkspace":cfg!(all(feature="network",target_os="linux")),
+        "acpAgent":cfg!(all(feature="acp-agent",target_os="linux")),
+        "acpClient":cfg!(all(feature="acp-client",target_os="linux")),
+        "agentMcp":cfg!(all(feature="agent-mcp",target_os="linux"))
+    }))
+}
+
 fn run() -> Result<()> {
     let mut args = std::env::args().skip(1).collect::<Vec<_>>();
     let (mut media, mut side, mut mcp, mut workflows, mut packages, mut agents) =
@@ -132,8 +164,9 @@ fn run() -> Result<()> {
     #[cfg(not(all(feature = "network", target_os = "linux")))]
     let _ = (media, mcp, workflows, packages, agents);
     match args.first().map(String::as_str) {
+        Some("--version" | "-V") if args.len()==1=>version()?,
         None | Some("--help" | "-h") => println!(
-            "AntiGem Agent\n  antigem replay < recording.json   Offline event replay, all effects disabled
+            "AntiGem Agent\n  antigem --version   Show compiled features and platform. Some commands below require optional features.\n  antigem replay < recording.json   Offline event replay, all effects disabled
   antigem profile blank|coding|review URL MODEL
   antigem set PROFILE /recovery/max_retries 0
   antigem profile-copy PROFILE NEW_ID | profile-restore PROFILE OLDER | profile-export PROFILE
@@ -157,7 +190,7 @@ fn run() -> Result<()> {
   antigem catalog search|info|models|profile|plugins|license|inspect|install|rollback ...
   antigem hosts matrix | PRIVATE ID check|register|status|disable|enable|resolve|retire ... < host.json
   antigem thread PRIVATE session|create|list|THREAD status|turns|preview|dispatch|observe|audit ...
-  antigem sessions PRIVATE list|inspect|history|event|workflow|export|fork|delete|resolve|collect|check ...
+  antigem sessions PRIVATE list|inspect|history|event|workflow|transcript|export|fork|delete|resolve|collect|check ...
   antigem memory PRIVATE ID settings|configure|review|add|correct|show|list|search|forget|compact|snapshot|export ...
   antigem resources PRIVATE show|preset|set|reset ...
   antigem chat PROFILE [--side PROFILE]   Requires network build, terminal and explicit authorization"

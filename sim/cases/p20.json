@@ -1,0 +1,6 @@
+[
+ {"id":"release-coverage","phase":"P20","revision":1,"tags":["A04","A15","A16","A19","B04","quick"],"requires":["catalog","route-http","image-routes","mcp-stdio","acp-standard","picker-discovery","agent-mcp-scope"],"expect":{"providerRows":338,"gatewayRows":18,"builtInModels":3,"live":0}},
+ {"id":"release-transcript","phase":"P20","revision":1,"tags":["A07","A17","A21","A23","B03","B10"],"requires":["trace-retention","btw-isolation","handoff-privacy"],"expect":{"imports":10000,"protectedLeaks":0}},
+ {"id":"release-rollback","phase":"P20","revision":1,"tags":["A01","A17","A18","A22","B10"],"requires":["storage-failure","crash-after-write","host-crash","release-transcript"],"expect":{"previous":9,"current":12,"queued":1,"replayed":0}},
+ {"id":"release-evidence","phase":"P20","revision":1,"tags":["A21","A23","B01","B11"],"requires":["release-coverage","release-rollback","host-stream","workflow-corpus","job-lifetime","embedded-retry"],"expect":{"acceptance":23,"workloads":11,"stress":4,"rejectIncomplete":true}}
+]

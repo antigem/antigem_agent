@@ -341,3 +341,20 @@ For bounded transfer profiling run `python3 -B sim/thread_scale.py`. It creates 
 | host-ownership | Exclude simultaneous portable and linked operations. Refuse an inaccessible root, stale profile or second service owner. |
 
 `cargo test --locked --offline -p antigem-store --test hosts` exercises durable acceptance, reconnect, history and revocation for all 18 contract combinations. `python3 -B sim/hosts_terminal.py` checks local controls with the debug CLI. Virtual host labels establish no evidence about actual OS grants, native process isolation, hardware or network transport.
+
+## P20 repeatable target review
+
+Read [the Linux review and reproduction sequence](release.md) for the independent package, socket, minimum-toolchain, history and cost checks. The normal release selector needs the locked Rust workspace and its prepared inputs. It never fetches a provider model, consults an account or publishes a package.
+
+The [reviewed inventory](../sim/release-scope.json) freezes every phase by count, stress count and SHA-256 of the ordered case array with recursively sorted object keys, compact separators and UTF-8 encoding. The source fingerprint covers the sorted workspace-relative input paths listed by [the simulator build](../sim/build.rs). For each path hash its UTF-8 bytes, one NUL byte and the raw 32-byte SHA-256 of its contents into the aggregate SHA-256. A new case, changed expectation or reordered fixture needs a reviewed inventory change. Updating evidence documents alone leaves the build fingerprint intact.
+
+| Case | Evidence |
+| --- | --- |
+| release-coverage | Catalog and gateway dispositions, built-in model metadata, pinned protocol versions and attribution. No live status. |
+| release-transcript | Group split text before filtering. Interrupt output, omit raw activity, stream 10K imported notes and check the closing entry count. |
+| release-rollback | Recreate a disposable previous-version fixture, interrupt an upgrade, verify rollback, repeat successfully and reopen after a partial upload with a queued command. |
+| release-evidence | Validate all 34 identifiers and the pinned fixture set. Alter selected fields in an actual local result and require rejection, including a changed revision, missing result, external attempt or real charge. |
+
+`cargo sim release` replaces stale pass markers before work starts. It runs all non-stress scenarios, then the stress-only set. Check both the exit code and `target/sim/release-summary.json`. The raw `target/sim/release.json` includes exact case records. Spend counters in the harness describe synthetic inputs. The separate network witness observes the release process tree. Its instrumentation changes timings, so repeat the ordinary untraced release for memory and performance comparisons.
+
+For a new milestone, preserve the previous evidence, review the target and fixture changes, rebuild both CLI and simulator, then regenerate a separate local record. The [acceptance map](releases/acceptance.md) explains how the offline results differ from external confirmation.

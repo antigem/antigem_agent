@@ -2,15 +2,16 @@
 
 **[Current progress and next step](progress.md)** · [Phase checklists](ROADMAP.md) · [Evidence](evidence.md) · [AI handoff instructions](AGENTS.md) · [GPL-3.0-or-later](#license)
 
-A standalone Rust coding agent in development. See [progress](progress.md) for the implemented surface and [evidence](evidence.md) for the targets tested. Most of the design chapters describe future capabilities.
+Start with the [standalone user guide](docs/user-guide.md) for the implemented Rust CLI. The [Linux review](docs/release.md) separates offline results from the remaining app, device and provider checks. The design chapters also describe planned features.
 
 ## Build and replay
 
-Use stable Rust with edition 2024 support. The provisional minimum is 1.85.0. See the evidence log for tested toolchains.
+The main workspace requires Rust 1.85 or newer and a native C toolchain. The independent ACP SDK harness requires Rust 1.88 or newer. See the [review](docs/release.md) for the tested toolchains and feature sets.
 
 ```sh
 cargo fetch --locked
 cargo build --release --locked --offline
+target/release/antigem --version
 target/release/antigem replay < examples/replay.json
 cargo test --workspace --locked --offline
 cargo sim release
@@ -18,7 +19,7 @@ cargo sim release
 
 Replay accepts one bounded JSON recording on stdin and emits JSON events, one per line. Add `"stop_after": 1` at the top level to stop after the first frame. The replay command cannot contact a provider or execute a tool. Events include the supplied text. Use synthetic recordings only.
 
-The [offline suite](docs/14-offline-testing.md) requires no API tokens or vendor tools. `cargo sim list` shows implemented scenarios. The default CLI build excludes the simulator.
+The complete [offline suite](docs/14-offline-testing.md) targets Linux x86_64. It requires no API tokens or vendor tools. `cargo sim list` shows implemented scenarios. The default CLI build excludes the simulator.
 
 See the [CLI guide](docs/cli.md) and [host controls](docs/hosts.md) for profiles, authorized chat, Linux project edits, session recovery and memory settings. The [v1 envelope](docs/wire-v1.md) describes the portable host boundary. The optimized release suite includes a multi-minute long-history comparison. Use `cargo sim quick` for the short loop.
 
@@ -30,7 +31,7 @@ The same core should handle an Android chat on a 32-bit phone with no Linux envi
 
 The [accepted design](DECISIONS.md#accepted-p00-decisions) covers all planned hosts, OpenAI-compatible Chat Completions first and Rust-owned SQLite. The default Coding profile permits ordinary reads inside approved project roots and asks before edits, commands and external transfers.
 
-The [first coding turn](examples/first-turn.md) describes the target for the first milestone. The [rollout plan](ROADMAP.md) separates future capabilities from current implementation. The performance targets still need measurements.
+The [first coding turn](examples/first-turn.md) describes the target for the first milestone. The [rollout plan](ROADMAP.md) separates future capabilities from current implementation. See [measurements and remaining gaps](docs/releases/acceptance.md) for the reviewed scope.
 
 ## Reading map
 

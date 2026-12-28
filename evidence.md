@@ -6,6 +6,37 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-020c"></a>
+
+### RUN-020c · 2026-12-28 · P20 partial checkpoint for PC transfer
+
+**Stopped at the owner's request. No P20 pass or release authorization.** [Resume instructions](progress.md#p20-transfer) · [Reproduction guide](docs/release.md). The first trace failed the final stress case. The second trace passed 140 regular cases and event burst, then stopped after the first of five long-history waves. The second idle comparison stopped after its five-minute sample. The feature comparison stopped during the Rhai variant. No final network witness, final untraced P20 phase, cumulative or release report, complete feature comparison, new MCP or workflow benchmark, or combined review record was accepted.
+
+- Base `4f96343`. Input SHA-256 `8be66b4b87a4c4aa455bfc193e58baa3fae99a82a680453075058f5884451dfe`. Locked Linux workspace checks passed 115 tests in each configuration with Rust 1.96.0. Formatting, warnings-denied Rustdoc, doc tests, strict Rust 1.97.0 Clippy, 18 CLI feature selections and the SDK checks passed. Rust 1.85.0 checked the main workspace and built the lean CLI. Rust 1.88.0 checked the separate SDK.
+- The Linux terminal and operator regressions passed, including the independent SDK, ACP, MCP, child control, portable threads, host controls, 336 protocol mutations and 204 archive probes. All four focused P20 cases passed. [RUN-020b](#run-020b) records the actual cross-version rollback and the failed stress attempt.
+- The macOS release CLI passed preview, replay and private-store startup with 39 targeted tests. Windows GNU cross-builds linked with the documented warnings. Android produced six CLI and three library cross-builds with all 36 segments aligned to at least 16 KiB. No real devices, linked services, provider accounts or vendor clients were verified. See [sizes and limitations](docs/release.md#other-targets-and-android-size).
+- All running and paused jobs were terminated. The isolated guest was shut down. The owner requested a local checkpoint so remaining evidence can be produced on a different PC. The app, Kotlin, Go and real-device work remain separate.
+
+<a id="run-020b"></a>
+
+### RUN-020b · 2026-12-28 · P20 package checks and failed stress attempt
+
+The Linux VM produced lean, default and full CLI executables. Cargo reported 47, 102 and 115 registry package versions including build dependencies. The local package and source fingerprints agreed. A real lean build of the schema-9 checkpoint `d6d2e34` created the fixture. The default candidate opened and upgraded it. The old CLI refused the upgraded copy without changing its SQLite digest. The new CLI exported readable text and JSON Lines. The old CLI opened the separate restored backup. The [dependency ledger](docs/releases/third-party.md) flags the missing standalone notice for the Rhai procedural macro.
+
+The first full traced release ran with two competing compiler jobs. All 140 cumulative cases and the first three stress cases passed. The 100-child case exceeded its existing 60-second deadline at 60.40 s. The gate rejected the result and the network witness remained incomplete. The previous five untraced phase reviews had taken 49–52 seconds for this case. With the competing build paused and the other finished, the same traced optimized case at seed 37 passed in 53.77 s, with 100 requests to one loopback endpoint, 25,190 payload bytes, two concurrent children and 16,752 KiB peak. The workload and timeout were unchanged. Scheduling and storage contention can affect this threshold. The cause of the first timeout was not conclusively isolated.
+
+The initial 30-minute idle comparison ran under build load. Each binary made 11 fresh launches with warm filesystem caches. Lean / default / full median readiness was 4,757 / 5,253 / 6,839 µs. Each retained one thread and three descriptors without a child or socket at all four samples. CPU ticks did not grow during the idle period. All three then completed the same replay. A separate quiet comparison and full retest are required for the review record.
+
+<a id="run-020a"></a>
+
+### RUN-020a · 2026-12-28 · P20 development
+
+All four new cases passed in focused Linux debug runs. The first rollback fixture tried to skip an older queued send. The refusal was correct. The fixture now asserts that rejection, admits the queued head and verifies the identity of the next item after an interrupted upload. A failed schema upgrade kept the previous version. The transcript test handled 10,000 imported notes, a failed output writer and a split synthetic secret. A separate macOS test reconstructed a 24,000-character answer without leaking a tool payload.
+
+The local VM had only the loopback interface. A preliminary independent trace of eight cases observed 34 connects to 19 loopback endpoints and zero outside destinations. The trace parser also rejected non-loopback and unrecognized endpoint samples. These counts describe the development subset only. Performance evidence requires an untraced run.
+
+The Linux x86_64 main workspace passed a preliminary all-targets, all-features check with Rust 1.85.0. The separate pinned ACP SDK workspace passed the same target check with 1.88.0. Further checks and publication decisions belong in the final record.
+
 <a id="run-019"></a>
 
 ### RUN-019 · 2026-12-28 · P19 host operations and linked histories

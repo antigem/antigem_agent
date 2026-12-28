@@ -1,0 +1,157 @@
+{
+  "review": "standalone-cli-0.1.0",
+  "target": "x86_64-unknown-linux-gnu",
+  "schema": 12,
+  "contract": 1,
+  "protocols": {
+    "acp": 1,
+    "acpSchema": "1.26.1",
+    "editorSdk": "5.10.0",
+    "mcp": [
+      "2026-07-28",
+      "2025-11-25"
+    ]
+  },
+  "catalog": "2026-12-27",
+  "variants": {
+    "lean": [],
+    "default": [
+      "agents",
+      "jobs",
+      "mcp",
+      "media",
+      "network",
+      "packages",
+      "workflow"
+    ],
+    "full": [
+      "acp-agent",
+      "acp-client",
+      "agent-mcp",
+      "agents",
+      "jobs",
+      "mcp",
+      "media",
+      "network",
+      "packages",
+      "rhai",
+      "workflow"
+    ]
+  },
+  "unsupported": [
+    "ACP v2",
+    "managed vendor sign-in and subscription access",
+    "live Device Link handlers",
+    "Android app and JNI packaging",
+    "Windows private storage"
+  ],
+  "unconfirmed": [
+    "live providers, models, prices and account terms",
+    "vendor CLI and editor behavior",
+    "app, platform services and actual linked devices",
+    "physical device performance and packaging",
+    "public distribution clearance"
+  ],
+  "phases": {
+    "P01": {
+      "count": 9,
+      "stress": 1,
+      "sha256": "7dd167096a115d2d534b2fb41e2eff590acb76165342a934236dba48eff883eb"
+    },
+    "P02": {
+      "count": 5,
+      "stress": 0,
+      "sha256": "63f94160713083ebead15e49d4a3d544634220cb14d86a38482d0fadec7e938e"
+    },
+    "P03": {
+      "count": 9,
+      "stress": 0,
+      "sha256": "b5cf50ac62793e7a950e78d825c8b42835de588f0a8c7c2e2949efe579670c37"
+    },
+    "P04": {
+      "count": 13,
+      "stress": 2,
+      "sha256": "163e211d655ae29574543ce37c51788f015f5727e7734d8945b8cdd1b023fc58"
+    },
+    "P05": {
+      "count": 7,
+      "stress": 0,
+      "sha256": "d65c0d6b1d9f8ae2ee0ddcb4a09bbdacb1232074af29a1471ce825deaa155bfa"
+    },
+    "P06": {
+      "count": 4,
+      "stress": 0,
+      "sha256": "6bd71404891bf8cd9df4317934d6779051aea60f109695866989105dc33ac291"
+    },
+    "P07": {
+      "count": 6,
+      "stress": 0,
+      "sha256": "cb8b3e52057a2135fd0ba61056b063fccb5c7c0a089ea01361b8f9d1aef7c4cf"
+    },
+    "P08": {
+      "count": 4,
+      "stress": 0,
+      "sha256": "3b0776fe42558d3e4575a98941135cbbc31b21cda82a7ecba59bd98459dce9ba"
+    },
+    "P09": {
+      "count": 6,
+      "stress": 0,
+      "sha256": "53bbcaba8606677d90218781caa9190bd9b4d00cf3aaa7b540aaa71181f73658"
+    },
+    "P10": {
+      "count": 4,
+      "stress": 0,
+      "sha256": "58d8bfe1374059e235a5ac214304e62a91dff5f23aa32a4b90ec66ad9b7d4789"
+    },
+    "P11": {
+      "count": 5,
+      "stress": 0,
+      "sha256": "715c15c31a9498e3c00e08f558d030a84d9fe901781ed0f52c69accfe6d29265"
+    },
+    "P12": {
+      "count": 8,
+      "stress": 1,
+      "sha256": "4fd38c6b917d10c89437746925af39ed7b995d2012ac18d788f340168ac531c2"
+    },
+    "P13": {
+      "count": 19,
+      "stress": 0,
+      "sha256": "341fcc61937b6b88655ac7ca0922e75bf55fe27fe865a454133592da74947e79"
+    },
+    "P14": {
+      "count": 8,
+      "stress": 0,
+      "sha256": "5b7b772eb1d14f2b0f8035c84628e664c2da109079bbc752ada1a182b4ad4b12"
+    },
+    "P15": {
+      "count": 7,
+      "stress": 0,
+      "sha256": "9399adc99cbaff49bc4a575cb18075083245525a04725db3de7cbd31db6d6b96"
+    },
+    "P16": {
+      "count": 6,
+      "stress": 0,
+      "sha256": "04c5d4e07e748edc825f6ba46b4715575648f08fce27bad584cbf3f8ed23972b"
+    },
+    "P17": {
+      "count": 5,
+      "stress": 0,
+      "sha256": "44d3604ebb0a64205a9248d09132b37d903c64275471f839cb8b3bab6d810576"
+    },
+    "P18": {
+      "count": 6,
+      "stress": 0,
+      "sha256": "fb6d3f67d83b34aed13169a1bcb0c0a641048dd03710231521943f29efbedd54"
+    },
+    "P19": {
+      "count": 9,
+      "stress": 0,
+      "sha256": "79f8902b358c2362a6f055889089a65b0ba542271a4910f8a7577dc33496f30c"
+    },
+    "P20": {
+      "count": 4,
+      "stress": 0,
+      "sha256": "2827ca5b158608b0172613ddeea814d9e2c5b5f37b200f6e0e759aa2dd552916"
+    }
+  }
+}

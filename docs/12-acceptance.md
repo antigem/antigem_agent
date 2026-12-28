@@ -4,6 +4,8 @@
 
 **All numbers below are hypotheses or sample workloads. See [evidence](../evidence.md) for actual measurements.** “Zero cost” is a design constraint for avoiding unnecessary work. A permission check, a larger binary or an extra request has a cost. Measure each one. A faster run that skipped a required check or changed the answer is a failed comparison.
 
+See the [standalone Linux review](release.md) and [evidence by workload](releases/acceptance.md).
+
 ## P00 baseline
 
 The baseline is a reproducible comparison plan. Record actual measurements under [evidence](../evidence.md) only once an implementation and authorized measurement environment exist.

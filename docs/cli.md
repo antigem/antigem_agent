@@ -4,7 +4,7 @@ The [host controls](hosts.md) show the policy matrix, register a local session a
 
 Use [portable conversations](portable.md) to preview a change of agent, preserve a queued request on its original account and reconcile a missing handoff receipt with `antigem thread`.
 
-Build with [the workspace instructions](../README.md#build-and-replay). Commands below assume the resulting `antigem` binary is on the path. The [evidence log](../evidence.md) distinguishes offline coverage from live interoperability.
+Check compiled features and schema with `antigem --version`. Build with [the workspace instructions](../README.md#build-and-replay). Commands below assume the resulting `antigem` binary is on the path. The [evidence log](../evidence.md) distinguishes offline coverage from live interoperability.
 
 ## Inspect a request without network access
 
@@ -65,11 +65,12 @@ antigem sessions PRIVATE history ID before 51
 antigem sessions PRIVATE events ID 0
 antigem sessions PRIVATE event ID 12
 antigem sessions PRIVATE fork ID
+antigem sessions PRIVATE transcript ID
 antigem sessions PRIVATE export ID
 antigem resume PRIVATE ID PROFILE ROOT
 ```
 
-The history cursor is a message position. Event queries take an exclusive sequence cursor, or one exact sequence for `event`. Oversized details can be retrieved by sequence. On a new turn the CLI shows recent history and offers to include a bounded excerpt. Review the serialized disclosure. A fork retains its own history and references to the same stored objects. It does not revert files. Export emits JSON Lines to standard output and can include sensitive material. It identifies artifacts by reference. Keep the private files if you need the underlying bytes.
+The history cursor is a message position. Event queries take an exclusive sequence cursor, or one exact sequence for `event`. Oversized details can be retrieved by sequence. On a new turn the CLI shows recent history and offers to include a bounded excerpt. Review the serialized disclosure. A fork retains its own history and references to the same stored objects. It does not revert files. The [recovery transcript](user-guide.md#recover-a-conversation) emits screened, indented text. Export emits JSON Lines to standard output and can include sensitive material. It identifies artifacts by reference. Keep the private files if you need the underlying bytes.
 
 **After an interruption**, inspect the last events and the file or provider state first. Resuming fences older writers. A confirmed unsent boundary can be previewed again. A lost upload or uncertain change blocks new work. To record what you confirmed, run `antigem sessions PRIVATE resolve ID applied` or use `not-applied`. If a status check is impossible, `abandon` acknowledges the risk and opens the session for a new request. None of these operations repeats the previous request or edit. A rejected credential, new prompt or new target always needs fresh authorization.
 

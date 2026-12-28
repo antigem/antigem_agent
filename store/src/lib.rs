@@ -1,6 +1,7 @@
 //! Private SQLite authority. All clones refer to the same serialized connection.
 //! No UI lifetime, global profile lookup or platform transport is required.
 mod trace;
+mod transcript;
 pub use trace::Trace;
 mod artifact;
 mod media;

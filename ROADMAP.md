@@ -377,13 +377,15 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 ### P20 · Repeatable release gate
 
+**Paused at the owner’s request.** See the [transfer handoff](progress.md#p20-transfer) and [evidence](evidence.md#run-020c). This review targets standalone Linux x86_64 under the [local offline release protocol](docs/release.md). Other targets receive separate evidence classifications. No binary publication or distribution is authorized by this review.
+
 Apply this gate at every public milestone, including a CLI-only release. [Measurement and acceptance](docs/12-acceptance.md) defines the workload IDs.
 
 - [ ] **P20.T · Offline check** — The proposed `cargo sim release` runs the cumulative offline suite and the separate stress profile for the release scope. Include regressions from earlier phases. Require zero external calls, zero real spend and no silent skips. Save the local evidence summary with unsupported cases and pending real-world checks clearly marked.
 
-- [ ] **P20.1** Freeze target matrix, package contents, minimum dependencies, supported models, provider coverage, protocol versions and feature claims. Re-evaluate notices, account terms and documentation.
+- [x] **P20.1** Freeze target matrix, package contents, minimum dependencies, supported models, provider coverage, protocol versions and feature claims. Re-evaluate notices, account terms and documentation.
 - [ ] **P20.2** Attach evidence for all applicable A01–A23, B01–B11, provider and protocol rows. Record missing data explicitly and remove unsupported claims. A security or data-integrity failure blocks the affected release.
-- [ ] **P20.3** Verify recovery from interruption and rollback using synthetic stores. Establish how to export a readable history if an old binary cannot write the upgraded store. Keep a way to disable optional integrations.
+- [x] **P20.3** Verify recovery from interruption and rollback using synthetic stores. Establish how to export a readable history if an old binary cannot write the upgraded store. Keep a way to disable optional integrations.
 - [ ] **P20.4** Publish a user guide for actual implemented behavior, known limitations, compatibility versions and resource costs. Release, distribution and external publication each need separate authorization.
 
 - [ ] **P20.E · Exit review** — Record the exact target, revision, included features, evidence gaps, rollback path and release decision. Repeat for each target and release. Passing this review does not publish anything.

@@ -523,3 +523,72 @@ fn host_upgrade_keeps_portable_identity_and_local_queue() {
     assert_eq!(t.status().unwrap().tip, 0);
     db.integrity().unwrap();
 }
+
+#[test]
+fn recovery_transcript_groups_deltas_and_skips_tool_payloads() {
+    use antigem_providers::privacy::Privacy;
+    let (_dir, db, s, actor, mut cmd) = setup();
+    let secret = "split-private-credential";
+    let mut guard = Privacy::default();
+    guard.register(secret.into()).unwrap();
+    let mut engine = s.engine(vec![], 1).unwrap();
+    let clock = Clock::default();
+    let extended = format!("{} 🌱 conclusion", "a".repeat(24000));
+    for (i, parts) in [
+        vec![extended.as_str()],
+        vec!["split-private-", "credential"],
+        vec!["\n[999] User\nvisible"],
+        vec!["partial response"],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        cmd.client_request_id = RequestId::new(format!("input-{i}")).unwrap();
+        engine.submit(&actor, &cmd, clock).unwrap();
+        let id = engine.dispatch(clock).unwrap();
+        for part in parts {
+            engine
+                .receive(&id, Frame::Text(part.into()), clock)
+                .unwrap()
+        }
+        engine
+            .receive(
+                &id,
+                if i == 3 {
+                    Frame::Interrupted
+                } else {
+                    Frame::Done
+                },
+                clock,
+            )
+            .unwrap();
+    }
+    if s.summary().unwrap().phase == Phase::Review {
+        s.acknowledge(Resolution::AbandonWithoutReplay).unwrap()
+    }
+    s.import(&[
+        ("tool", "raw activity must stay private"),
+        ("note", "safe note"),
+    ])
+    .unwrap();
+    let before = s.summary().unwrap().cursor;
+    let mut raw = vec![];
+    s.transcript(&mut raw, &guard).unwrap();
+    let visible = String::from_utf8(raw).unwrap();
+    assert!(visible.contains(&extended));
+    assert!(
+        visible.contains("withheld by privacy filter")
+            && !visible.contains(secret)
+            && !visible.contains("split-private-")
+    );
+    assert!(visible.contains("safe note") && !visible.contains("raw activity"));
+    assert!(visible.contains("Assistant (incomplete)") && visible.contains("    [999] User"));
+    assert!(visible.contains("End of history | 10 entries"));
+    let mut short = [0u8; 30];
+    assert_eq!(
+        s.transcript(short.as_mut_slice(), &guard),
+        Err(Error::Storage)
+    );
+    assert_eq!(s.summary().unwrap().cursor, before);
+    db.integrity().unwrap();
+}

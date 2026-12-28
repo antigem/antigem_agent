@@ -1,4 +1,5 @@
 //! The simulator owns all peers. There is no option to contact public services.
+mod gate;
 mod p01;
 mod p02;
 #[cfg(target_os = "linux")]
@@ -33,6 +34,8 @@ mod p17;
 mod p18;
 #[cfg(target_os = "linux")]
 mod p19;
+#[cfg(target_os = "linux")]
+mod p20;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fs, path::PathBuf, time::Instant};
@@ -61,6 +64,7 @@ struct Observed {
     writes: usize,
     simulated_charges: u64,
     external_attempts: u32,
+    real_spend_micros: u64,
     metrics: Value,
 }
 impl Observed {
@@ -147,6 +151,10 @@ fn catalog() -> Check<Vec<Case>> {
         serde_json::from_str::<Vec<Case>>(include_str!("../cases/p19.json"))
             .map_err(|e| e.to_string())?,
     );
+    cases.extend(
+        serde_json::from_str::<Vec<Case>>(include_str!("../cases/p20.json"))
+            .map_err(|e| e.to_string())?,
+    );
     let mut seen = BTreeSet::new();
     for c in &cases {
         if c.id.is_empty()
@@ -203,6 +211,8 @@ fn run_case(case: &Case, seed: u64, obs: &mut Observed, root: &std::path::Path) 
         "P18" => p18::run(case, seed, root, obs),
         #[cfg(target_os = "linux")]
         "P19" => p19::run(case, seed, root, obs),
+        #[cfg(target_os = "linux")]
+        "P20" => p20::run(case, seed, root, obs),
         _ => Err("no case mapping".into()),
     }
 }
@@ -278,6 +288,12 @@ fn suite(mut args: Vec<String>) -> Check {
     }) {
         return p04::child(&args);
     }
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/sim");
+    if args.first().is_some_and(|a| a == "release") {
+        let incomplete = json!({"status":"incomplete","sourceSha256":env!("SOURCE_SHA256"),"publicationAuthorized":false});
+        gate::save(&path, "release-summary.json", &incomplete)?;
+        gate::save(&path, "release.json", &incomplete)?;
+    }
     let cases = catalog()?;
     let mut seed = 37;
     if args.len() >= 2 && args[args.len() - 2] == "--seed" {
@@ -336,7 +352,21 @@ fn suite(mut args: Vec<String>) -> Check {
     }
     let mut failed = 0;
     let mut reports = vec![];
-    for case in cases.iter().filter(|c| selected.contains(&c.id)) {
+    let mut scheduled = cases
+        .iter()
+        .filter(|c| selected.contains(&c.id))
+        .collect::<Vec<_>>();
+    if mode == "release" {
+        gate::registry(&cases, &gate::scope()?)?;
+        scheduled.sort_by_key(|c| c.tagged("stress"));
+        println!("Release cumulative profile");
+    }
+    let mut stress = false;
+    for case in scheduled {
+        if mode == "release" && !stress && case.tagged("stress") {
+            stress = true;
+            println!("Release stress profile");
+        }
         let root = tempfile::tempdir().map_err(|_| "temporary host")?;
         let start = Instant::now();
         let mut obs = Observed::default();
@@ -350,8 +380,11 @@ fn suite(mut args: Vec<String>) -> Check {
         .unwrap_or_else(|_| Err("case panic".into()));
         let cleanup = root.close().is_ok();
         let elapsed_us = start.elapsed().as_micros() as u64;
-        let pass =
-            result.is_ok() && cleanup && obs.external_attempts == 0 && !obs.assertions.is_empty();
+        let pass = result.is_ok()
+            && cleanup
+            && obs.external_attempts == 0
+            && obs.real_spend_micros == 0
+            && !obs.assertions.is_empty();
         let status = if pass {
             "passed offline"
         } else {
@@ -375,16 +408,31 @@ fn suite(mut args: Vec<String>) -> Check {
             "replay":format!("cargo sim case {} --seed {seed}",case.id)}),
         );
     }
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/sim");
-    fs::create_dir_all(&path).map_err(|_| "output directory")?;
+    let gate = if mode == "release" {
+        Some(gate::review(&cases, &reports, seed))
+    } else {
+        None
+    };
+    let rejected = gate.as_ref().and_then(|v| v.as_ref().err());
     let report = json!({"baseRevision":env!("BASE_REVISION"),"build":"working tree","mode":mode,"phases":phases,
-        "gaps":gaps,"isolation":"injected services, private temporary roots, no OS network namespace",
-        "reports":reports,"failed":failed});
-    fs::write(
-        path.join(format!("{mode}.json")),
-        serde_json::to_vec_pretty(&report).unwrap(),
-    )
-    .map_err(|_| "write report")?;
+        "sourceSha256":env!("SOURCE_SHA256"),"target":env!("BUILD_TARGET"),"profile":env!("BUILD_PROFILE"),
+        "status":if failed==0 && rejected.is_none(){"passed offline"}else{"failed"},
+        "gaps":gaps,"isolation":"injected peers and private temporary roots, OS isolation verified separately",
+        "gateError":rejected,"reports":reports,"failed":failed});
+    gate::save(&path, &format!("{mode}.json"), &report)?;
+    if let Some(result) = gate {
+        match result {
+            Ok(summary) => gate::save(&path, "release-summary.json", &summary)?,
+            Err(problem) => {
+                gate::save(
+                    &path,
+                    "release-summary.json",
+                    &json!({"status":"failed","error":problem,"publicationAuthorized":false}),
+                )?;
+                return Err(problem);
+            }
+        }
+    }
     println!(
         "{} selected, {failed} failed. target/sim/{mode}.json\n{gaps}",
         reports.len()
