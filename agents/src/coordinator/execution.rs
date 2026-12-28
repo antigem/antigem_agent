@@ -224,7 +224,10 @@ impl Coordinator {
         }
         self.update(|e, t| {
             self.current(t, now)?;
-            if !t.enabled || n.automatic && self.automatic_blocked()? {
+            if !t.enabled
+                || t.withdrawn.contains(&n.receipt.target)
+                || n.automatic && self.automatic_blocked()?
+            {
                 return Err(Error::Denied);
             }
             let mut node: Node = e.node(id)?;
@@ -284,7 +287,7 @@ impl Run {
             self.verify(&self.identity(e)?, now)
         })
     }
-    fn change<T>(
+    pub(super) fn change<T>(
         &self,
         now: u64,
         f: impl FnOnce(&Entry<'_>, &mut Tree, &mut Node) -> Result<T>,

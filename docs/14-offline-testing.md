@@ -279,3 +279,16 @@ python3 -B sim/picker_terminal.py
 ```
 
 Run the feature-enabled CLI build immediately before the terminal test. A later default-feature workspace test can replace the executable with a build that has neither ACP entry point.
+
+## P16 native contracts
+
+`cargo sim phase P16` exercises the [native host contract](native-adapters.md). The five-family fixtures rotate their starting family with the seed. Each test uses a private SQLite tree, real scheduling and a scripted Rust service. The alternative executor counts and rejects any unexpected fallback. The parent request count comes from the coordinator's main usage category.
+
+| Fixture | Evidence |
+| --- | --- |
+| native-sessions | Each family starts one focused task, rekeys, deduplicates, records provider-managed activity, releases and reattaches. The operator approves one eligible action and refuses another. An ungranted action cannot reach the operator. |
+| native-interrupt | Each family confirms stop at an approval boundary. A late allow fails. |
+| native-reattach | Missing resume support leaves the task in review for every family. |
+| native-loss | Wrong account, stale generation, missing send acknowledgement, read-only recovery and unconfirmed interruption. |
+| native-queues | Teams and Jarvis isolation, second-tree rejection, duplicate receipt recovery, target withdrawal and durable ID history on reopen. |
+| native-contention | Two simultaneous writers per family compete for the same path. A barrier keeps the winning simulated effect open until the other decision. Only one write authorization succeeds. No real workspace is edited. |

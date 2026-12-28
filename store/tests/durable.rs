@@ -175,7 +175,7 @@ fn migration_rolls_back_and_rejects_future_schema() {
     drop(db);
     let path = root.path().join("agent.sqlite");
     let raw = Connection::open(&path).unwrap();
-    raw.execute_batch("DROP TABLE editor_details; DROP TABLE editor_sessions; DROP TABLE agent_controls; DROP TABLE agent_mail; DROP TABLE agent_ops; DROP TABLE agent_events; DROP TABLE agent_nodes; DROP TABLE agent_roots; DROP TABLE agent_rates; DROP TABLE pkg_grants; DROP TABLE pkg_selected; DROP TABLE pkg_heads; DROP TABLE pkg_items; DROP TABLE pkg_paths; DROP TABLE pkg_locks; DROP TABLE pkg_epochs; DROP TABLE pkg_chunks; DROP TABLE pkg_user; DROP TABLE flow_steps; DROP TABLE flow_runs; DROP TRIGGER remove_session_memory; DROP INDEX messages_seq; DROP TABLE memory_seen; DROP TABLE memory_proposals; DROP TABLE memory_terms; DROP TABLE memory_entries; DROP TABLE memory_host; DROP TABLE summaries; DROP TABLE context_state; DROP TABLE context_calls; DROP TABLE context_turns; DROP TABLE media_jobs; DROP TABLE inspector; DROP TABLE catalog_origin; DROP TABLE catalog_head; DROP TABLE catalog_shards; DROP TABLE refs; DROP TABLE requests; DROP TABLE pins; DROP TABLE artifacts; PRAGMA user_version=1;").unwrap();
+    raw.execute_batch("DROP TABLE native_claims; DROP TABLE editor_details; DROP TABLE editor_sessions; DROP TABLE agent_controls; DROP TABLE agent_mail; DROP TABLE agent_ops; DROP TABLE agent_events; DROP TABLE agent_nodes; DROP TABLE agent_roots; DROP TABLE agent_rates; DROP TABLE pkg_grants; DROP TABLE pkg_selected; DROP TABLE pkg_heads; DROP TABLE pkg_items; DROP TABLE pkg_paths; DROP TABLE pkg_locks; DROP TABLE pkg_epochs; DROP TABLE pkg_chunks; DROP TABLE pkg_user; DROP TABLE flow_steps; DROP TABLE flow_runs; DROP TRIGGER remove_session_memory; DROP INDEX messages_seq; DROP TABLE memory_seen; DROP TABLE memory_proposals; DROP TABLE memory_terms; DROP TABLE memory_entries; DROP TABLE memory_host; DROP TABLE summaries; DROP TABLE context_state; DROP TABLE context_calls; DROP TABLE context_turns; DROP TABLE media_jobs; DROP TABLE inspector; DROP TABLE catalog_origin; DROP TABLE catalog_head; DROP TABLE catalog_shards; DROP TABLE refs; DROP TABLE requests; DROP TABLE pins; DROP TABLE artifacts; PRAGMA user_version=1;").unwrap();
     drop(raw);
     // Existing settings collide near the end of migration. Partial schema
     // additions from the failed transaction must not survive.
@@ -263,5 +263,60 @@ fn empty_parts_and_multibyte_pages_advance() {
         }
     }
     assert_eq!(seen, 3001);
+    db.integrity().unwrap();
+}
+
+#[test]
+fn native_claims_are_transactional_and_fenced_across_roots() {
+    let (root, db, s, actor, _) = setup();
+    s.import(&[("user", "preserve this")]).unwrap();
+    let session = s.binding().session_id.clone();
+    let root_id = RunId::new("one").unwrap();
+    let other_id = RunId::new("two").unwrap();
+    let book = db.delegation(&actor, &root_id).unwrap();
+    book.change(|e| e.save_root(&"original")).unwrap();
+    drop((book, s, db));
+
+    // Remove only the new table from the disposable fixture to exercise
+    // a genuine version-nine upgrade with both a tree and a transcript.
+    let raw = rusqlite::Connection::open(root.path().join("agent.sqlite")).unwrap();
+    raw.execute_batch("DROP TABLE native_claims; PRAGMA user_version=9;")
+        .unwrap();
+    drop(raw);
+    let db = Database::open(root.path(), Budget::new(Resources::default()).unwrap()).unwrap();
+    assert_eq!(
+        db.attach(&actor, &session)
+            .unwrap()
+            .message_count()
+            .unwrap(),
+        1
+    );
+    let first = db.delegation(&actor, &root_id).unwrap();
+    let other = db.delegation(&actor, &other_id).unwrap();
+    other.change(|e| e.save_root(&"second")).unwrap();
+    assert_eq!(
+        first.read(|e| e.root::<String>()).unwrap().as_deref(),
+        Some("original")
+    );
+    let identity = "a".repeat(64);
+    let owner = "b".repeat(64);
+    let replacement = "c".repeat(64);
+    assert_eq!(
+        first.change(|e| {
+            e.claim_native(&identity, &owner)?;
+            Err::<(), _>(Error::Interrupted)
+        }),
+        Err(Error::Interrupted)
+    );
+    other.change(|e| e.claim_native(&identity, &owner)).unwrap();
+    other.change(|e| e.claim_native(&identity, &owner)).unwrap();
+    assert_eq!(
+        first.change(|e| e.claim_native(&identity, &owner)),
+        Err(Error::RequestConflict)
+    );
+    assert_eq!(
+        other.change(|e| e.claim_native(&identity, &replacement)),
+        Err(Error::RequestConflict)
+    );
     db.integrity().unwrap();
 }

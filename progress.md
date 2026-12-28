@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-28 · P15 standalone scope accepted**
+**2026-12-28 · P16 standalone scope accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **16 / 21** for standalone scope |
-| Local phase commits | **16** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
-| Numbered work steps completed | **50 / 66** for standalone scope |
-| Implementation and release steps after P00 | **46 / 62** |
-| Offline checks | P00 design documented. **15 / 20** executable phase checks passed. |
+| Phases accepted | **17 / 21** for standalone scope |
+| Local phase commits | **17** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
+| Numbered work steps completed | **53 / 66** for standalone scope |
+| Implementation and release steps after P00 | **49 / 62** |
+| Offline checks | P00 design documented. **16 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P16.1 · Add the five native Rust adapter contracts and scripted host events. Keep real native backends with the app.
+**Next** — P17.1 · Expose the coordinator through a narrow authenticated MCP facade with independent caller grants.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -43,7 +43,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P13](ROADMAP.md#p13) | ACP agent for external editors | 3/3 | [Passed](evidence.md#run-013) | Reviewed | Accepted |
 | [P14](ROADMAP.md#p14) | Embedded AntiGem backend | 3/3 | [Passed](evidence.md#run-014) | Reviewed | Accepted |
 | [P15](ROADMAP.md#p15) | ACP client and agent profiles | 3/3 | [Passed](evidence.md#run-015) | Reviewed | Accepted |
-| [P16](ROADMAP.md#p16) | Existing native integrations | 0/3 | Pending | Open | Planned |
+| [P16](ROADMAP.md#p16) | Existing native integrations | 3/3 | [Passed](evidence.md#run-016) | Reviewed | Accepted |
 | [P17](ROADMAP.md#p17) | Agent MCP server | 0/3 | Pending | Open | Planned |
 | [P18](ROADMAP.md#p18) | Same-chat switching | 0/3 | Pending | Open | Planned |
 | [P19](ROADMAP.md#p19) | Additional runtimes and linked hosts | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,14 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-28 · P16 standalone accepted
+
+- **Completed** — P16.1, P16.2, P16.3, P16.T, P16.E (0/3 to 3/3). Implemented the [native Rust service and queue boundary](docs/native-adapters.md) for Codex, Claude Code, OpenCode, Antigravity and DeepSeek Harness. Store v10 protects native IDs and queue ownership across trees. Every delegation still passes through the coordinator.
+- **Evidence** — [RUN-016](evidence.md#run-016). All five services were scripted. No vendor executable, app team runtime, Go service or device was contacted. Reported activity is distinct from owned children. The simulated writer fixture verified authorization and effect closure without editing a real project.
+- **Recovery** — Withdraw the affected target. Keep direct chats separate. Reattach for observation only with the last acknowledged identity, reconcile unknown effects on the original host, then admit new work only under a reviewed binding.
+- **Local commit** — `P16: Preserve native child identities and fence Teams and Jarvis queue ownership`. No push.
+- **Next** — P17.1 · Expose the coordinator through a narrow authenticated MCP facade with independent caller grants.
 
 ### 2026-12-28 · P15 standalone accepted
 

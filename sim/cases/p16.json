@@ -1,0 +1,8 @@
+[
+ {"id":"native-sessions","phase":"P16","revision":1,"tags":["A11","A05","A17","B08","quick"],"requires":["delegation-paths"],"expect":{"families":5,"nativeRequests":5,"acp":0,"parentRequests":0}},
+ {"id":"native-interrupt","phase":"P16","revision":1,"tags":["A11","A17","B08"],"requires":["native-sessions","child-branch"],"expect":{"families":5,"interrupts":5,"lateApprovals":0}},
+ {"id":"native-reattach","phase":"P16","revision":1,"tags":["A11","A17"],"requires":["native-sessions"],"expect":{"families":5,"unsupported":5,"retries":0}},
+ {"id":"native-queues","phase":"P16","revision":1,"tags":["A01","A05","A11","A17"],"requires":["native-sessions"],"expect":{"consumers":1,"crossAccess":0,"parentRequests":0}},
+ {"id":"native-loss","phase":"P16","revision":1,"tags":["A11","A17","A07"],"requires":["native-sessions","child-collision"],"expect":{"review":4,"retries":0}},
+ {"id":"native-contention","phase":"P16","revision":1,"tags":["A05","A11","A17","B08"],"requires":["native-sessions","child-collision"],"expect":{"families":5,"nativeRequests":10,"writes":5}}
+]

@@ -32,7 +32,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA: u32 = 9;
+pub const SCHEMA: u32 = 10;
 pub(crate) trait Sql<T> {
     fn sql(self) -> Result<T>;
 }
@@ -141,6 +141,9 @@ fn migrate(conn: &mut Connection) -> Result<()> {
     }
     if version < 9 {
         tx.execute_batch(include_str!("editor.sql")).sql()?;
+    }
+    if version < 10 {
+        tx.execute_batch(include_str!("native.sql")).sql()?;
     }
     tx.commit().sql()
 }

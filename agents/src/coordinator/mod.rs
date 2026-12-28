@@ -12,6 +12,7 @@ use tokio::sync::{oneshot, watch};
 mod admission;
 mod control;
 mod execution;
+pub mod native;
 mod view;
 pub use admission::*;
 pub use control::*;
@@ -132,6 +133,8 @@ struct Node {
     mail: u16,
     followups: u16,
     progress: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    native: Option<native::Record>,
 }
 impl Node {
     fn id(&self) -> &SessionId {
@@ -188,6 +191,7 @@ pub enum Change {
     Finished,
     Progress { bytes: u64 },
     RateLimited { until_ms: u64 },
+    Native(native::Position),
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Event {
@@ -210,6 +214,8 @@ struct Tree {
     totals: Totals,
     extra: BTreeMap<Id, (Meter, bool)>,
     locks: BTreeMap<String, SessionId>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    withdrawn: BTreeSet<Id>,
 }
 impl Tree {
     fn load(e: &Entry<'_>) -> Result<Self> {
@@ -227,6 +233,7 @@ struct Inner {
     signal: watch::Sender<u64>,
     pending: RefCell<BTreeMap<DecisionId, Pending>>,
     waiters: Cell<u16>,
+    queues: RefCell<BTreeSet<Id>>,
     guard: Guard,
     _lease: Lease,
 }
@@ -325,6 +332,7 @@ impl Coordinator {
                     },
                     extra: BTreeMap::new(),
                     locks: BTreeMap::new(),
+                    withdrawn: BTreeSet::new(),
                 }
             };
             if now < tree.created_ms {
@@ -344,6 +352,7 @@ impl Coordinator {
             signal: watch::channel(cursor).0,
             pending: Default::default(),
             waiters: Cell::new(0),
+            queues: Default::default(),
             guard: Box::new(guard),
             _lease: lease,
         })))

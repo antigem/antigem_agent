@@ -311,15 +311,17 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 ### P16 · Reuse existing AntiGem agents
 
-**After P12 and P14**. No generic ACP conversion required.
+**After P12 and P14.** The numbered scope covers the [Rust adapter contracts](docs/native-adapters.md) and synthetic native peers.
 
-- [ ] **P16.1** Adapt the existing native session machinery for Codex, Claude Code, OpenCode, Antigravity and DeepSeek Harness. Preserve account and native ID mappings, approvals and cancellation semantics.
-- [ ] **P16.2** Support a focused request, report, interrupt and reattach for each adapter that can provide it. Mark unsupported actions explicitly. Keep provider-managed child activity distinct from owned runs.
-- [ ] **P16.3** Expose the coordinator to Teams and Jarvis without a running Rust parent. Check permission inheritance and prevent duplicate queue consumers.
+- [ ] **App follow-up** — Bind each live service, Teams and Jarvis through the existing app machinery. Confirm actual provider IDs, approvals, spend, interruption and reattachment on each device. No generic ACP conversion required.
 
-- [ ] **P16.T · Offline check** — Exercise the five native adapter contracts with synthetic backend events, including ID changes, approval, detach and unsupported resume. Require zero ACP calls for native targets and zero parent model calls for manual selection.
+- [x] **P16.1** Adapt the existing native session machinery for Codex, Claude Code, OpenCode, Antigravity and DeepSeek Harness. Preserve account and native ID mappings, approvals and cancellation semantics.
+- [x] **P16.2** Support a focused request, report, interrupt and reattach for each adapter that can provide it. Mark unsupported actions explicitly. Keep provider-managed child activity distinct from owned runs.
+- [x] **P16.3** Expose the coordinator to Teams and Jarvis without a running Rust parent. Check permission inheritance and prevent duplicate queue consumers.
 
-- [ ] **P16.E · Exit review** — A11, A17 and B08 with each enabled native backend. **Recovery**. Disable delegation for a backend while preserving normal direct chat.
+- [x] **P16.T · Offline check** — Exercise the five native adapter contracts with synthetic backend events, including ID changes, approval, detach and unsupported resume. Require zero ACP calls for native targets and zero parent model calls for manual selection.
+
+- [x] **P16.E · Exit review** — A11, A17 and B08 with each enabled native backend. **Recovery**. Disable delegation for a backend while preserving normal direct chat.
 
 <a id="p17"></a>
 

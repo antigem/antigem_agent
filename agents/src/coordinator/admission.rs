@@ -65,6 +65,7 @@ impl Coordinator {
     }
     pub(super) fn available(&self, t: &Tree) -> BTreeMap<Id, Support> {
         let mut support = self.0.support.clone();
+        support.retain(|id, _| !t.withdrawn.contains(id));
         for (id, route) in &mut support {
             let spent = t.totals.routes.get(id).map_or(0, Usage::allocated);
             let global = t
@@ -268,6 +269,9 @@ impl Coordinator {
                 return Ok(prior);
             }
             self.current(t, now)?;
+            if t.withdrawn.contains(&selected.target) {
+                return Err(Error::Unavailable);
+            }
             if t.epoch != p.epoch
                 || !t.enabled
                 || automatic && (!t.automatic || self.automatic_blocked()?)
@@ -353,6 +357,7 @@ impl Coordinator {
                 mail: 0,
                 followups: 0,
                 progress: 0,
+                native: None,
             };
             e.create(
                 &id,

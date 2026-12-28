@@ -112,6 +112,34 @@ impl Book {
     }
 }
 impl Entry<'_> {
+    /// Reserve an identity in the same transaction as its first binding.
+    /// A second tree cannot claim it, even through another caller scope.
+    pub fn claim_native(&self, identity: &str, owner: &str) -> Result<()> {
+        if [identity, owner]
+            .iter()
+            .any(|s| s.len() != 64 || !s.bytes().all(|c| c.is_ascii_hexdigit()))
+        {
+            return Err(Error::InvalidId);
+        }
+        self.tx
+            .execute(
+                "INSERT OR IGNORE INTO native_claims VALUES(?,?,?)",
+                params![identity, self.root, owner],
+            )
+            .sql()?;
+        let matches: bool = self
+            .tx
+            .query_row(
+                "SELECT root=? AND owner=? FROM native_claims WHERE identity=?",
+                params![self.root, owner, identity],
+                |r| r.get(0),
+            )
+            .sql()?;
+        if !matches {
+            return Err(Error::RequestConflict);
+        }
+        Ok(())
+    }
     pub fn root<T: DeserializeOwned>(&self) -> Result<Option<T>> {
         self.tx
             .query_row(

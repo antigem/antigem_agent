@@ -6,6 +6,29 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-016"></a>
+
+### RUN-016 · 2026-12-28 · P16 native adapter contracts
+
+**Passed offline** on Linux x86_64 in the isolated VM described in RUN-013. Working tree based on `21622b4` for `P16: Preserve native child identities and fence Teams and Jarvis queue ownership`. See [adapter contracts](docs/native-adapters.md), [fixture inventory](docs/14-offline-testing.md#p16-native-contracts) and [development evidence](#run-016a).
+
+- A05, A11, A17 and B08. Each family received an exact registration, one focused assignment, rekey, repeated event, provider activity, detach and successful reattachment. Tool denial and operator approval stayed separately scoped. Unsupported resume, stale attachment, changed account, missing send acknowledgement and unconfirmed interruption retained review. Read-only inspection after a lost acknowledgement did not send work. Alternative executor and main-category counters remained zero.
+- The five pairs of scripted writers admitted one write per path each. Native stop confirmation invalidated late approvals. A separate queue owned by a different consumer could not read a report, stop the child or take over the existing queue. A competing tree was refused. The original mapping, completed report and withdrawal survived reopen.
+- Store v10 added global claims in the same private database. A synthetic migration retained v9 history and a task tree, rolled back an interrupted claim, accepted identical re-entry and rejected conflicting owners. The lean coordinator tree excluded ACP, MCP, native HTTP and TLS.
+- Rust 1.96.0, locked offline. Lean coordinator checks passed 12 tests, both workspace configurations passed 110 tests, and the seven ACP tests, format checks, all-target checks, Rustdoc and doc tests passed. Rust 1.97.0 strict Clippy passed both workspace configurations, the SDK workspace and 16 CLI combinations. Repeated SDK, recovery, two-role picker, child terminal and interrupted-owner tests. The optimized P16 selection passed 39/39.
+- Fifteen additional optimized processes rotated the five families with seeds 0–4. Each seed passed native-contention, native-loss and native-queues. The fixtures recorded 50 concurrent-branch requests, 20 requests with injected loss or stale identities and five queue-owner checks.
+- Seed 37 cumulative 116/116, release 120/120. Every registered scenario reported cleanup and zero external attempts. B11 peak RSS was 20,108 KiB and tracked peak 15,022,529 bytes. Settled medians at 1K / 100K / 1M messages were 17,320 / 19,708 / 19,872 KiB, growth 2,552 KiB. All 15 processes released their leases with no observed increase from cycle 10 to cycle 100.
+
+**Limits** — All five services were scripted. No vendor executable, app team runtime, Go service or device was contacted. Reported activity is distinct from owned children. The simulated writer fixture verified authorization and effect closure without editing a real project.
+
+**Recovery** — Withdraw the affected target. Keep direct chats separate. Reattach for observation only with the last acknowledged identity, reconcile unknown effects on the original host, then admit new work only under a reviewed binding.
+
+<a id="run-016a"></a>
+
+### RUN-016a · 2026-12-28 · P16 development
+
+Reviewed the existing native session interfaces without app changes. The first compile required the coordinator-specific event page and explicit string conversion for a typed child ID. All six focused debug simulations subsequently passed. The contention test kept one authorization live until the other writer was refused. A separate macOS store test passed a synthetic v9 upgrade, preserved a transcript and tree, rolled back a failed claim and refused a conflicting root. These are Rust and simulated-host observations only.
+
 <a id="run-015"></a>
 
 ### RUN-015 · 2026-12-28 · P15 standalone ACP client
