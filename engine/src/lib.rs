@@ -613,6 +613,26 @@ impl<S: SessionStore> Session<S> {
         self.commit(run, batch, call, now, Some(command))?
             .ok_or(Error::Storage)
     }
+    /// Complete an explicit host command without creating a fictitious
+    /// transport receipt. Only the original unsent input is eligible.
+    pub fn local_answer(&mut self, text: String, now: Clock) -> Result<()> {
+        let mut r = self.active()?;
+        if r.state != State::Ready || r.number != 0 || !r.pending.is_empty() {
+            return Err(Error::Busy);
+        }
+        if text.is_empty() || text.len() > 65536 {
+            return Err(Error::InvalidMessage);
+        }
+        r.state = State::Finished;
+        self.commit(
+            r,
+            vec![Data::TextDelta { text }, Data::Completed {}],
+            None,
+            now,
+            None,
+        )?;
+        Ok(())
+    }
     pub fn dispatch(&mut self, now: Clock) -> Result<AttemptId> {
         let mut r = self.active()?;
         if r.state != State::Ready {

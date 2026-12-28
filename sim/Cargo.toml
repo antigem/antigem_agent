@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+antigem-acp={workspace=true,features=["agent","media","mcp","delegation"]}
 antigem-agents={workspace=true,features=["local","media","packages"]}
 antigem-packages.workspace=true
 tar={version="0.4.47",default-features=false}

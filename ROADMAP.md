@@ -261,6 +261,8 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 ### P13 · Serve AntiGem Agent over ACP
 
+**Partial checkpoint, 2026-12-28.** See the [handoff](progress.md#resume-here) and [focused results](evidence.md#run-013b). All acceptance boxes remain open.
+
 **After P04** for minimal sessions. Implement [ACP agent role](docs/10-protocols.md) independently of consuming other agents.
 
 - [ ] **P13.1** Pin v1 schema and roles. Map session creation, prompts, cancellation, permissions, streaming, errors and replay to the same typed engine. Implement optional capabilities only as backing features become ready.

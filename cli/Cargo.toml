@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+antigem-acp = {workspace=true,optional=true}
 antigem-agents={workspace=true,features=["local"],optional=true}
 antigem-packages={workspace=true,features=["network"],optional=true}
 antigem-flow={workspace=true,optional=true}
@@ -32,13 +33,14 @@ name = "antigem"
 path = "src/main.rs"
 
 [features]
+acp-agent=["network","dep:antigem-acp","antigem-acp/agent"]
 default = ["network","jobs","media","mcp","workflow","packages","agents"]
-agents = ["network","dep:antigem-agents","dep:rustix"]
+agents = ["network","dep:antigem-agents","dep:rustix","antigem-acp?/delegation"]
 packages = ["dep:antigem-packages","mcp","antigem-agents?/packages"]
 workflow = ["network","dep:antigem-flow","dep:rustix","antigem-agents?/workflow"]
 rhai = ["workflow","antigem-flow/scripting"]
-mcp = ["network","dep:antigem-mcp","dep:zeroize","dep:base64","dep:rustix"]
-media = ["network","dep:antigem-media","antigem-agents?/media"]
+mcp = ["network","dep:antigem-mcp","dep:zeroize","dep:base64","dep:rustix","antigem-acp?/mcp"]
+media = ["network","dep:antigem-media","antigem-agents?/media","antigem-acp?/media"]
 jobs = ["network","antigem-native/jobs","dep:rustix"]
 network = ["dep:console", "dep:tokio", "dep:antigem-native"]
 

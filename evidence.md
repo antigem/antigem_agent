@@ -6,6 +6,27 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-013b"></a>
+
+### RUN-013b · 2026-12-28 · P13 partial checkpoint
+
+The debug simulator passed seven individual cases with seed 37. These were `acp-standard`, `acp-replay`, `acp-refusal`, `acp-cancel`, `acp-auth`, `acp-extensions` and `acp-control`. The replay case restored 200 local turns with 400 updates. The cancellation case exercised a late permission reply and an interrupted stream. The scoped control case returned the same child receipt after retransmission. The all-feature ACP crate passed focused strict Clippy. At the pause both workspaces passed formatting checks, the four ACP transport tests passed again and the independent standard SDK client passed with the feature-enabled debug CLI. See [earlier feedback](#run-013a).
+
+From the repository root, build the debug CLI with `--features acp-agent` before the SDK client. The independent checker uses Rust 1.88 or newer. Populate its cache once if missing with `cargo fetch --manifest-path sim/acp-compat/Cargo.toml --locked`. Use these commands for the offline run.
+
+```sh
+CARGO_TARGET_DIR="$PWD/target/acp-compat" cargo build --manifest-path sim/acp-compat/Cargo.toml --locked --offline
+env -i target/acp-compat/debug/antigem-acp-compat debug
+```
+
+The pinned [Rust SDK 5.10.0](https://docs.rs/agent-client-protocol/5.10.0/) and [schema 1.26.1](https://docs.rs/agent-client-protocol-schema/1.26.1/) were used as a local editor against a synthetic loopback provider. This is partial evidence only. The final P13 feature matrix, optimized suites and exit review remain pending. No live editor, paid provider, app or device was tested.
+
+<a id="run-013a"></a>
+
+### RUN-013a · 2026-12-28 · P13 development feedback
+
+Four transport tests passed for fragmented UTF-8, parse and capacity errors, ID separation, cancellation, EOF and writer backpressure. Fifteen store tests passed after schema v9. A minimal Linux stdio build passed a standard-only exchange with Rust SDK 5.10.0 and schema 1.26.1, including a real permission callback, one loopback provider request, close and full reload. The first SDK fixture compile needed the protocol version imported from the schema root. The SDK is isolated in a separate test workspace. This is evidence for the exercised methods only.
+
 <a id="run-012"></a>
 
 ### RUN-012 · 2026-12-28 · P12 standalone exit

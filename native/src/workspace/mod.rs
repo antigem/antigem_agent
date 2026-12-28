@@ -280,6 +280,23 @@ impl Workspace {
     pub fn binding(&self) -> &Binding {
         &self.binding
     }
+    /// Apply the local project exclusions before consulting an editor. An
+    /// unsaved document may have no leaf on disk. Existing aliases, links
+    /// and special files are ineligible even when offered by the client.
+    pub fn editor_path(&self, path: &str) -> Result<std::path::PathBuf> {
+        use rustix::fs::{AtFlags, FileType, statat};
+        self.check_grants()?;
+        let dir = self.root.parent(path)?;
+        let name = path.rsplit('/').next().ok_or(Error::Denied)?;
+        match statat(&dir, name, AtFlags::SYMLINK_NOFOLLOW) {
+            Ok(stat)
+                if stat.st_nlink == 1
+                    && FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile => {}
+            Err(rustix::io::Errno::NOENT) => {}
+            _ => return Err(Error::Denied),
+        }
+        Ok(self.root.path.join(path))
+    }
     pub fn validate_disclosure(&self, request: &antigem_engine::Request) -> Result<()> {
         self.check_grants()?;
         self.root.recheck()?;
@@ -290,6 +307,22 @@ impl Workspace {
             self.root.privacy.require_clean(&pair.content)?;
         }
         Ok(())
+    }
+    /// A standard editor diff is only available while the exact reviewed
+    /// base still exists. Larger files retain the ordinary bounded preview.
+    pub fn pending_diff(&self, limit: usize) -> Result<Option<(String, String, String)>> {
+        self.check_grants()?;
+        let Some((_, Task::Patch(edit))) = &self.pending else {
+            return Ok(None);
+        };
+        let before = self.root.read(&edit.path)?;
+        if before.revision != edit.revision {
+            return Err(Error::RevisionConflict);
+        }
+        if before.text.len() + edit.after.len() > limit.min(65536) {
+            return Ok(None);
+        }
+        Ok(Some((edit.path.clone(), before.text, edit.after.clone())))
     }
     pub fn pending_write_path(&self) -> Option<&str> {
         match &self.pending {

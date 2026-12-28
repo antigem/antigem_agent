@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-28 · P12 standalone accepted**
+**2026-12-28 · P13 partial checkpoint · resume here**
 
 | Measure | Current state |
 | --- | --- |
 | Phases accepted | **13 / 21** for standalone scope |
-| Local phase commits | **13** phase completions plus one P00 design addendum. Owner handles all pushes. |
+| Local phase commits | **13** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
 | Numbered work steps completed | **41 / 66** |
 | Implementation and release steps after P00 | **37 / 62** |
 | Offline checks | P00 design documented. **12 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P13.1 · Pin the standard ACP agent schema and map editor sessions, prompts, streaming, permissions, cancellation and replay to the typed engine.
+**Next** — Continue [P13.1–P13.3](ROADMAP.md#p13) from the existing ACP server. Start with the editor read permission test below. P00–P12 are accepted through `3ce50d6`. The owner requested a local partial commit before leaving. This is a one-time exception to the completed-phase commit rule. All P13 boxes remain open. Finish P13 in a fresh local completion commit before P14. Never amend, squash or push.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -40,7 +40,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P10](ROADMAP.md#p10) | Code and Hybrid modes | 3/3 | [Passed](evidence.md#run-010) | Reviewed | Accepted |
 | [P11](ROADMAP.md#p11) | Skills and plugin imports | 3/3 | [Passed](evidence.md#run-011) | Reviewed | Accepted |
 | [P12](ROADMAP.md#p12) | Rust children and coordinator | 3/3 | [Passed](evidence.md#run-012) | Reviewed | Accepted |
-| [P13](ROADMAP.md#p13) | ACP agent for external editors | 0/3 | Pending | Open | Planned |
+| [P13](ROADMAP.md#p13) | ACP agent for external editors | 0/3 | [Checkpoint](evidence.md#run-013b) | Open | Active |
 | [P14](ROADMAP.md#p14) | Embedded AntiGem backend | 0/3 | Pending | Open | Planned |
 | [P15](ROADMAP.md#p15) | ACP client and agent profiles | 0/3 | Pending | Open | Planned |
 | [P16](ROADMAP.md#p16) | Existing native integrations | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,20 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-28 · P13 owner-requested partial checkpoint
+
+- **Local checkpoint** — `P13 WIP: Save ACP agent and offline editor checks for handoff`. Recover its ID with `git log -1 --oneline`. This is a pause, with no P13 exit claim. [RUN-013b](evidence.md#run-013b) records the actual checks.
+- **Implemented so far** — `acp/src/rpc.rs` and `acp/src/agent/` contain the bounded v1 transport, authentication, sessions, options, streaming, permissions, cancellation, replay, commands and optional services. `cli/src/acp.rs` serves `antigem --acp PRIVATE ROOT SETTINGS` behind feature `acp-agent`. `store/src/editor.{rs,sql}` adds schema v9. Fixtures live in `sim/src/p13/`, `sim/cases/p13.json`, `acp/tests/rpc.rs` and the independent `sim/acp-compat/` workspace.
+- **First investigation** — Test a client advertising `fs.readTextFile` with host `services.client_read` enabled. In `acp/src/agent/services.rs` the approved `client_read_file` resolves to `read_file`. In `native/src/workspace/mod.rs`, `resolve_service` requires an inner Ask, while an ordinary local read can return Allow. This is a possible unintended refusal identified by inspection. Reproduce it before changing policy. Preserve the outer one-shot approval, explicit denials, path checks and native rule limits.
+- **Remaining** — Exercise and fix editor reads and writes, approval races and changed documents, terminal cleanup, elicitation, image input/output, MCP grants, auth expiry, concurrent sessions, extension denial and slow replay. Check cancellation and lost-response recovery. Review versions and optional capabilities against [the protocol design](docs/10-protocols.md), add separate v1 role ledgers, document the v2 boundary, CLI configuration and examples. The SDK uses a separate lockfile to avoid changing production JSON ordering.
+- **Verification** — Build `cargo build -p antigem-cli --features acp-agent --locked --offline`. Run `cargo test -p antigem-acp --all-features --locked --offline` and the SDK commands in RUN-013b. Then run full formatting, checks, strict Clippy, workspace and documentation tests, feature variants, applicable terminal and cross-build regressions, `cargo sim phase P13`, `cargo sim all` and `cargo sim release` including A23/B11. Record real results before marking P13.T or P13.E. Preserve any unresolved effect for review.
+- **After acceptance** — Update the existing roadmap, evidence, decisions and this ledger. Commit the P13 completion separately. Continue standalone P14–P20 in sequence. Keep app, Kotlin, Go and actual linked-device changes explicitly deferred. Do not modify the sibling app.
+
+### 2026-12-28 · P13 development checks
+
+- **Work** — Implemented bounded RPC and the agent session and turn paths in `acp/`, the CLI adapter, scoped editor metadata in `store/src/editor.rs` and independent SDK checks in `sim/acp-compat/`. [RUN-013a](evidence.md#run-013a).
+- **Pending at this point** — Finish the ACP server’s optional media, MCP and scoped agent operations, test the full editor matrix and record protocol and release evidence. P12 was committed as `3ce50d6`. On a lost response keep unresolved provider effects in review.
 
 ### 2026-12-28 · P12 standalone accepted
 

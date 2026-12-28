@@ -9,6 +9,7 @@ mod catalog;
 pub use catalog::UpdateReview;
 pub mod context;
 pub mod delegation;
+pub mod editor;
 mod history;
 pub mod knowledge;
 pub mod packages;
@@ -31,7 +32,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA: u32 = 8;
+pub const SCHEMA: u32 = 9;
 pub(crate) trait Sql<T> {
     fn sql(self) -> Result<T>;
 }
@@ -137,6 +138,9 @@ fn migrate(conn: &mut Connection) -> Result<()> {
     }
     if version < 8 {
         tx.execute_batch(include_str!("delegation.sql")).sql()?;
+    }
+    if version < 9 {
+        tx.execute_batch(include_str!("editor.sql")).sql()?;
     }
     tx.commit().sql()
 }

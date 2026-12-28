@@ -322,6 +322,16 @@ impl SqlStore {
     pub fn fork(&self, new_id: SessionId, new_thread: ThreadId) -> Result<Self> {
         self.db.require_space(4096)?;
         let tx = self.db.conn().unchecked_transaction().sql()?;
+        let child = self.fork_in(&tx, new_id, new_thread)?;
+        tx.commit().sql()?;
+        Ok(child)
+    }
+    pub(crate) fn fork_in(
+        &self,
+        tx: &Connection,
+        new_id: SessionId,
+        new_thread: ThreadId,
+    ) -> Result<Self> {
         let info = self.summary()?;
         if info.phase != Phase::Idle {
             return Err(Error::Busy);
@@ -355,7 +365,6 @@ impl SqlStore {
         ] {
             tx.execute(sql, [id, self.id()]).sql()?;
         }
-        tx.commit().sql()?;
         Ok(Self {
             db: self.db.clone(),
             binding,

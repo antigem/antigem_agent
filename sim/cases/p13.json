@@ -1,0 +1,9 @@
+[
+ {"id":"acp-standard","phase":"P13","revision":1,"tags":["A15","A01","quick"],"requires":["first-turn"],"expect":{"version":1,"extensions":0,"requests":1}},
+ {"id":"acp-replay","phase":"P13","revision":1,"tags":["A15","A17","A23","cold-budget"],"requires":["acp-standard","storage-failure"],"expect":{"updates":400,"replayedPrompts":200}},
+ {"id":"acp-refusal","phase":"P13","revision":1,"tags":["A15","A05","A07"],"requires":["acp-standard","file-refusal"],"expect":{"writes":0,"requests":3}},
+ {"id":"acp-cancel","phase":"P13","revision":1,"tags":["A15","A22"],"requires":["acp-standard","api-recovery"],"expect":{"uploads":1,"terminal":"cancelled"}},
+ {"id":"acp-auth","phase":"P13","revision":1,"tags":["A15","A07"],"requires":["acp-standard"],"expect":{"login":1,"leaks":0}},
+ {"id":"acp-extensions","phase":"P13","revision":1,"tags":["A15","A10","cold-budget"],"requires":["acp-standard","btw-isolation"],"expect":{"sideRequests":1,"mainChanges":0}},
+ {"id":"acp-control","phase":"P13","revision":1,"tags":["A15","A11","cold-budget"],"requires":["acp-standard","delegation-paths"],"expect":{"children":1,"parentRequests":0}}
+]

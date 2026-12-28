@@ -33,6 +33,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "antigem-acp"
+version = "0.1.0"
+dependencies = [
+ "antigem-agents",
+ "antigem-contract",
+ "antigem-engine",
+ "antigem-mcp",
+ "antigem-media",
+ "antigem-native",
+ "antigem-providers",
+ "antigem-store",
+ "base64",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "zeroize",
+]
+
+[[package]]
 name = "antigem-agents"
 version = "0.1.0"
 dependencies = [
@@ -55,6 +77,7 @@ dependencies = [
 name = "antigem-cli"
 version = "0.1.0"
 dependencies = [
+ "antigem-acp",
  "antigem-agents",
  "antigem-contract",
  "antigem-engine",
@@ -227,6 +250,7 @@ dependencies = [
 name = "antigem-sim"
 version = "0.1.0"
 dependencies = [
+ "antigem-acp",
  "antigem-agents",
  "antigem-contract",
  "antigem-engine",

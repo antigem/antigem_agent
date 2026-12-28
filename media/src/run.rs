@@ -360,6 +360,18 @@ impl Job {
         controls: &mut Receiver<Control>,
         observer: impl FnMut(Progress),
     ) -> Result<Output> {
+        self.run_observed(store, client, guard, controls, observer, |_| Ok(()))
+            .await
+    }
+    pub async fn run_observed(
+        self,
+        store: &SqlStore,
+        client: &Client,
+        guard: &Privacy,
+        controls: &mut Receiver<Control>,
+        observer: impl FnMut(Progress),
+        admit: impl FnMut(&Notice) -> Result<()>,
+    ) -> Result<Output> {
         let _fence = store.fence()?;
         self.execute(
             store,
@@ -372,7 +384,7 @@ impl Job {
                 child: None,
                 cooldown: || Ok(0),
             },
-            |_| Ok(()),
+            admit,
         )
         .await
     }

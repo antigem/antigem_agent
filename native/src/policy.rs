@@ -202,6 +202,9 @@ impl Selector {
                 let origin = who.origin.strip_prefix("child:").unwrap_or(&who.origin);
                 *v == who.origin
                     || v == origin
+                    || origin
+                        .strip_prefix("editor:")
+                        .is_some_and(|base| v == "editor" || v == base)
                     || v == "child" && who.origin.starts_with("child:")
                     || origin
                         .strip_prefix("workflow:")
@@ -616,6 +619,9 @@ impl Gate {
                 Decision::Ask
             }
             name if name.starts_with("mcp_") => Decision::Ask,
+            "client_read_file" | "client_apply_patch" | "client_terminal" | "update_plan" => {
+                Decision::Ask
+            }
             "generate_image" | "edit_image" | "view_image" => Decision::Ask,
             "agents_list" | "agent_spawn" | "agent_wait" | "agent_send" | "agent_cancel"
             | "agent_status" | "agent_result" => Decision::Ask,
