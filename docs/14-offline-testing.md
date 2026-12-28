@@ -244,3 +244,14 @@ env -i target/acp-compat/debug/antigem-acp-compat debug
 ```
 
 After the debug ACP build, `python3 -B sim/acp_terminal.py` checks the example settings, v1 response to a higher offer, disabled metadata extensions, active lock denial, a dropped HTTP reply, private export, stale and duplicate resolution, and a different editor identity. It expects exactly one loopback upload.
+
+## P14 embedded host
+
+The [host contract and audit](embedded.md) distinguish Rust evidence from app and device requirements. All eight host cases run through `cargo sim phase P14`. Use `cargo sim case embedded-rotation --seed 37` to repeat one case.
+
+| Cases | Exercise |
+| --- | --- |
+| embedded-rotation, embedded-retry | Identity fallback, duplicate queue delivery, fresh viewer, reoffered batch, pinned vault, restored 7 s countdown, one extension, retry suppression |
+| embedded-grants, embedded-interrupt | Stale document revision, URI revocation after approval, successful in-process callback, forged route, bytewise stream, one slow warning, background cancellation, late response |
+| embedded-death, embedded-exit | Unsent recovery, exclusive generation fence, abrupt helper exit after upload, no blind replay, read-only history during review |
+| embedded-pressure, embedded-side | Memory save, skill inspection, thumbnail and range isolation, process budget exhaustion, 100 viewer rotations, volatile side request on loopback during a pending main request and cancellation on detach |

@@ -35,6 +35,9 @@ impl View {
             offered: None,
         })
     }
+    pub fn cursor(&self) -> u64 {
+        self.after
+    }
     pub fn version(&self) -> u16 {
         self.version
     }

@@ -99,8 +99,18 @@ impl HostExchange {
         Ok(out)
     }
     pub fn finish(&mut self, id: &AttemptId, generation: u64) -> Result<Batch> {
+        Ok(self.finish_with_details(id, generation)?.batch)
+    }
+    pub fn finish_with_details(
+        &mut self,
+        id: &AttemptId,
+        generation: u64,
+    ) -> Result<crate::wire::decode::Decoded> {
         self.check(id, generation)?;
-        self.decoder.take().ok_or(Error::StaleReply)?.finish()
+        self.decoder
+            .take()
+            .ok_or(Error::StaleReply)?
+            .finish_with_details()
     }
     pub fn cancel(&mut self) {
         self.decoder = None;

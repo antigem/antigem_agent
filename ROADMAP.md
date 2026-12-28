@@ -277,15 +277,17 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 ### P14 · Embedded AntiGem backend
 
-**After P04 and explicit platform decisions**. Requires work in the sibling app under its own instructions. See [integration map](docs/11-integration.md).
+**Standalone scope after P04.** The numbered boxes track the Rust side of the following requirements, including the [host audit](docs/embedded.md) and simulated lifecycle. The app requirements stay open independently under the [integration map](docs/11-integration.md).
 
-- [ ] **P14.1** Exercise batched native operations and cancellation under rotation, background, memory pressure, vault lock and process death. Measure the minimum Android library before enabling additional features. Expose the same memory controls, propagate host pressure and repeat A23/B11 including native and managed allocations.
-- [ ] **P14.2** Introduce a feature-gated agent identity, thin backend, queue receipts, paging, artifact rendering, approval and host settings. Adapt profiles, instruction sources, memory, skill inspection and in-process tools as each becomes ready. Expose [Timeouts and retries](docs/15-api-recovery.md) using the CLI policy schema, with an active countdown, stop and one-time extension in chat.
-- [ ] **P14.3** Audit old chat restore, Local isolation, caller history, project targeting, setup flows, Settings search, guide generation and accessibility. Keep existing agents selectable when the library is unavailable.
+- [ ] **App follow-up** — Kotlin backend and screens, JNI, real content providers and vault, combined managed and native allocations, accessibility, search and guide generation, migration and physical phone workloads. Preserve existing identities. No app edits in this scope.
 
-- [ ] **P14.T · Offline check** — Replay the shared event corpus through a simulated host and, when available, the Kotlin adapter. Exercise rotation, duplicate queue delivery, revoked URI, locked vault, missing native library and reconnect. Run A22 reattachment and one-time overrides. Keep real JNI and device evidence separately pending.
+- [x] **P14.1** Exercise batched native operations and cancellation under rotation, background, memory pressure, vault lock and process death. Measure the minimum Android library before enabling additional features. Expose the same memory controls, propagate host pressure and repeat A23/B11 including native and managed allocations.
+- [x] **P14.2** Introduce a feature-gated agent identity, thin backend, queue receipts, paging, artifact rendering, approval and host settings. Adapt profiles, instruction sources, memory, skill inspection and in-process tools as each becomes ready. Expose [Timeouts and retries](docs/15-api-recovery.md) using the CLI policy schema, with an active countdown, stop and one-time extension in chat.
+- [x] **P14.3** Audit old chat restore, Local isolation, caller history, project targeting, setup flows, Settings search, guide generation and accessibility. Keep existing agents selectable when the library is unavailable.
 
-- [ ] **P14.E · Exit review** — A01, A09, A10, A14, A17, A18, A22 and phone B01–B03, B07 and B09 for enabled features. **Recovery**. Disable admission to the new backend. Preserve its conversations and original ownership.
+- [x] **P14.T · Offline check** — Replay the shared event corpus through a simulated host and, when available, the Kotlin adapter. Exercise rotation, duplicate queue delivery, revoked URI, locked vault, missing native library and reconnect. Run A22 reattachment and one-time overrides. Keep real JNI and device evidence separately pending.
+
+- [x] **P14.E · Exit review** — A01, A09, A10, A14, A17, A18, A22 and phone B01–B03, B07 and B09 for enabled features. **Recovery**. Disable admission to the new backend. Preserve its conversations and original ownership.
 
 ## Milestone 5 • cross-agent workflows
 

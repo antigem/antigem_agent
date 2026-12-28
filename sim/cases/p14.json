@@ -1,0 +1,10 @@
+[
+ {"id":"embedded-rotation","phase":"P14","revision":1,"tags":["A01","A18","quick"],"requires":["host-batch"],"expect":{"requests":1,"release":1}},
+ {"id":"embedded-retry","phase":"P14","revision":1,"tags":["A22","B09"],"requires":["embedded-rotation","api-recovery-restart"],"expect":{"waitMs":7000,"attempts":2,"uploads":1}},
+ {"id":"embedded-grants","phase":"P14","revision":1,"tags":["A05","A17","A18"],"requires":["embedded-rotation","file-refusal"],"expect":{"revokedWrites":0,"calls":1}},
+ {"id":"embedded-death","phase":"P14","revision":1,"tags":["A01","A17","A22"],"requires":["crash-after-write","embedded-rotation"],"expect":{"uploads":1,"retries":0}},
+ {"id":"embedded-pressure","phase":"P14","revision":1,"tags":["A09","A10","A14","A23","B07","cold-budget"],"requires":["embedded-rotation","image-ingest","memory-lifecycle","btw-isolation","package-layouts"],"expect":{"requests":0,"children":0}},
+ {"id":"embedded-exit","phase":"P14","revision":1,"tags":["A17"],"requires":["embedded-death"],"expect":{"uploads":1,"exit":79}},
+ {"id":"embedded-interrupt","phase":"P14","revision":1,"tags":["A17","A22","B02","B09"],"requires":["embedded-rotation","slow-viewer"],"expect":{"uploads":1,"late":0}},
+ {"id":"embedded-side","phase":"P14","revision":1,"tags":["A10","A07","cold-budget"],"requires":["btw-isolation","embedded-rotation"],"expect":{"requests":1,"mainChanges":0}}
+]

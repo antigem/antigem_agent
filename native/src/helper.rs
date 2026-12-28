@@ -90,6 +90,19 @@ impl Answer {
 }
 impl Helper<'_> {
     pub fn prepare(&self, snapshot: &str, input: &str) -> Result<Preview> {
+        self.prepare_versioned(snapshot, input, self.profile.credential.as_ref().map(|_| 1))
+    }
+    pub fn prepare_versioned(
+        &self,
+        snapshot: &str,
+        input: &str,
+        credential_version: Option<u64>,
+    ) -> Result<Preview> {
+        if self.profile.credential.is_some() != credential_version.is_some()
+            || credential_version == Some(0)
+        {
+            return Err(Error::Authentication);
+        }
         let pool = Budget::process();
         let policy = pool.policy();
         let limit = self.max_bytes as usize;
@@ -133,7 +146,7 @@ impl Helper<'_> {
             schemas: &Default::default(),
             grant_generation: self.generation,
             now: self.now,
-            credential_version: p.credential.as_ref().map(|_| 1),
+            credential_version,
         }
         .prepare_for(
             &p,

@@ -6,6 +6,30 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-014"></a>
+
+### RUN-014 · 2026-12-28 · P14 embedded Rust host
+
+**Passed offline** on the working tree based on `0f4ed95` for `P14: Bind embedded viewers, provider callbacks and device grants to one Rust session`. See the [host contract and audit](docs/embedded.md), [fixtures](docs/14-offline-testing.md#p14-embedded-host) and [development checks](#run-014a). Linux VM as in RUN-013, with no network adapter and a private unprivileged user. All request bodies and responses were synthetic.
+
+- A01, A17, A18, A22, B02 and B09. Reattachment preserved unacknowledged effects and a single queue receipt while rejecting an old viewer. A 12-second cooldown retained 7 seconds after rotation. A single 5-second extension applied to the current attempt. A forged destination, wrong revision and revoked URI never dispatched. A bytewise streamed response produced one slow warning. Stopping after upload preserved review. A separate process exited at the post-upload boundary with code 79. The reclaimed store blocked another send.
+- A09, A10, A14, A23 and B07. Scoped manual memory, data-only skill inspection, normalized image ranges, a volatile loopback question during a main request, cancellation on viewer detach, full ordinary reservations and 100 rotations. The side material was absent from the export. The lean dependency tree excluded the native HTTP client, Tokio, packages, media, MCP, ACP and delegation.
+- API 24 compile-only probe with Rust 1.96.0 prebuilt targets, NDK r27b and `bash sim/embedded-probe.sh`. The first minimum builds preceded the optional integrations. Final stripped Rust dylibs with LTO off measured 5,129,120 / 6,795,416 / 7,035,000 bytes for ARMv7 / ARM64 / x86_64. A local Python gzip comparison gave 2,592,537 / 2,810,557 / 2,947,267 bytes. All 12 LOAD segments had at least 16 KiB alignment. The normal ARM64 library exceeded the aspirational 5 MiB goal. Rust metadata and exported Rust symbols are included. These figures cannot establish JNI loading, app download size or installed cost.
+- Repeating the same minimum build with `CARGO_PROFILE_RELEASE_OPT_LEVEL=s CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1` reduced the three measurements to 4,990,884 / 6,422,976 / 6,469,624 bytes. The 12 LOAD segments retained alignment. The ARM64 goal remains open for a measured platform shim. No release profile changed.
+- Both locked offline workspace configurations passed 108 tests each. The two lean host tests also passed on macOS x86_64 and Linux. Formatting, all-target checks, Rustdoc with warnings denied, doc tests, Rust 1.97.0 strict Clippy for default and full workspace targets, the SDK, 13 CLI selections and the embedded lean, skills, media and side variants passed. Repeated the independent ACP client, local recovery, coding terminal, side terminal and interrupted-child tests. `cargo sim phase P14` passed 32/32.
+- Seven additional optimized cases (rotation, retry, grants, interrupt, exit, side and pressure) passed with seeds 0, 1, 7, 36 and 7919. Across those 35 processes the highest wait4 RSS including launcher was 18,000 KiB. This is a harness measurement. The release host pressure case reached 63,438,848 tracked bytes with one refused reservation, two evictions and 100 rotations.
+- Seed 37 `cargo sim all` passed 103/103 and `cargo sim release` passed 107/107, with all registered cases present, successful cleanup and zero external attempts. B11 had peak RSS 19,840 KiB and tracked peak 15,022,529 bytes. Settled medians at 1K / 100K / 1M messages were 17,048 / 19,604 / 19,560 KiB, a 2,512 KiB increase from 1K to 1M. All 15 trials released their leases and none grew over cycles 10–100. These are the shared Rust workload results. There was no managed heap in the VM.
+
+**Limits** — Measured Rust dylibs and simulated hosts only. JNI, actual device grants, Kotlin integration and managed allocations, UI accessibility, updated app settings and real device lifecycle remain deferred. No live service or vendor integration was tested.
+
+**Recovery** — Disable admission and preserve the original store, queue and owner. Interrupt pending work through the service. Claim on owner replacement, inspect uncertain operations at their original destination and reconcile without replay.
+
+<a id="run-014a"></a>
+
+### RUN-014a · 2026-12-28 · P14 development
+
+The first rotation fixture found the unacknowledged range growing during a detach. Keeping the original View cursor and offer fixed the range. The fresh batch can indicate more work without changing the offered events. Debug checks then passed for rotation, duplicate delivery, cooldown, one-time extension, stale and revoked document grants, in-process handlers, post-upload interruption, abrupt exit 79, scoped media, skill inspection, memory, pressure and 100 reattachments. The first side fixture assumed the synthetic non-network URL, which failed for the loopback peer. It was changed to compare the preview with the actual reviewed destination. The isolated side exchange passed and exported no side text. A stale development binary reported no matching scenario and a release compile begun before the side feature was added lacked those methods. Only the complete final build counts for acceptance.
+
 <a id="run-013"></a>
 
 ### RUN-013 · 2026-12-28 · P13 Linux ACP agent exit

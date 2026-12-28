@@ -106,6 +106,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "antigem-embedded"
+version = "0.1.0"
+dependencies = [
+ "antigem-contract",
+ "antigem-engine",
+ "antigem-media",
+ "antigem-native",
+ "antigem-packages",
+ "antigem-providers",
+ "antigem-store",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "antigem-engine"
 version = "0.1.0"
 dependencies = [
@@ -253,6 +270,7 @@ dependencies = [
  "antigem-acp",
  "antigem-agents",
  "antigem-contract",
+ "antigem-embedded",
  "antigem-engine",
  "antigem-flow",
  "antigem-mcp",

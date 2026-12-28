@@ -560,13 +560,17 @@ impl<S: SessionStore> Session<S> {
                     return Err(Error::StaleReply);
                 }
                 call = run.pending.front().map(|c| c.id.clone());
-                batch.push(if run.state == State::Executing {
-                    Data::NeedsReview {
-                        error: Error::DeliveryUnknown,
-                    }
-                } else {
-                    Data::Cancelled {}
-                });
+                batch.push(
+                    if run.state == State::Executing
+                        || (run.state == State::Streaming && run.uploading)
+                    {
+                        Data::NeedsReview {
+                            error: Error::DeliveryUnknown,
+                        }
+                    } else {
+                        Data::Cancelled {}
+                    },
+                );
                 run.state = State::Finished;
                 run
             }

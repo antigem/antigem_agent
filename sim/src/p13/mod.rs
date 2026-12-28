@@ -199,7 +199,7 @@ impl Editor {
 fn payload(id: &str, text: &str) -> Value {
     json!({"sessionId":id,"prompt":[{"type":"text","text":text}]})
 }
-async fn next(listener: &TcpListener, authenticated: bool) -> (TcpStream, Value) {
+pub(super) async fn next(listener: &TcpListener, authenticated: bool) -> (TcpStream, Value) {
     let (mut s, addr) = listener.accept().await.unwrap();
     assert!(addr.ip().is_loopback());
     let mut head = vec![];
@@ -227,7 +227,7 @@ async fn next(listener: &TcpListener, authenticated: bool) -> (TcpStream, Value)
     assert!(!String::from_utf8_lossy(&raw).contains(SECRET));
     (s, serde_json::from_slice(&raw).unwrap())
 }
-async fn reply(s: &mut TcpStream, v: Value) {
+pub(super) async fn reply(s: &mut TcpStream, v: Value) {
     let data = v.to_string();
     let body = format!(
         "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\nContent-Type: application/json\r\n\r\n{data}",
@@ -237,7 +237,7 @@ async fn reply(s: &mut TcpStream, v: Value) {
         s.write_all(chunk).await.unwrap()
     }
 }
-fn say(s: &str) -> Value {
+pub(super) fn say(s: &str) -> Value {
     json!({"choices":[{"message":{"role":"assistant","content":s},"finish_reason":"stop"}]})
 }
 fn tool(name: &str, id: &str, args: Value) -> Value {

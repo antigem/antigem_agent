@@ -46,7 +46,7 @@ The [first coding turn](examples/first-turn.md) describes the target for the fir
 | Choose every child model, delegate, switch and return | [Child CLI](docs/delegation.md) · [08 · Orchestration](docs/08-agents.md) |
 | Paste a GitHub URL or install command, select plugin components | [Package CLI](docs/packages.md) · [09 · Skills and plugins](docs/09-extensions.md) |
 | Expose ACP, consume ACP and delegate via MCP | [Linux ACP agent](docs/acp-agent.md) · [10 · Interoperability](docs/10-protocols.md) |
-| Connect to the Kotlin app, native agents and existing Go bridge | [11 · AntiGem integration](docs/11-integration.md) |
+| Connect to the Kotlin app, native agents and existing Go bridge | [Embedded Rust host](docs/embedded.md) · [11 · AntiGem integration](docs/11-integration.md) |
 | Measure size, latency, battery, token use and failures | [12 · Performance and acceptance](docs/12-acceptance.md) |
 | How to find relevant code, preserve unsaved work and review a diff | [13 · Coding workflow](docs/13-coding.md) |
 | Test one phase or the whole agent without API keys | [14 · Offline testing](docs/14-offline-testing.md) · [Scenario recipes](examples/offline-scenarios.md) |

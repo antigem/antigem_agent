@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-28 · P13 standalone scope accepted**
+**2026-12-28 · P14 standalone scope accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **14 / 21** for standalone scope |
-| Local phase commits | **14** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
-| Numbered work steps completed | **44 / 66** for standalone scope |
-| Implementation and release steps after P00 | **40 / 62** |
-| Offline checks | P00 design documented. **13 / 20** executable phase checks passed. |
+| Phases accepted | **15 / 21** for standalone scope |
+| Local phase commits | **15** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
+| Numbered work steps completed | **47 / 66** for standalone scope |
+| Implementation and release steps after P00 | **43 / 62** |
+| Offline checks | P00 design documented. **14 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P14.1 · Exercise the standalone embedded Rust boundary and its simulated host. Keep app, Kotlin, Go and device work separate.
+**Next** — P15.1 · Implement the standalone ACP client, reviewed profiles and negotiated child sessions.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -41,7 +41,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P11](ROADMAP.md#p11) | Skills and plugin imports | 3/3 | [Passed](evidence.md#run-011) | Reviewed | Accepted |
 | [P12](ROADMAP.md#p12) | Rust children and coordinator | 3/3 | [Passed](evidence.md#run-012) | Reviewed | Accepted |
 | [P13](ROADMAP.md#p13) | ACP agent for external editors | 3/3 | [Passed](evidence.md#run-013) | Reviewed | Accepted |
-| [P14](ROADMAP.md#p14) | Embedded AntiGem backend | 0/3 | Pending | Open | Planned |
+| [P14](ROADMAP.md#p14) | Embedded AntiGem backend | 3/3 | [Passed](evidence.md#run-014) | Reviewed | Accepted |
 | [P15](ROADMAP.md#p15) | ACP client and agent profiles | 0/3 | Pending | Open | Planned |
 | [P16](ROADMAP.md#p16) | Existing native integrations | 0/3 | Pending | Open | Planned |
 | [P17](ROADMAP.md#p17) | Agent MCP server | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,14 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-28 · P14 standalone accepted
+
+- **Completed** — P14.1, P14.2, P14.3, P14.T, P14.E (0/3 to 3/3). Added the [safe Rust backend](docs/embedded.md), stable identity routing, viewer rotation, durable queue receipts, approved uploads and device calls, retry controls, optional side tasks, media and skill inspection. Audited the app boundary read-only.
+- **Evidence** — [RUN-014](evidence.md#run-014). Measured Rust dylibs and simulated hosts only. JNI, actual device grants, Kotlin integration and managed allocations, UI accessibility, updated app settings and real device lifecycle remain deferred. No live service or vendor integration was tested.
+- **Recovery** — Disable admission and preserve the original store, queue and owner. Interrupt pending work through the service. Claim on owner replacement, inspect uncertain operations at their original destination and reconcile without replay.
+- **Local commit** — `P14: Bind embedded viewers, provider callbacks and device grants to one Rust session`. No push.
+- **Next** — P15.1 · Implement the standalone ACP client, reviewed profiles and negotiated child sessions.
 
 ### 2026-12-28 · P13 standalone accepted
 
