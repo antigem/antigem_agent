@@ -10,6 +10,13 @@ pub(super) struct Ticket {
     revision: u64,
     epoch: u64,
     deadline: tokio::time::Instant,
+    _expiry: Expiry,
+}
+struct Expiry(tokio::task::JoinHandle<()>);
+impl Drop for Expiry {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
 }
 impl Agent {
     pub(super) async fn extension(
@@ -151,16 +158,8 @@ impl Agent {
                 let deadline = tokio::time::Instant::now() + ttl;
                 let key = RequestId::new(random_id("side")?)?;
                 let preview: Value = decode(request.plan().approval_text(MAX_MESSAGE)?.as_bytes())?;
-                s.side.replace(Some(Ticket {
-                    key: key.clone(),
-                    request,
-                    client,
-                    revision: snap.policy_revision,
-                    epoch: snap.epoch,
-                    deadline,
-                }));
                 let weak = Rc::downgrade(&s);
-                tokio::task::spawn_local(async move {
+                let timer = tokio::task::spawn_local(async move {
                     tokio::time::sleep_until(deadline).await;
                     if let Some(s) = weak.upgrade() {
                         if s.side
@@ -172,6 +171,15 @@ impl Agent {
                         }
                     }
                 });
+                s.side.replace(Some(Ticket {
+                    key: key.clone(),
+                    request,
+                    client,
+                    revision: snap.policy_revision,
+                    epoch: snap.epoch,
+                    deadline,
+                    _expiry: Expiry(timer),
+                }));
                 Ok(
                     json!({"version":1,"volatile":true,"preview":preview,"approval":key,"expiresInMs":ttl.as_millis()}),
                 )

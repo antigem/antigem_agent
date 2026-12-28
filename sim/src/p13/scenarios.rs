@@ -8,10 +8,15 @@ pub(super) async fn drive(
     o: &mut Observed,
 ) -> Check {
     match name {
+        "acp-files" | "acp-stale" | "acp-write-lost" => {
+            services::files(name, root, seed, config, peer, o).await?
+        }
         "acp-standard" => {
             let mut ed = Editor::new(root, config, seed);
             ed.reject("session/new", ed.location(), -32600).await;
             let info = ed.init(json!({})).await;
+            ed.reject("session/new",json!({"cwd":ed.project,"mcpServers":[],"configOptions":[{"configId":"mode","value":"review"},{"configId":"mode","value":"coding"}]}),-32602).await;
+            ed.reject("session/new",json!({"cwd":ed.project,"mcpServers":[],"systemPrompt":{"mode":"override","content":[{"type":"text","text":"untrusted"}]}}),-32602).await;
             o.check(
                 info["protocolVersion"] == 1
                     && info["agentCapabilities"]["loadSession"] == true
@@ -65,6 +70,7 @@ pub(super) async fn drive(
             o.requests = 1;
         }
         "acp-replay" => {
+            config["max_sessions"] = 2.into();
             let mut ed = Editor::new(root, config.clone(), seed);
             ed.init(json!({})).await;
             let mut initial = ed.location();
@@ -97,6 +103,26 @@ pub(super) async fn drive(
             ed.request("session/resume", params.clone()).await;
             o.check(ed.events == 0, "resume does not replay")?;
             ed.request("session/close", json!({"sessionId":sid})).await;
+            // Fill the second slot while a slow reader is replaying the first.
+            let held = ed.create().await;
+            let load = ed.start("session/load", params.clone()).await;
+            loop {
+                let item = ed.read().await;
+                if item["params"]["update"]["sessionUpdate"] == "user_message_chunk" {
+                    break;
+                }
+            }
+            ed.reject("session/new", ed.location(), -32004).await;
+            ed.send(
+                json!({"jsonrpc":"2.0","method":"$/cancel_request","params":{"requestId":load}}),
+            )
+            .await;
+            let cancelled = ed.wait(load).await;
+            o.check(
+                cancelled["error"]["code"] == antigem_acp::Fault::CANCELLED.code && ed.events < 400,
+                "slow replay holds its slot and can be cancelled before the final page",
+            )?;
+            ed.request("session/close", json!({"sessionId":held})).await;
             let before = ed.events;
             ed.request("session/load", params).await;
             let count = ed.events - before;
@@ -367,11 +393,20 @@ pub(super) async fn drive(
             ed.shutdown().await;
             o.requests = 1
         }
+        "acp-interactive" => services::interaction(root, seed, config, peer, o).await?,
+        "acp-mcp" => services::remote(root, seed, config, peer, o).await?,
+        "acp-restricted" => services::restricted(root, seed, config, peer, o).await?,
+        "acp-images" => services::images(root, seed, config, peer, o).await?,
+        "acp-terminal-stop" => races::terminal(root, seed, config, peer, o).await?,
+        "acp-concurrent" => races::concurrent(root, seed, config, peer, o).await?,
+        "acp-expiry" => races::expiry(root, seed, config, peer, o).await?,
+        "acp-lost" => races::lost(root, seed, config, peer, o).await?,
+        "acp-stdio" => services::stdio(root, seed, config, peer, o).await?,
         _ => return Err("unknown editor case".into()),
     }
     Ok(())
 }
-fn clean(root: &Path, needle: &str) -> bool {
+pub(super) fn clean(root: &Path, needle: &str) -> bool {
     fs::read_dir(root.join("vault")).unwrap().all(|e| {
         let path = e.unwrap().path();
         !path.is_file()

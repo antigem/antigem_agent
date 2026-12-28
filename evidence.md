@@ -6,6 +6,43 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-013"></a>
+
+### RUN-013 · 2026-12-28 · P13 Linux ACP agent exit
+
+**Passed offline** on the working tree based on `d6d2e34` for `P13: Complete scoped ACP v1 editor services and recovery`. The [server guide](docs/acp-agent.md), [v1 agent ledger](docs/acp-agent-v1.md), [client ledger](docs/acp-client-v1.md) and [scenarios](docs/14-offline-testing.md#p13-editor-checks) identify the supported surface. See [development checks](#run-013c) and [the writer race](#run-013d).
+
+- Ran as an unprivileged user in a four-vCPU Linux x86_64 6.12.117 VM with 4608 MiB assigned, no network adapter, loopback only, private synthetic stores and preloaded locked dependencies. Rust 1.96.0 for Linux checks and builds. Formatting, both all-target checks, 106 workspace tests with defaults and 106 with all features, Rustdoc with warnings denied, documentation tests and the six focused transport tests passed. Strict Clippy with Rust 1.97.0 passed both all-target configurations, the independent SDK and 13 CLI selections including agent alone and combinations with media, MCP or delegation. The separate macOS 13.7.8 x86_64 transport tests and CLI compile checks also passed.
+- A05–A07, A10–A11, A14–A15, A17 and A22. Used the production agent, synthetic HTTP, editor and local MCP peers. The independent v1 SDK client passed 100 consecutive debug launches after the writer fix. `sim/acp_terminal.py` verified one upload, a lost response, exclusive owner export, correct cursor, stale and duplicate resolution, and rejected access under a different editor ID. Both uncertain write and unknown provider delivery blocked repetition.
+- A23. The final `cargo sim phase P13` passed 44/44 including 19 editor cases. The interrupted replay held its session slot and a new load delivered 400 updates for 200 turns while retaining 32 updates on the fixture side. Tracked process peak was 4,140,030 bytes for that isolated run. Six transport tests included stopping pending work at a full 60 MiB ordinary allocation.
+- Linux terminal regressions passed for the command-line coding loop, hidden credential, supervised jobs, media, context, MCP, workflows with and without Rhai, packages and all four child scripts. The default release CLI measured 19,702,696 bytes. Baseline, ten policy previews, catalog rollback and pinning, 336 protocol probes, package example and 204 archive probes passed.
+- Android API 24 cross-builds used NDK r27b and the `sim/android-probe.sh` matrix with Rust 1.96.0 prebuilt target libraries via a local sysroot in place of building std from source. Lean and portable CLI bytes were 3,738,684 / 7,351,780 on ARMv7, 4,900,440 / 10,350,880 on ARM64 and 5,257,944 / 11,427,192 on x86_64. All 24 LOAD segments had at least 16 KiB alignment. These are cross-link checks only.
+- The 11 completed-replay launches of the default release CLI reached readiness in 1,196–1,429 µs, median 1,241 µs. Each had one thread and no child at readiness. The optimized ACP build was 22,968,072 bytes and passed the same standard SDK exchange. Compilation of that separate build overlapped part of the long-chat run. Interpret elapsed times as VM observations.
+- `cargo sim all` passed 95/95 and `cargo sim release` passed 99/99. Checked each report against the registered case inventory, seed 37, successful cleanup and zero external attempts. The 19 P13 cases recorded 60 assertions. B11 ran all 15 processes, with peak RSS 19,444 KiB, tracked peak 15,022,529 bytes, and settled medians 16,876 / 19,352 / 19,280 KiB at 1K / 100K / 1M messages. Growth from 1K to 1M was 2,404 KiB. No run grew from cycle ten to cycle 100. All leases were released.
+
+**Limits** — Only synthetic providers and editor fixtures were used. A client terminal acts under its own authority. ACP v1 offers no atomic buffer comparison and replacement. The client must keep volatile requests private. No v2, commercial account, vendor editor, phone runtime or app integration is established.
+
+**Recovery** — Stop new admissions. Preserve the original root, settings and private store. Inspect the client and upstream receipt, then use `acp-recover` with the reviewed cursor. Disable the service or extension for subsequent sessions. Omit the agent feature to remove the entry point.
+
+<a id="run-013d"></a>
+
+### RUN-013d · 2026-12-28 · P13 protocol races and independent checks
+
+- A second SDK run failed with -32004. Repeating the unchanged debug binary failed 2 of 30 launches. A deterministic [transport test](acp/tests/rpc.rs) held flush after a complete line was visible and reproduced the stale busy ID. The writer now retires the admitted call in output order before exposing its response. An error for a duplicate pending ID cannot retire that call. The modified binary passed all 100 independent SDK launches and the [operator recovery test](sim/acp_terminal.py).
+- All six transport tests passed on Linux and macOS with Rust 1.96.0. They include a full ordinary memory pool with control cancellation still available. Lean and ACP-feature CLI checks passed on macOS. The Linux server is target gated, so these checks establish no macOS editor integration.
+- The first strict Clippy run with 1.96.0 reported two existing nonminimal Boolean expressions in the MCP OAuth module. The P12 reference compiler, 1.97.0, passed strict Clippy for all workspace targets with default and all features, 13 CLI feature selections and the independent SDK workspace. No lint was suppressed.
+- A missing editor acknowledgement had four approvals. The first fixture expected a fifth provider review that would have sent the uncertain result onward. Corrected the assertion and confirmed one write callback followed by a review hold. The stdio MCP case passed after verifying the digest, exact arguments, a host-only credential, paged discovery and one approved lookup.
+
+<a id="run-013c"></a>
+
+### RUN-013c · 2026-12-28 · P13 resumed from d6d2e34
+
+Used a local x86_64 Linux 6.12.117 VM with no network adapter, unprivileged test account, ephemeral loopback and Rust 1.96.0. Prepared the locked workspace and independent SDK caches outside the VM. No app checkout, provider token or vendor agent was available to the simulation.
+
+- The first development run of `acp-files` stopped at the missing unsaved text assertion. The native gate allowed the inner read while service resolution required Ask. Limited the exception to matching editor and native reads with identical arguments. The outer gate still asks and both proposals are checked at dispatch. `acp-files` and `acp-stale` passed with and without an intervening document change.
+- The first restricted-path fixture expected a follow-up disclosure for a protected filename. The workspace refused disclosure, so the scripted peer timed out. Used an ordinary filename under an explicit deny rule and tested a symlink separately. The corrected fixture observed an unexpected callback on a second limited read after reopening. Sharing policy counts across the loaded agent fixed this. `acp-restricted` passed, including the native output filter.
+- Debug checks passed for a form, plan and terminal, cancellation followed by kill and release, two concurrent sessions, change of model and reasoning, pagination, interrupted replay and 400 subsequent replay updates, image input and generated image replay, HTTP MCP, authentication expiry and a lost provider reply. The interrupted operations remained in review without a repeat request. The independent SDK built offline. An early release compilation that started before enabling the simulator’s Tokio virtual-time support could not resolve its clock functions. Rebuild from the final manifest for acceptance.
+
 <a id="run-013b"></a>
 
 ### RUN-013b · 2026-12-28 · P13 partial checkpoint

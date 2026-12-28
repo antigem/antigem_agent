@@ -221,3 +221,26 @@ python3 -B sim/agents_services.py --rhai
 ```
 
 The interruption harness kills the owner after a local peer receives the upload. It verifies the tree lock, rejects a resend, simulates a storage failure during reconciliation and checks the recovered child history. The credential harness checks alternating accounts and fragmented credential echoes at the private storage and export boundaries. The media harness tests both sides of an aggregate budget limit. The service tests use a separate temporary checkout with a synthetic Git marker. They exercise root isolation, read revisions, an intervening edit, workflow approvals and a separately scoped MCP session. No Git commands, vendor integrations, commercial endpoints or actual device links are exercised.
+
+## P13 editor checks
+
+Use the [Linux server](acp-agent.md). `cargo sim phase P13` exercises the actual engine, store, policy and ACP stream. Run one row with `cargo sim case acp-files --seed 37` or substitute another full ID. The editor peer fragments incoming UTF-8, correlates independent callback IDs, caps retained updates and checks that tracked reservations return to baseline.
+
+| Cases | Assertions |
+| --- | --- |
+| acp-standard, acp-replay, acp-concurrent | Standard-only editor, unsupported extensions and setup errors, slow cancelled load, complete reload, listing cursors, independent mode and model switches, late permission |
+| acp-refusal, acp-files, acp-stale, acp-restricted, acp-write-lost | Disk and buffer separation, explicit scope, deny and use-limit rules, symlink, filtering, changed document, missing write acknowledgement |
+| acp-cancel, acp-auth, acp-expiry, acp-lost | Fragmented stream, credential file checks, virtual-time expiry, lost upload response and exclusive local recovery |
+| acp-interactive, acp-terminal-stop, acp-images | Form, plan, program allowlist, terminal cancellation and cleanup, vision and output replay |
+| acp-extensions, acp-control, acp-mcp, acp-stdio | Negotiated controls, volatile tickets, child idempotency, selected HTTP and digest-pinned helper grants |
+
+The separate workspace keeps the SDK's JSON ordering features out of the engine. After caching its locked dependencies run these commands in order. It needs Rust 1.88 or newer.
+
+```sh
+cargo test -p antigem-acp --all-features --locked --offline
+cargo build -p antigem-cli --features acp-agent --locked --offline
+CARGO_TARGET_DIR="$PWD/target/acp-compat" cargo build --manifest-path sim/acp-compat/Cargo.toml --locked --offline
+env -i target/acp-compat/debug/antigem-acp-compat debug
+```
+
+After the debug ACP build, `python3 -B sim/acp_terminal.py` checks the example settings, v1 response to a higher offer, disabled metadata extensions, active lock denial, a dropped HTTP reply, private export, stale and duplicate resolution, and a different editor identity. It expects exactly one loopback upload.

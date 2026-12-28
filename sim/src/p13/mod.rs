@@ -10,7 +10,9 @@ use tokio::{
     net::{TcpListener, TcpStream},
     task::LocalSet,
 };
+mod races;
 mod scenarios;
+mod services;
 const SECRET: &str = "test-credential-483840";
 const SIDE: &str = "private-side-020584";
 struct Editor {
@@ -25,6 +27,8 @@ struct Editor {
     updates: Vec<Value>,
     events: usize,
     fragment: usize,
+    callbacks: std::collections::VecDeque<(&'static str, Value)>,
+    received: Vec<Value>,
 }
 fn base(url: &str) -> Value {
     let mut profile: Value =
@@ -36,23 +40,31 @@ fn base(url: &str) -> Value {
        "services":{"fork":true,"delete":true,"inspector":true,"side":true,"agent_control":true}})
 }
 impl Editor {
-    fn new(root: &Path, config: Value, seed: u64) -> Self {
+    fn host(root: &Path, config: Value) -> Rc<Agent> {
         let options: Config = serde_json::from_value(config).expect("ACP configuration");
         let state = root.join("vault");
         fs::set_permissions(&state, fs::Permissions::from_mode(0o700)).unwrap();
         let db = Database::open(&state, Budget::process()).unwrap();
         let project = root.join("workspace");
-        let agent = Agent::new(
+        Agent::new(
             options,
             project.clone(),
             state.clone(),
             db,
             Rc::new(Files(state)),
         )
-        .unwrap();
+        .unwrap()
+    }
+    fn new(root: &Path, config: Value, seed: u64) -> Self {
+        let project = root.join("workspace");
+        let agent = Self::host(root, config);
         let (input, server) = tokio::io::duplex(8192);
         let (from, send) = tokio::io::split(server);
-        let driver = agent.connection(from, send).unwrap();
+        let driver = agent.clone().connection(from, send).unwrap();
+        assert!(matches!(
+            agent.connection(tokio::io::empty(), tokio::io::sink()),
+            Err(antigem_contract::Error::Busy)
+        ));
         let (rx, tx) = tokio::io::split(input);
         Self {
             rx: BufReader::new(rx).lines(),
@@ -65,6 +77,8 @@ impl Editor {
             permissions: 0,
             updates: vec![],
             events: 0,
+            callbacks: Default::default(),
+            received: vec![],
             fragment: (seed % 67 + 1) as usize,
         }
     }
@@ -88,7 +102,7 @@ impl Editor {
             .await
             .unwrap()
             .expect("editor connection");
-        assert!(!raw.contains(SECRET) && raw.len() < 2 << 20);
+        assert!(!raw.contains(SECRET) && !raw.contains(crate::p09::KEY) && raw.len() < 2 << 20);
         let packet: Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(packet["jsonrpc"], "2.0");
         packet
@@ -128,6 +142,14 @@ impl Editor {
                     self.permission(&msg, allow).await
                 }
                 Some("auth/status_update" | "$/cancel_request" | "_antigem/agents/update") => {}
+                Some(method) if !self.callbacks.is_empty() => {
+                    let (expected, result) = self.callbacks.pop_front().unwrap();
+                    assert_eq!(method, expected);
+                    assert!(msg["id"].is_string());
+                    self.send(json!({"jsonrpc":"2.0","id":msg["id"],"result":result}))
+                        .await;
+                    self.received.push(msg);
+                }
                 _ => panic!("unexpected editor frame"),
             }
         }
@@ -169,6 +191,7 @@ impl Editor {
             .to_owned()
     }
     async fn shutdown(mut self) {
+        assert!(self.callbacks.is_empty());
         self.tx.shutdown().await.unwrap();
         self.driver.join().await.unwrap()
     }

@@ -22,7 +22,7 @@ png = "0.18"
 antigem-store.workspace = true
 antigem-providers.workspace = true
 antigem-native = { workspace = true, features = ["http-client","jobs"] }
-tokio.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 serde.workspace = true
 serde_json.workspace = true
 antigem-contract.workspace = true

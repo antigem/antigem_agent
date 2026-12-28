@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-28 · P13 partial checkpoint · resume here**
+**2026-12-28 · P13 standalone scope accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **13 / 21** for standalone scope |
-| Local phase commits | **13** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
-| Numbered work steps completed | **41 / 66** |
-| Implementation and release steps after P00 | **37 / 62** |
-| Offline checks | P00 design documented. **12 / 20** executable phase checks passed. |
+| Phases accepted | **14 / 21** for standalone scope |
+| Local phase commits | **14** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
+| Numbered work steps completed | **44 / 66** for standalone scope |
+| Implementation and release steps after P00 | **40 / 62** |
+| Offline checks | P00 design documented. **13 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — Continue [P13.1–P13.3](ROADMAP.md#p13) from the existing ACP server. Start with the editor read permission test below. P00–P12 are accepted through `3ce50d6`. The owner requested a local partial commit before leaving. This is a one-time exception to the completed-phase commit rule. All P13 boxes remain open. Finish P13 in a fresh local completion commit before P14. Never amend, squash or push.
+**Next** — P14.1 · Exercise the standalone embedded Rust boundary and its simulated host. Keep app, Kotlin, Go and device work separate.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -40,7 +40,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P10](ROADMAP.md#p10) | Code and Hybrid modes | 3/3 | [Passed](evidence.md#run-010) | Reviewed | Accepted |
 | [P11](ROADMAP.md#p11) | Skills and plugin imports | 3/3 | [Passed](evidence.md#run-011) | Reviewed | Accepted |
 | [P12](ROADMAP.md#p12) | Rust children and coordinator | 3/3 | [Passed](evidence.md#run-012) | Reviewed | Accepted |
-| [P13](ROADMAP.md#p13) | ACP agent for external editors | 0/3 | [Checkpoint](evidence.md#run-013b) | Open | Active |
+| [P13](ROADMAP.md#p13) | ACP agent for external editors | 3/3 | [Passed](evidence.md#run-013) | Reviewed | Accepted |
 | [P14](ROADMAP.md#p14) | Embedded AntiGem backend | 0/3 | Pending | Open | Planned |
 | [P15](ROADMAP.md#p15) | ACP client and agent profiles | 0/3 | Pending | Open | Planned |
 | [P16](ROADMAP.md#p16) | Existing native integrations | 0/3 | Pending | Open | Planned |
@@ -62,6 +62,19 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-28 · P13 standalone accepted
+
+- **Completed** — P13.1, P13.2, P13.3, P13.T, P13.E (0/3 to 3/3). Finished the [Linux ACP server](docs/acp-agent.md) from checkpoint `d6d2e34`, including editor read and write gates, scoped callbacks, cancellation, exclusive recovery, concurrent admission, bounded replay, protocol ledgers and independent SDK regressions.
+- **Evidence** — [RUN-013](evidence.md#run-013). Only synthetic providers and editor fixtures were used. A client terminal acts under its own authority. ACP v1 offers no atomic buffer comparison and replacement. The client must keep volatile requests private. No v2, commercial account, vendor editor, phone runtime or app integration is established.
+- **Recovery** — Stop new admissions. Preserve the original root, settings and private store. Inspect the client and upstream receipt, then use `acp-recover` with the reviewed cursor. Disable the service or extension for subsequent sessions. Omit the agent feature to remove the entry point.
+- **Local commit** — `P13: Complete scoped ACP v1 editor services and recovery`. No push.
+- **Next** — P14.1 · Exercise the standalone embedded Rust boundary and its simulated host. Keep app, Kotlin, Go and device work separate.
+
+### 2026-12-28 · P13 completion work
+
+- Reproduced the unintended refusal, fixed native resolution and checked the editor buffer before replacement. Added use-limit, safety, media, MCP, session, cancellation and lost-response scenarios under `sim/src/p13/`. See [RUN-013c](evidence.md#run-013c).
+- The focused checks leave the phase at 0/3 pending final regression and exit review. Keep sessions with uncertain effects in review. Disable editor services and negotiated extensions independently in settings.
 
 ### 2026-12-28 · P13 owner-requested partial checkpoint
 

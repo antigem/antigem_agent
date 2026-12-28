@@ -261,17 +261,17 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 ### P13 · Serve AntiGem Agent over ACP
 
-**Partial checkpoint, 2026-12-28.** See the [handoff](progress.md#resume-here) and [focused results](evidence.md#run-013b). All acceptance boxes remain open.
+**Standalone Linux scope accepted.** [Agent guide](docs/acp-agent.md) · [Evidence](evidence.md#run-013)
 
 **After P04** for minimal sessions. Implement [ACP agent role](docs/10-protocols.md) independently of consuming other agents.
 
-- [ ] **P13.1** Pin v1 schema and roles. Map session creation, prompts, cancellation, permissions, streaming, errors and replay to the same typed engine. Implement optional capabilities only as backing features become ready.
-- [ ] **P13.2** Add standard model/config controls, commands, media and client services. First demonstrate a generic client works with no private extensions.
-- [ ] **P13.3** Add negotiated inspector, side-question and agent-control extensions where needed. Gate v2 separately. Keep auth and standard fallbacks intact.
+- [x] **P13.1** Pin v1 schema and roles. Map session creation, prompts, cancellation, permissions, streaming, errors and replay to the same typed engine. Implement optional capabilities only as backing features become ready.
+- [x] **P13.2** Add standard model/config controls, commands, media and client services. First demonstrate a generic client works with no private extensions.
+- [x] **P13.3** Add negotiated inspector, side-question and agent-control extensions where needed. Gate v2 separately. Keep auth and standard fallbacks intact.
 
-- [ ] **P13.T · Offline check** — Drive the real Rust ACP agent with a scripted editor over protocol frames. Cover standard-only and extension-aware clients, history replay, rejected permissions, unsupported extensions, cancellation and late updates.
+- [x] **P13.T · Offline check** — Drive the real Rust ACP agent with a scripted editor over protocol frames. Cover standard-only and extension-aware clients, history replay, rejected permissions, unsupported extensions, cancellation and late updates.
 
-- [ ] **P13.E · Exit review** — A15 with minimal and extended clients. Lacking an optional extension cannot block standard use. **Recovery**. Disable the affected capability or extension without changing the CLI.
+- [x] **P13.E · Exit review** — A15 with minimal and extended clients. Lacking an optional extension cannot block standard use. **Recovery**. Disable the affected capability or extension without changing the CLI.
 
 <a id="p14"></a>
 

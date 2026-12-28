@@ -97,14 +97,18 @@ pub struct Agent {
     root: PathBuf,
     private: PathBuf,
     workspace: WorkspaceId,
+    uses: antigem_native::policy::Uses,
     db: Database,
     scope: Scope,
     signature: String,
     login: RefCell<Option<Rc<Authenticated>>>,
+    expiry: RefCell<Option<tokio::task::JoinHandle<()>>>,
     credentials: Rc<dyn Credentials>,
     generation: Cell<u64>,
+    connected: Cell<bool>,
     ready: Cell<bool>,
     caps: RefCell<Capabilities>,
+    slots: std::sync::Arc<tokio::sync::Semaphore>,
     opened: RefCell<BTreeMap<SessionId, Rc<Open>>>,
     active: RefCell<BTreeMap<Id, Activity>>,
     changed: watch::Sender<()>,
@@ -147,15 +151,19 @@ impl Agent {
             )?))
         };
         Ok(Rc::new(Self {
+            slots: std::sync::Arc::new(tokio::sync::Semaphore::new(config.max_sessions.into())),
             config,
             root,
             private,
             workspace,
+            uses: Default::default(),
             scope,
             db,
             credentials,
             signature,
             login: RefCell::new(initial),
+            expiry: Default::default(),
+            connected: Cell::new(false),
             ready: Cell::new(false),
             generation: Cell::new(1),
             caps: Default::default(),
@@ -171,6 +179,11 @@ impl Agent {
         R: tokio::io::AsyncRead + Unpin + 'static,
         W: tokio::io::AsyncWrite + Unpin + 'static,
     {
+        // Authentication, callback IDs and negotiated grants belong to one
+        // stream. A reconnect must construct a fresh host and load explicitly.
+        if self.connected.replace(true) {
+            return Err(Error::Busy);
+        }
         let pool = self.db.budget();
         rpc::start(input, output, self, pool, 30000)
     }
@@ -207,7 +220,7 @@ impl Agent {
         if options.delete {
             agent["sessionCapabilities"]["delete"] = json!({})
         }
-        if options.system_prompt {
+        if options.system_prompt && self.config.default_profile().preset != Preset::Blank {
             agent["sessionCapabilities"]["systemPrompt"] = if options.override_prompt {
                 json!({"mode":{"override":{}}})
             } else {
@@ -281,6 +294,9 @@ impl Agent {
     }
     fn revoke(&self, except: Option<&Id>) {
         self.cancel(None, except);
+        if let Some(timer) = self.expiry.borrow_mut().take() {
+            timer.abort();
+        }
         self.login.borrow_mut().take();
         self.opened.borrow_mut().clear();
     }
@@ -293,7 +309,14 @@ impl Agent {
         Ok(login)
     }
     fn state(&self) -> Value {
-        json!({"state":if !self.config.needs_auth(){"not_required"}else if self.auth().is_ok(){"authenticated"}else{"unauthenticated"},"accounts":[]})
+        let state = if !self.config.needs_auth() {
+            "not_required"
+        } else if self.login.borrow().as_ref().is_some_and(|a| a.valid()) {
+            "authenticated"
+        } else {
+            "unauthenticated"
+        };
+        json!({"state":state,"accounts":[]})
     }
     fn check(&self, auth: &Authenticated) -> Result<()> {
         if !auth.valid()
@@ -349,7 +372,22 @@ impl Agent {
                 let auth = Authenticated::provision(&self.config, &*self.credentials, generation)
                     .map_err(|_| Fault::AUTH)?;
                 self.generation.set(generation);
+                // Revoke idle sessions and their children too. A subsequent
+                // login cannot inherit the previous expiry callback.
+                let at = auth.expires.ok_or(Fault::AUTH)?;
+                let weak = Rc::downgrade(&self);
+                let editor = peer.clone();
                 self.login.replace(Some(Rc::new(auth)));
+                self.expiry
+                    .replace(Some(tokio::task::spawn_local(async move {
+                        tokio::time::sleep_until(at).await;
+                        let Some(agent) = weak.upgrade() else { return };
+                        if agent.generation.get() == generation {
+                            agent.expiry.borrow_mut().take();
+                            agent.revoke(None);
+                            let _ = editor.notify("auth/status_update", agent.state()).await;
+                        }
+                    })));
                 peer.notify("auth/status_update", self.state()).await?;
                 return Ok(json!({}));
             }
@@ -365,46 +403,28 @@ impl Agent {
         }
         let auth = self.auth()?;
         self.check(&auth)?;
-        let expiry = async {
-            if let Some(at) = auth.expires {
-                tokio::time::sleep_until(at).await
-            } else {
-                std::future::pending().await
+        let response = match method {
+            "session/prompt" => self.prompt(&peer, &p, &auth, &stop).await,
+            "session/new"
+            | "session/load"
+            | "session/resume"
+            | "session/list"
+            | "session/options"
+            | "session/set_config_option"
+            | "session/set_mode"
+            | "session/set_title"
+            | "session/fork"
+            | "session/delete"
+            | "session/close" => self.session(&peer, &key, method, &p, &auth, &stop).await,
+            _ if method.starts_with("_antigem/") => {
+                self.extension(&peer, method, &p, &auth, &stop).await
             }
+            _ => Err(Fault::METHOD),
         };
-        let request = async {
-            match method {
-                "session/prompt" => self.prompt(&peer, &p, &auth, &stop).await,
-                "session/new"
-                | "session/load"
-                | "session/resume"
-                | "session/list"
-                | "session/options"
-                | "session/set_config_option"
-                | "session/set_mode"
-                | "session/set_title"
-                | "session/fork"
-                | "session/delete"
-                | "session/close" => self.session(&peer, &key, method, &p, &auth, &stop).await,
-                _ if method.starts_with("_antigem/") => {
-                    self.extension(&peer, method, &p, &auth, &stop).await
-                }
-                _ => Err(Fault::METHOD),
-            }
-        };
-        tokio::pin!(request);
-        tokio::select! {
-            result=&mut request=>result,
-            _=expiry=>{
-                if self.login.borrow().as_ref().is_some_and(|a|a.generation==auth.generation){
-                    self.revoke(None);
-                    let _=peer.notify("auth/status_update",self.state()).await;
-                }
-                stop.cancel();
-                let _=request.await;
-                Err(Fault::AUTH)
-            }
+        if !auth.valid() {
+            return Err(Fault::AUTH);
         }
+        response
     }
 }
 impl Handler for Agent {

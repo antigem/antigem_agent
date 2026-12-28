@@ -174,3 +174,103 @@ fn blocked_writer_closes_and_releases() {
         assert_eq!(pool.stats().current, 0)
     })
 }
+
+#[test]
+fn cancellation_survives_ordinary_pool_exhaustion() {
+    use antigem_engine::budget::{Kind, MIB};
+    run(async {
+        let (editor, server) = tokio::io::duplex(4096);
+        let (rx, mut tx) = tokio::io::split(editor);
+        let (from, send) = tokio::io::split(server);
+        let mut lines = BufReader::new(rx).lines();
+        let pool = Budget::new(Resources::default()).unwrap();
+        let guard = Rc::new(Echo::default());
+        let handle = start(from, send, guard.clone(), pool.clone(), 1000).unwrap();
+        tx.write_all(wire(json!(1), "hang").as_bytes())
+            .await
+            .unwrap();
+        while guard.calls.get() == 0 {
+            tokio::task::yield_now().await
+        }
+        let fill = pool
+            .reserve(Kind::Cache, None, 60 * MIB - pool.stats().current)
+            .unwrap();
+        tx.write_all(wire(json!(2), "echo").as_bytes())
+            .await
+            .unwrap();
+        let refused: Value =
+            serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+        assert_eq!(refused["error"]["code"], -32003);
+        tx.write_all(
+            b"{\"jsonrpc\":\"2.0\",\"method\":\"$/cancel_request\",\"params\":{\"requestId\":1}}\n",
+        )
+        .await
+        .unwrap();
+        let stopped: Value =
+            serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+        assert_eq!(stopped["error"]["code"], -32800);
+        assert_eq!(guard.calls.get(), 1);
+        drop(fill);
+        tx.shutdown().await.unwrap();
+        handle.join().await.unwrap();
+        assert_eq!(pool.stats().current, 0)
+    })
+}
+
+// A pipe can deliver the entire line to the editor before flush returns.
+#[test]
+fn reply_visible_before_flush_completes() {
+    use std::{
+        pin::Pin,
+        task::{Context, Poll},
+    };
+    use tokio::io::{AsyncWrite, DuplexStream};
+    struct Held(DuplexStream, Pin<Box<tokio::sync::oneshot::Receiver<()>>>);
+    impl AsyncWrite for Held {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &[u8],
+        ) -> Poll<std::io::Result<usize>> {
+            Pin::new(&mut self.0).poll_write(cx, buf)
+        }
+        fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+            if !self.1.is_terminated() && self.1.as_mut().poll(cx).is_pending() {
+                return Poll::Pending;
+            }
+            Poll::Ready(Ok(()))
+        }
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+    run(async {
+        let (mut tx, input) = tokio::io::duplex(4096);
+        let (rx, output) = tokio::io::duplex(4096);
+        let mut lines = BufReader::new(rx).lines();
+        let (release, wait) = tokio::sync::oneshot::channel();
+        let guard = Rc::new(Echo::default());
+        let pool = Budget::new(Resources::default()).unwrap();
+        let driver = start(
+            input,
+            Held(output, Box::pin(wait)),
+            guard.clone(),
+            pool,
+            2000,
+        )
+        .unwrap();
+        tx.write_all(wire(json!(1), "echo").as_bytes())
+            .await
+            .unwrap();
+        assert!(lines.next_line().await.unwrap().unwrap().contains("result"));
+        tx.write_all(wire(json!(1), "echo").as_bytes())
+            .await
+            .unwrap();
+        tokio::task::yield_now().await;
+        release.send(()).unwrap();
+        assert!(lines.next_line().await.unwrap().unwrap().contains("result"));
+        tx.shutdown().await.unwrap();
+        driver.join().await.unwrap();
+        assert_eq!(guard.calls.get(), 2)
+    })
+}

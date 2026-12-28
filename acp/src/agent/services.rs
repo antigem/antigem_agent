@@ -418,6 +418,21 @@ impl Turn<'_> {
         let (value, writes) = match p.work {
             Work::Read(path) => {
                 let body = self.read_editor(&path).await?;
+                // Never keep a raw copy for future diffs when either policy
+                // would withhold or transform the editor document.
+                let native = Call {
+                    name: "read_file".into(),
+                    ..call.clone()
+                };
+                for source in [&native, &call] {
+                    if self
+                        .ws
+                        .filter_service("editor:native", source, &body, true)?
+                        != body
+                    {
+                        return Err(Error::Denied);
+                    }
+                }
                 let revision = stamp(&body)?;
                 if self.services.docs.len() >= 16 && !self.services.docs.contains_key(&path) {
                     return Err(Error::Budget);

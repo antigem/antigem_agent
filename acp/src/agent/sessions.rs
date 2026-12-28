@@ -20,6 +20,7 @@ pub(super) struct Open {
     #[cfg(feature = "mcp")]
     pub servers: BTreeSet<RequestId>,
     _lease: Lease,
+    _slot: tokio::sync::OwnedSemaphorePermit,
 }
 impl Open {
     pub fn store(&self) -> &SqlStore {
@@ -148,7 +149,7 @@ impl Options {
                 return Err(Fault::PARAMS);
             }
             let replace = match prompt.get("mode").map(Value::as_str) {
-                None | Some(Some("append")) => false,
+                Some(Some("append")) => false,
                 Some(Some("override")) if cfg.services.override_prompt => true,
                 _ => return Err(Fault::PARAMS),
             };
@@ -215,6 +216,21 @@ impl Agent {
             return Err(Fault::CONFLICT);
         }
         Ok((revision, settings))
+    }
+    /// Exclusive local operator recovery. Never exposed to an RPC client.
+    pub fn recover(&self, id: &SessionId) -> Result<Editor> {
+        if self.connected.get() || Workspace::identity(&self.root)? != self.workspace {
+            return Err(Error::Denied);
+        }
+        let (revision, _) = self.stored(id).map_err(Fault::engine)?;
+        self.scope.open(
+            id,
+            revision,
+            Clock {
+                unix_ms: wall(),
+                monotonic_ms: 0,
+            },
+        )
     }
     fn list(&self, p: &Value) -> Answer {
         if let Some(path) = p.get("cwd").filter(|v| !v.is_null()) {
@@ -346,9 +362,12 @@ impl Agent {
         if method == "session/fork" && !self.config.services.fork {
             return Err(Fault::METHOD);
         }
-        if self.opened.borrow().len() >= self.config.max_sessions as usize {
-            return Err(Fault::BUSY);
-        }
+        // A slow load already owns a session before its replay completes.
+        let slot = self
+            .slots
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| Fault::BUSY)?;
         if p.get("cursorId").is_some() {
             return Err(Fault::PARAMS);
         }
@@ -421,10 +440,11 @@ impl Agent {
             editor,
             options: RefCell::new(options),
             revision: Cell::new(revision),
-            uses: Default::default(),
+            uses: self.uses.clone(),
             #[cfg(feature = "mcp")]
             servers: _servers,
             _lease: lease,
+            _slot: slot,
         });
         if method == "session/load" {
             let last = active.store().summary()?.cursor;

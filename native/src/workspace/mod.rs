@@ -916,7 +916,15 @@ impl Workspace {
         let mut principal = self.principal();
         principal.origin = review.origin.clone();
         let proposal = self.gate.review(&principal, call, now.unix_ms)?;
-        if proposal.decision() != Decision::Ask || proposal.call() != call {
+        // The editor callback still requires its own approval. A normal
+        // project read may already be allowed by the inner native policy.
+        let outer = review.proposal.call();
+        let editor_read = review.origin == "editor:native"
+            && outer.name == "client_read_file"
+            && call.name == "read_file"
+            && call.arguments == outer.arguments
+            && proposal.decision() == Decision::Allow;
+        if (!editor_read && proposal.decision() != Decision::Ask) || proposal.call() != call {
             return Err(Error::Denied);
         }
         review.resolved = Some(proposal);

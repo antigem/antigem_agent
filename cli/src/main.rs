@@ -141,6 +141,7 @@ fn run() -> Result<()> {
   antigem policy preset|capabilities|digest|check ...    Linux jobs build
   antigem resume PRIVATE ID PROFILE ROOT [POLICY] [--images MEDIA_PROFILE] [--side PROFILE] [--mcp FILE] [--workflows FILE] [--packages SCOPE] [--agents FILE]
   antigem media new|import|mask|thumbnail|preview|save|release|plan|run|receipt|poll PRIVATE ...
+  antigem acp-recover PRIVATE ROOT SETTINGS ID inspect|export|resolve CURSOR DECISION
   antigem --acp PRIVATE ROOT SETTINGS    Linux ACP agent feature, stdio
   antigem agents PRIVATE ROOT FILE [TREE]    Linux delegation console
   antigem automatic PRIVATE status|block|unblock
@@ -153,6 +154,8 @@ fn run() -> Result<()> {
         ),
         #[cfg(all(feature="acp-agent",target_os="linux"))]
         Some("--acp")=>acp::serve(&args[1..])?,
+        #[cfg(all(feature="acp-agent",target_os="linux"))]
+        Some("acp-recover")=>acp::recover(&args[1..])?,
         Some("profile"|"profile-copy"|"profile-restore"|"profile-export"|"set"|"preview"|"decode"|"edit"|"compare"|"capabilities"|"recovery")=>profile::command(&args)?,
         #[cfg(feature="network")]
         Some("chat") if (2..=3).contains(&args.len())=>live::chat(&args[1],args.get(2).map(String::as_str),side.as_deref())?,

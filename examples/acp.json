@@ -1,0 +1,18 @@
+{
+  "id": "local-editor",
+  "default_model": "local",
+  "models": {
+    "local": {
+      "name": "Local coding profile",
+      "profile": {
+        "id": "editor", "revision": 1, "preset": "coding",
+        "endpoint": "http://127.0.0.1:8080/v1/chat/completions",
+        "provider": "custom", "account": "local", "model": "example",
+        "credential": null, "stream": false, "base": null, "sources": [],
+        "context_tokens": 32768, "output_reserve": 4096,
+        "max_response_bytes": 4194304, "recovery": {"max_retries": 0}
+      }
+    }
+  },
+  "services": {"client_read": false, "client_write": false, "inspector": false}
+}

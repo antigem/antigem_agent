@@ -205,8 +205,22 @@ impl Config {
             }) {
                 return Err(Error::InvalidMessage);
             }
+            let mut models = BTreeSet::new();
             for model in &images.profile.models {
+                if !models.insert(&model.id) {
+                    return Err(Error::RequestConflict);
+                }
                 for op in &model.actions {
+                    use antigem_media::request::Format;
+                    let supported = match images.profile.format {
+                        Format::Images => *op != Action::Vision,
+                        Format::ChatVision => *op == Action::Vision,
+                        Format::Async | Format::Hosted => *op == Action::Generate,
+                        Format::Gemini => true,
+                    };
+                    if !supported {
+                        return Err(Error::Unsupported);
+                    }
                     images
                         .profile
                         .transport(&model.id, op.operation())?
@@ -249,7 +263,11 @@ impl Config {
             return true;
         }
         #[cfg(feature = "mcp")]
-        if self.servers.iter().any(|s| s.endpoint.requires_secret()) {
+        if self
+            .servers
+            .iter()
+            .any(|s| s.connect != antigem_mcp::Connect::Disabled && s.endpoint.requires_secret())
+        {
             return true;
         }
         #[cfg(feature = "delegation")]

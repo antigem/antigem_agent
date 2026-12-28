@@ -21,7 +21,7 @@ use tokio::{
     net::TcpListener,
     time::timeout,
 };
-const KEY: &str = "synthetic-mcp-fixture";
+pub(super) const KEY: &str = "synthetic-mcp-fixture";
 fn id(s: &str) -> RequestId {
     RequestId::new(s).unwrap()
 }

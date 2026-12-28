@@ -253,6 +253,7 @@ struct Frame {
     _charge: Lease,
 }
 struct Output {
+    complete: Option<Id>,
     frame: Frame,
     ack: oneshot::Sender<Answer<()>>,
 }
@@ -283,18 +284,35 @@ impl Peer {
     pub fn pending_count(&self) -> usize {
         self.0.pending.borrow().len()
     }
-    async fn write(&self, msg: Value) -> Answer<()> {
+    async fn write(&self, msg: Value, complete: Option<Id>) -> Answer<()> {
         if self.0.disconnected.cancelled() {
             return Err(Fault::CLOSED);
         }
         let mut bytes = bounded_json(&msg, LINE_LIMIT)?;
         bytes.push(b'\n');
+        let kind = if bytes.len() <= 1024
+            && (msg.get("error").is_some()
+                || msg["result"]["stopReason"] == "cancelled"
+                || matches!(
+                    msg["method"].as_str(),
+                    Some(
+                        "$/cancel_request"
+                            | "session/cancel"
+                            | "terminal/kill"
+                            | "terminal/release"
+                    )
+                )) {
+            Kind::Control
+        } else {
+            Kind::Stream
+        };
         let lease = self
             .0
             .pool
-            .reserve(Kind::Stream, None, bytes.capacity() as u64 + 1024)?;
+            .reserve(kind, None, bytes.capacity() as u64 + 1024)?;
         let (ack, wait) = oneshot::channel();
         let out = Output {
+            complete,
             frame: Frame {
                 bytes,
                 _charge: lease,
@@ -313,15 +331,21 @@ impl Peer {
             })?
     }
     pub async fn notify(&self, method: &str, params: Value) -> Answer<()> {
-        self.write(json!({"jsonrpc":"2.0","method":method,"params":params}))
-            .await
+        self.write(
+            json!({"jsonrpc":"2.0","method":method,"params":params}),
+            None,
+        )
+        .await
     }
     pub async fn reply(&self, id: Option<Id>, result: Answer) -> Answer<()> {
+        self.response(id, result, None).await
+    }
+    async fn response(&self, id: Option<Id>, result: Answer, complete: Option<Id>) -> Answer<()> {
         let packet = match result {
             Ok(value) => json!({"jsonrpc":"2.0","id":id,"result":value}),
             Err(fault) => json!({"jsonrpc":"2.0","id":id,"error":fault}),
         };
-        self.write(packet).await
+        self.write(packet, complete).await
     }
     pub async fn ask(&self, method: &str, params: Value, stop: &Stop, deadline_ms: u64) -> Answer {
         stop.check()?;
@@ -334,8 +358,11 @@ impl Peer {
         let (send, wait) = oneshot::channel();
         self.0.pending.borrow_mut().insert(id.clone(), send);
         let _guard = Pending(self.clone(), id.clone());
-        self.write(json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))
-            .await?;
+        self.write(
+            json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}),
+            None,
+        )
+        .await?;
         let error = tokio::select! {
             biased;
             _=stop.stopped()=>Fault::CANCELLED,
@@ -400,11 +427,15 @@ impl<R: AsyncRead + Unpin> Reader<R> {
                 if new_len > self.line.capacity() {
                     let cap = new_len.next_power_of_two().clamp(1024, LINE_LIMIT);
                     let old = self.line.capacity();
-                    self.chunks.push(self.pool.reserve(
-                        Kind::Stream,
-                        None,
-                        ((cap - old) * 3) as u64,
-                    )?);
+                    // The per-connection 64 KiB lease covers the first KiB
+                    // while parsing a control frame under ordinary pressure.
+                    if cap > 1024 {
+                        self.chunks.push(self.pool.reserve(
+                            Kind::Stream,
+                            None,
+                            ((cap - old) * 3) as u64,
+                        )?);
+                    }
                     self.line
                         .try_reserve_exact(cap - self.line.len())
                         .map_err(|_| Error::Budget)?;
@@ -427,10 +458,13 @@ impl<R: AsyncRead + Unpin> Reader<R> {
                     .filter(|v| matches!(v, b'{' | b'[' | b',' | b':'))
                     .take(16384)
                     .count();
-                leases.push(
-                    self.pool
-                        .reserve(Kind::Stream, None, 1024 + nodes as u64 * 128)?,
-                );
+                if !leases.is_empty() || nodes > 64 {
+                    leases.push(self.pool.reserve(
+                        Kind::Stream,
+                        None,
+                        4096 + nodes as u64 * 128,
+                    )?);
+                }
                 return Ok(Some(parse(line).map(|msg| (msg, leases))));
             }
         }
@@ -492,8 +526,19 @@ where
         let _lease = lease;
         let closed = conn.disconnected();
         let signal = closed.clone();
+        let owner = handler.clone();
+        let connection = Rc::downgrade(&conn.0);
         let send = tokio::task::spawn_local(async move {
             while let Some(output) = rx.recv().await {
+                // The editor may observe a complete line before flush returns.
+                // Retire only the admitted call, in writer order, before any
+                // reply bytes become visible. Duplicate-ID errors carry no key.
+                if let Some(id) = output.complete {
+                    if let Some(core) = connection.upgrade() {
+                        core.incoming.borrow_mut().remove(&id);
+                    }
+                    owner.completed(&id);
+                }
                 let result = timeout(Duration::from_millis(write_ms), async {
                     writer.write_all(&output.frame.bytes).await?;
                     writer.flush().await
@@ -529,7 +574,7 @@ where
                     value=input.next()=>value?,
                 };
                 let Some(frame) = packet else { break };
-                let (message, leases) = match frame {
+                let (message, mut leases) = match frame {
                     Ok(m) => m,
                     Err(f) => {
                         conn.reply(None, Err(f)).await.map_err(Fault::engine)?;
@@ -575,13 +620,25 @@ where
                             conn.reply(Some(id), Err(e)).await.map_err(Fault::engine)?;
                             continue;
                         }
+                        // A retained request must have its own lease. Notifications
+                        // such as cancellation are handled inline above.
+                        if leases.is_empty() {
+                            match conn.0.pool.reserve(Kind::Stream, None, 12288) {
+                                Ok(lease) => leases.push(lease),
+                                Err(_) => {
+                                    conn.reply(Some(id), Err(Fault::BUDGET))
+                                        .await
+                                        .map_err(Fault::engine)?;
+                                    continue;
+                                }
+                            }
+                        }
                         let stop = Stop::default();
                         conn.0
                             .incoming
                             .borrow_mut()
                             .insert(id.clone(), stop.clone());
                         let calls = conn.clone();
-                        let owner = handler.clone();
                         let task =
                             handler
                                 .clone()
@@ -589,10 +646,10 @@ where
                         jobs.spawn_local(async move {
                             let _lease = leases;
                             let outcome = task.await;
-                            let result = calls.reply(Some(id.clone()), outcome).await;
-                            calls.0.incoming.borrow_mut().remove(&id);
-                            owner.completed(&id);
-                            result.map_err(Fault::engine)
+                            calls
+                                .response(Some(id.clone()), outcome, Some(id))
+                                .await
+                                .map_err(Fault::engine)
                         });
                     }
                 }
