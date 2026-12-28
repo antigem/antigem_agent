@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-28 · P17 standalone scope accepted**
+**2026-12-28 · P18 standalone scope accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **18 / 21** for standalone scope |
-| Local phase commits | **18** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
-| Numbered work steps completed | **56 / 66** for standalone scope |
-| Implementation and release steps after P00 | **52 / 62** |
-| Offline checks | P00 design documented. **17 / 20** executable phase checks passed. |
+| Phases accepted | **19 / 21** for standalone scope |
+| Local phase commits | **19** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
+| Numbered work steps completed | **59 / 66** for standalone scope |
+| Implementation and release steps after P00 | **55 / 62** |
+| Offline checks | P00 design documented. **18 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P18.1 · Add stable portable threads, binding history, delivery positions and reviewed handoff policies.
+**Next** — P19.1 · Define explicit host capabilities and ownership before exercising standalone linked-host contracts.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -45,7 +45,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P15](ROADMAP.md#p15) | ACP client and agent profiles | 3/3 | [Passed](evidence.md#run-015) | Reviewed | Accepted |
 | [P16](ROADMAP.md#p16) | Existing native integrations | 3/3 | [Passed](evidence.md#run-016) | Reviewed | Accepted |
 | [P17](ROADMAP.md#p17) | Agent MCP server | 3/3 | [Passed](evidence.md#run-017) | Reviewed | Accepted |
-| [P18](ROADMAP.md#p18) | Same-chat switching | 0/3 | Pending | Open | Planned |
+| [P18](ROADMAP.md#p18) | Same-chat switching | 3/3 | [Passed](evidence.md#run-018) | Reviewed | Accepted |
 | [P19](ROADMAP.md#p19) | Additional runtimes and linked hosts | 0/3 | Pending | Open | Planned |
 | [P20](ROADMAP.md#p20) | Release review per target | 0/4 | Pending | Open | Planned |
 
@@ -62,6 +62,19 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-28 · P18 standalone accepted
+
+- **Completed** — P18.1, P18.2, P18.3, P18.T, P18.E (0/3 to 3/3). Added the [portable Rust service and CLI](docs/portable.md), a stable thread and delivery ledger, per-turn native identities, editable consent, five disclosure modes, session return, interruption recovery and the outbound ACP prompt adapter.
+- **Evidence** — [RUN-018](evidence.md#run-018). Native accounts were scripted. ACP v1 does not attest to a portable history cursor. The trusted host supplies independent evidence, including costs, external effects and terminal observations. Real vendor sessions, the app picker and linked devices remain unconfirmed.
+- **Recovery** — Freeze the visible thread. Preserve both original histories and their queues. Decline any undelivered proposal, resolve issued work against the original peer and create a separately reviewed destination after native loss.
+- **Local commit** — `P18: Preserve native sessions and gate same-thread transfers on reviewed receipts`. No push.
+- **Next** — P19.1 · Define explicit host capabilities and ownership before exercising standalone linked-host contracts.
+
+### 2026-12-28 · P18 development
+
+- Implemented schema v11, the Rust service, the operator CLI and the ACP handoff path. Six focused scenarios and the receipt rollback test passed. See [RUN-018a](evidence.md#run-018a).
+- The full regression and stress review is still pending at this checkpoint. Keep uncertain attempts with the original peer and do not repeat dispatch.
 
 ### 2026-12-28 · P17 standalone accepted
 

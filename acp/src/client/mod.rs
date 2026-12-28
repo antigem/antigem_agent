@@ -465,6 +465,51 @@ impl Client {
         self.clear();
         Ok(())
     }
+    /// Bind an independent operator-owned mirror to this exact ACP process
+    /// profile and current session. ACP v1 has no native generation counter.
+    pub fn portable_target(&self, local: Binding) -> Result<antigem_store::portable::Native> {
+        use antigem_store::portable::{Native, Runtime};
+        self.verified()?;
+        let p = &self.launch.profile;
+        let current = self.current.as_ref().ok_or(Error::Unavailable)?;
+        if self.uncertain
+            || local.profile != p.id
+            || local.host != p.host
+            || local.account != p.account
+            || local.workspace != self.launch.workspace
+            || local.provider != p.provider
+        {
+            return Err(Error::WrongBinding);
+        }
+        let model = match self.model_option() {
+            Ok(spec) => spec.current.as_str().ok_or(Error::Unsupported)?.to_owned(),
+            Err(Error::Unsupported) if p.model.is_none() => "agent-default".into(),
+            Err(e) => return Err(e),
+        };
+        Ok(Native {
+            local,
+            runtime: Runtime::Acp,
+            instance: RequestId::new(self.fingerprint())?,
+            native_id: SessionId::new(current.native())?,
+            generation: 1,
+            model,
+        })
+    }
+    /// Consume the one-use delivery. A transport error is not proof of
+    /// non-delivery. The host must settle the matching portable observation.
+    pub async fn handoff(
+        &mut self,
+        delivery: antigem_store::portable::Delivery,
+        stop: &Stop,
+    ) -> Result<Answer> {
+        let m = delivery.manifest();
+        if self.portable_target(m.target.local.clone())? != m.target
+            || self.launch.profile.revision != m.profile_revision
+        {
+            return Err(Error::WrongBinding);
+        }
+        self.prompt(delivery.text(), stop).await
+    }
     pub async fn prompt(&mut self, text: &str, stop: &Stop) -> Result<Answer> {
         if text.trim().is_empty() || text.len() > 65536 {
             return Err(Error::InvalidMessage);

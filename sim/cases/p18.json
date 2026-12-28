@@ -1,0 +1,8 @@
+[
+ {"id":"handoff-round-trip","phase":"P18","revision":1,"tags":["quick","A11","A12","A17","A21","B08"],"requires":["child-budget-race","btw-isolation","native-sessions"],"expect":{"rejected":3,"extraSourceCalls":0,"replayedRequests":0,"originalQueueOwners":3}},
+ {"id":"handoff-modes","phase":"P18","revision":1,"tags":["A12","A17"],"requires":["handoff-round-trip"],"expect":{"modes":5,"gapTurns":[2,4]}},
+ {"id":"handoff-policy","phase":"P18","revision":1,"tags":["A12","A17","A05","B08"],"requires":["handoff-round-trip","child-collision"],"expect":{"modelChanges":1,"unauthorizedSends":0}},
+ {"id":"handoff-privacy","phase":"P18","revision":1,"tags":["A12","A21","A17"],"requires":["memory-lifecycle","handoff-round-trip"],"expect":{"protected":5,"payloadsAfterPurge":0}},
+ {"id":"handoff-acp","phase":"P18","revision":1,"tags":["A12","A15","A17"],"requires":["picker-adapter","handoff-round-trip"],"expect":{"acpPrompts":1,"returned":true}},
+ {"id":"handoff-long","phase":"P18","revision":1,"tags":["A12","A23","B03","B11","cold-budget"],"requires":["context-selection","handoff-modes"],"expect":{"turns":100000,"selectedMax":128}}
+]

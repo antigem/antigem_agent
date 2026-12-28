@@ -43,7 +43,7 @@ The [first coding turn](examples/first-turn.md) describes the target for the fir
 | Built-ins, images, workflows and Rhai | [Image CLI](docs/media.md) · [Workflows](docs/workflows.md) · [05 · Tool runtime](docs/05-tools.md) |
 | Block dangerous commands, redact secrets, configure hooks | [Linux policy guide](docs/policy-guide.md) · [06 · Permissions, hooks and privacy](docs/06-safety.md) |
 | Model-written memory, context compaction and ephemeral side questions | [Context CLI](docs/context-cli.md) · [07 · Memory and /btw](docs/07-memory.md) |
-| Choose every child model, delegate, switch and return | [Child CLI](docs/delegation.md) · [Native contracts](docs/native-adapters.md) · [08 · Orchestration](docs/08-agents.md) |
+| Choose every child model, delegate, switch and return | [Portable conversations](docs/portable.md) · [Child CLI](docs/delegation.md) · [Native contracts](docs/native-adapters.md) · [08 · Orchestration](docs/08-agents.md) |
 | Paste a GitHub URL or install command, select plugin components | [Package CLI](docs/packages.md) · [09 · Skills and plugins](docs/09-extensions.md) |
 | Expose ACP, consume ACP and delegate via MCP | [Linux ACP agent](docs/acp-agent.md) · [ACP picker](docs/acp-client.md) · [Agent MCP](docs/agent-mcp.md) · [10 · Interoperability](docs/10-protocols.md) |
 | Connect to the Kotlin app, native agents and existing Go bridge | [Embedded Rust host](docs/embedded.md) · [11 · AntiGem integration](docs/11-integration.md) |

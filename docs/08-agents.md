@@ -63,6 +63,8 @@ External providers may start their own subagents. Represent these as reported ac
 
 ## T3-style switching
 
+See the [standalone implementation and review commands](portable.md).
+
 Use a stable **thread ID** with a sequence of attributed turns, alongside one or more **native bindings**. Each binding stores runtime, host, profile, account, project, provider instance, native session and generation, last confirmed delivery cursor, context boundary, omitted ranges and continuation validity. Bind every turn and queued item to the selected destination. A later picker change cannot redirect work already accepted.
 
 | Evidence | Transition |

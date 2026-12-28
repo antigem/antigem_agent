@@ -29,6 +29,8 @@ mod p15;
 mod p16;
 #[cfg(target_os = "linux")]
 mod p17;
+#[cfg(target_os = "linux")]
+mod p18;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fs, path::PathBuf, time::Instant};
@@ -135,6 +137,10 @@ fn catalog() -> Check<Vec<Case>> {
         serde_json::from_str::<Vec<Case>>(include_str!("../cases/p17.json"))
             .map_err(|e| e.to_string())?,
     );
+    cases.extend(
+        serde_json::from_str::<Vec<Case>>(include_str!("../cases/p18.json"))
+            .map_err(|e| e.to_string())?,
+    );
     let mut seen = BTreeSet::new();
     for c in &cases {
         if c.id.is_empty()
@@ -187,6 +193,8 @@ fn run_case(case: &Case, seed: u64, obs: &mut Observed, root: &std::path::Path) 
         "P16" => p16::run(case, seed, root, obs),
         #[cfg(target_os = "linux")]
         "P17" => p17::run(case, seed, root, obs),
+        #[cfg(target_os = "linux")]
+        "P18" => p18::run(case, seed, root, obs),
         _ => Err("no case mapping".into()),
     }
 }

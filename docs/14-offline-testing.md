@@ -304,3 +304,22 @@ python3 -B sim/agent_mcp_terminal.py
 ```
 
 The integration test uses the existing Rust MCP client's discovery, catalog, review and invocation code with both protocol versions over a byte relay. The terminal check uses separate owner and connector processes, an independent JSON-RPC caller and one synthetic model request on numeric loopback. It also verifies role isolation, transport revocation, retained direct access and a new owner process reading the original receipt without another request.
+
+## P18 portable conversations
+
+Run `cargo sim case handoff-round-trip --seed 37` or `cargo sim phase P18`. The [operator guide](portable.md) describes the trusted inputs. Seed rotation changes the order of the three quota scenarios. A scripted billing observation never changes the actual context allowance.
+
+| Case | Check |
+| --- | --- |
+| handoff-round-trip | Codex confirmed through 18, rejected send, reviewed Claude Code handoff, protected omissions and original queue. Return only 19–22, decline after native loss or reopen with the receipt missing. |
+| handoff-modes | Edited selection, summary-only compression, holes below each destination's cursor, Smart, full, fresh boundary and retired ID. |
+| handoff-policy | Model update and reuse, stale writer, foreign account, effect uncertainty, changed tools, queue and token limits. |
+| handoff-privacy | Protected and mixed turns, forbidden edits, canaries, history revocation after preview, partial response, changed receipt and purge. |
+| handoff-acp | Launch the P15 controlled ACP process and send a reviewed v1 text block through the real client. Verify return through the separate native peer. |
+| handoff-long | Synthetic 100,000-turn SQLite fixture. Page a window, refuse full overflow, choose the recent tail and select two endpoints with a precise omission range. |
+
+The store test interrupts settlement after local messages and delivery index rows have been added. It checks atomic rollback and successful confirmation once. After building the debug CLI, `python3 -B sim/thread_terminal.py` checks the operator commands across processes, including retention, decline protection and replay refusal.
+
+Use `python3 -B sim/thread_stress.py` with the debug binary for an additional race check. Three seeded schedules each propose 64 changes across four synthetic sessions. Two independent CLI processes compete to emit each approved envelope. A Python model checks the disclosed set, original ownership, fresh boundary and last confirmed position without consulting the Rust selector.
+
+For bounded transfer profiling run `python3 -B sim/thread_scale.py`. It creates a private synthetic store, prepares 1K, 100K and 1M turns and records three Smart previews per size with the same allowance. It reports CLI wall time and child wait4 peak RSS. Results include startup and may reflect the launcher. This diagnostic is separate from B11's settled memory comparison.

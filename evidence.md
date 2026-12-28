@@ -6,6 +6,38 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-018"></a>
+
+### RUN-018 · 2026-12-28 · P18 portable conversations
+
+**Passed offline** on the isolated Linux VM described in RUN-013, from `1e70f3e` plus the P18 worktree. See the [operator guide](docs/portable.md), [case inventory](docs/14-offline-testing.md#p18-portable-conversations) and [development record](#run-018a), including the corrected SQLite writer contention and an initial timing failure.
+
+- A12, A17, A21 and B08. Three scripted quota interruptions after turn 18 preserved the new request and original account queue without a summary call. A resumed peer received only approved turns 19–22. Session loss and a declined replacement preserved the last confirmed binding. Missing receipt, wrong proof, conflicting submission, cancelled proposal, duplicate acknowledgement and rollback after message insertion produced no duplicate delivery. Selected and summary-only transfers preserved unfilled gaps. The optional ACP client sent an exact approved block to the independently running fixture.
+- Verified model change, actor, profile, account, authority, tools, memory and generation checks. A reviewed edit changed only the transmitted excerpt. Private, partial, attachment, continuation and raw tool records were excluded. Cutoff and purge invalidated cached disclosure. The ninth dispatch expired the oldest payload. Original histories survived unlink.
+- `sim/thread_stress.py` checked 180 independent two-process dispatch races per host with seeds 1, 37 and 7919. Each approval had one winner. The four-destination model matched every disclosed turn and cursor, with 144 deliveries, 36 confirmed rejections and 12 declines per host.
+- `sim/thread_scale.py` exercised the debug CLI with 1K / 100K / 1M synthetic turns, three Smart previews per size. The same payload allowance retained 35 messages at every size. On Linux with both ACP roles and Agent MCP the median times were 111,969 / 526,904 / 3,370,704 µs and maximum wait4 RSS 19,584 / 21,376 / 22,244 KiB. On macOS with no optional features, 69,749 / 642,048 / 6,347,204 µs and 5,772 / 8,188 / 8,192 KiB. These include startup and may include launcher memory. Concurrent compilation was active. They establish no relative platform speed or settled footprint.
+- Rust 1.96.0, locked offline, both workspace profiles passed 112 tests each on the final change. All-target checks, format checks, warnings-denied documentation, doc tests, seven ACP tests, the independent SDK, twelve lean coordinator tests, the new operator terminal and all P13, P15 and P17 terminal regressions passed. Strict Rust 1.97.0 Clippy passed both workspace selections, 18 CLI feature combinations and the SDK.
+- Final phase 36/36, cumulative 127/127 and release 131/131 at seed 37. Verified the full registered inventory, cleanup and zero external attempts. Fifteen additional optimized processes passed the quota round trip, policy and ACP cases at seeds 0–4. The 100K handoff case retained 2,097,152 charged preview bytes, with a tracked process peak of 7,515,050 bytes.
+- B11 peak RSS was 20,640 KiB with a tracked peak of 15,022,529 bytes. Median settled footprints were 17,612 / 20,208 / 20,180 KiB at 1K / 100K / 1M messages. Growth from 1K to 1M was 2,568 KiB. No positive growth from cycle ten to 100. All fifteen processes released leases.
+
+**Limits** — Native accounts were scripted. ACP v1 does not attest to a portable history cursor. The trusted host supplies independent evidence, including costs, external effects and terminal observations. Real vendor sessions, the app picker and linked devices remain unconfirmed.
+
+**Recovery** — Freeze the visible thread. Preserve both original histories and their queues. Decline any undelivered proposal, resolve issued work against the original peer and create a separately reviewed destination after native loss.
+
+<a id="run-018a"></a>
+
+### RUN-018a · 2026-12-28 · P18 development
+
+On the isolated Linux VM, the six focused debug simulations passed. The 100,000-turn case used two endpoints and a contiguous exclusion of 2–99,999. It also exercised a bounded recent selection. Three rotated quota paths preserved the old queue. The ACP fixture checked the actual text block in a separate process. The upgrade from synthetic schema v10 retained history and a queued send. A forced failure after writing both target messages and the sparse receipt index rolled everything back. The same confirmed result then committed once.
+
+Review identified two identity hazards. Receipt IDs can overlap across native peers, so the key includes the originating session. A deleted thread ID now leaves a digest to fence stale handles. Tests also cover eligibility after an edit, duplicate approval, mismatched replies and lost peer state.
+
+On macOS x86_64 with Rust 1.96.0, all 17 store tests, the lean CLI build, the [operator guide](docs/portable.md) JSON example and separate-process command checks passed. The independent Python model checked four synthetic identities over seeds 1, 37 and 7919. Each had 60 two-process races with one winner each, 48 confirmed deliveries, 12 quota rejections and four declined proposals. The model and the CLI agreed on all selected turns and final cursors. No real peer or account was involved.
+
+An additional 100K-turn macOS probe attempted to reserve an independent SQLite writer during preview. All three attempts were blocked with the original immediate transaction. Switching long scans to deferred snapshots allowed all three reservations. Freezing the thread from a separate process during dispatch caused three Busy results with no emitted body. All 180 two-process dispatch races passed again after this change.
+
+The first Linux all-features run during parallel compilation timed out in the pre-existing worker clock check. That test charges elapsed wall time less exactly 70 ms of reported approval wait, leaving about 45 ms beyond a 125 ms timer. It passed 30 consecutive isolated repetitions and ten full worker-suite repetitions with no code or timeout changes. Both workspace configurations subsequently passed. The initial failure is consistent with scheduling delay. Its precise cause was not instrumented.
+
 <a id="run-017"></a>
 
 ### RUN-017 · 2026-12-28 · P17 Agent MCP server

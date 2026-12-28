@@ -24,6 +24,7 @@ mod policy;
 mod profile;
 #[cfg(feature = "network")]
 mod side;
+mod thread;
 use antigem_contract::*;
 use antigem_engine::*;
 use serde::Deserialize;
@@ -153,6 +154,7 @@ fn run() -> Result<()> {
   antigem automatic PRIVATE status|block|unblock
   antigem packages PRIVATE PROFILE list|parse|inspect|install|enable|disable|diff|rollback|search|load ...
   antigem catalog search|info|models|profile|plugins|license|inspect|install|rollback ...
+  antigem thread PRIVATE session|create|list|THREAD status|turns|preview|dispatch|observe|audit ...
   antigem sessions PRIVATE list|inspect|history|event|workflow|export|fork|delete|resolve|collect|check ...
   antigem memory PRIVATE ID settings|configure|review|add|correct|show|list|search|forget|compact|snapshot|export ...
   antigem resources PRIVATE show|preset|set|reset ...
@@ -177,6 +179,7 @@ fn run() -> Result<()> {
         #[cfg(all(feature="agents",target_os="linux"))] Some("automatic")=>agents::automatic(&args[1..])?,
         #[cfg(feature="packages")] Some("packages")=>packages::run(&args[1..])?,
         Some("catalog")=>catalog::run(&args[1..])?,
+        Some("thread")=>thread::run(&args[1..])?,
         Some("sessions")=>database::sessions(&args[1..])?,
         Some("memory")=>memory::run(&args[1..])?,
         Some("resources")=>database::resources(&args[1..])?,

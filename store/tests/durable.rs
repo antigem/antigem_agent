@@ -175,6 +175,8 @@ fn migration_rolls_back_and_rejects_future_schema() {
     drop(db);
     let path = root.path().join("agent.sqlite");
     let raw = Connection::open(&path).unwrap();
+    raw.execute_batch(include_str!("fixtures/without_portable.sql"))
+        .unwrap();
     raw.execute_batch("DROP TABLE native_claims; DROP TABLE editor_details; DROP TABLE editor_sessions; DROP TABLE agent_controls; DROP TABLE agent_mail; DROP TABLE agent_ops; DROP TABLE agent_events; DROP TABLE agent_nodes; DROP TABLE agent_roots; DROP TABLE agent_rates; DROP TABLE pkg_grants; DROP TABLE pkg_selected; DROP TABLE pkg_heads; DROP TABLE pkg_items; DROP TABLE pkg_paths; DROP TABLE pkg_locks; DROP TABLE pkg_epochs; DROP TABLE pkg_chunks; DROP TABLE pkg_user; DROP TABLE flow_steps; DROP TABLE flow_runs; DROP TRIGGER remove_session_memory; DROP INDEX messages_seq; DROP TABLE memory_seen; DROP TABLE memory_proposals; DROP TABLE memory_terms; DROP TABLE memory_entries; DROP TABLE memory_host; DROP TABLE summaries; DROP TABLE context_state; DROP TABLE context_calls; DROP TABLE context_turns; DROP TABLE media_jobs; DROP TABLE inspector; DROP TABLE catalog_origin; DROP TABLE catalog_head; DROP TABLE catalog_shards; DROP TABLE refs; DROP TABLE requests; DROP TABLE pins; DROP TABLE artifacts; PRAGMA user_version=1;").unwrap();
     drop(raw);
     // Existing settings collide near the end of migration. Partial schema
@@ -280,6 +282,8 @@ fn native_claims_are_transactional_and_fenced_across_roots() {
     // Remove only the new table from the disposable fixture to exercise
     // a genuine version-nine upgrade with both a tree and a transcript.
     let raw = rusqlite::Connection::open(root.path().join("agent.sqlite")).unwrap();
+    raw.execute_batch(include_str!("fixtures/without_portable.sql"))
+        .unwrap();
     raw.execute_batch("DROP TABLE native_claims; PRAGMA user_version=9;")
         .unwrap();
     drop(raw);
@@ -318,5 +322,123 @@ fn native_claims_are_transactional_and_fenced_across_roots() {
         other.change(|e| e.claim_native(&identity, &replacement)),
         Err(Error::RequestConflict)
     );
+    db.integrity().unwrap();
+}
+
+#[test]
+fn portable_migration_and_failed_receipt_are_atomic() {
+    use antigem_providers::privacy::Privacy;
+    use portable::*;
+    let (root, db, s, actor, cmd) = setup();
+    let binding = s.binding().clone();
+    s.import(&[("user", "original")]).unwrap();
+    s.queue(&cmd).unwrap();
+    drop((db, s));
+    let sql = rusqlite::Connection::open(root.path().join("agent.sqlite")).unwrap();
+    sql.execute_batch(include_str!("fixtures/without_portable.sql"))
+        .unwrap();
+    let db = Database::open(root.path(), Budget::new(Resources::default()).unwrap()).unwrap();
+    let s = db.attach(&actor, &binding.session_id).unwrap();
+    let initial = Native {
+        local: binding.clone(),
+        runtime: Runtime::Rust,
+        instance: RequestId::new("local").unwrap(),
+        native_id: binding.session_id.clone(),
+        generation: 1,
+        model: "basic".into(),
+    };
+    let thread = db
+        .create_thread(
+            actor.clone(),
+            ThreadId::new("visible").unwrap(),
+            initial.clone(),
+            Privacy::default(),
+        )
+        .unwrap();
+    let nonce = RequestId::new("same-in-both-origins").unwrap();
+    thread
+        .confirm(
+            1,
+            &Turn {
+                source: initial.clone(),
+                receipt: nonce.clone(),
+                parts: vec![Part {
+                    position: Some(1),
+                    class: Class::Text,
+                }],
+            },
+        )
+        .unwrap();
+    let target = Native {
+        native_id: SessionId::new("new-id").unwrap(),
+        local: Binding {
+            session_id: SessionId::new("second").unwrap(),
+            account: AccountId::new("second").unwrap(),
+            ..binding
+        },
+        ..initial.clone()
+    };
+    let dest = db.create(&actor, target.local.clone()).unwrap();
+    let plan = Plan {
+        nonce: RequestId::new("once").unwrap(),
+        revision: 2,
+        after: 0,
+        request: "question".into(),
+        policy: Policy::Full,
+        edits: vec![],
+        offer: Offer {
+            target: target.clone(),
+            evidence: Evidence::Empty,
+            authorized: true,
+            quiescent: true,
+            allow_model_change: false,
+            profile_revision: 1,
+            tools_revision: 2,
+            limits: Limits {
+                window: 4096,
+                history: 1000,
+                instructions: 0,
+                tools: 0,
+                attachments: 0,
+                overhead: 100,
+                response: 512,
+                margin: 128,
+                input_micros_per_million: None,
+                output_micros_per_million: None,
+            },
+        },
+    };
+    let preview = thread.preview(&plan).unwrap();
+    let _dispatch = thread.dispatch(&plan, &preview.stamp).unwrap();
+    let result = Observation {
+        nonce: plan.nonce.clone(),
+        target,
+        stamp: preview.stamp,
+        proof: nonce,
+        outcome: Outcome::Delivered {
+            reply: Some("answer".into()),
+            share: true,
+            partial: false,
+        },
+    };
+    // Fail after both new messages and the sparse delivery index are written.
+    sql.execute_batch("CREATE TRIGGER fail_turn BEFORE INSERT ON portable_turns BEGIN SELECT RAISE(ABORT,'fixture'); END;").unwrap();
+    assert_eq!(thread.observe(&result), Err(Error::RequestConflict));
+    assert_eq!(thread.status().unwrap().current.native, initial);
+    assert_eq!(thread.audit(&plan.nonce).unwrap().stage, "dispatched");
+    assert_eq!(dest.message_count().unwrap(), 0);
+    assert_eq!(
+        sql.query_row("SELECT count(*) FROM portable_seen", [], |r| r
+            .get::<_, u64>(0))
+            .unwrap(),
+        0
+    );
+    sql.execute_batch("DROP TRIGGER fail_turn;").unwrap();
+    thread.observe(&result).unwrap();
+    thread.observe(&result).unwrap();
+    assert_eq!(thread.status().unwrap().current.cursor, 2);
+    assert_eq!(dest.message_count().unwrap(), 2);
+    assert_eq!(s.message_count().unwrap(), 1);
+    assert_eq!(s.next_queued().unwrap(), Some(cmd));
     db.integrity().unwrap();
 }

@@ -172,6 +172,13 @@ pub(super) fn serve(args: &[String]) -> Check {
                     assert_eq!(selected, "review");
                     let text = p["prompt"][0]["text"].as_str().unwrap();
                     assert!(!text.contains("private-parent"));
+                    if text.starts_with("{\"history\":") {
+                        let transfer: Value = serde_json::from_str(text).unwrap();
+                        assert_eq!(transfer["history"].as_array().unwrap().len(), 1);
+                        assert_eq!(transfer["history"][0]["parts"][0]["text"], "peer-approved");
+                        assert_eq!(transfer["request"], "new ACP request");
+                        assert!(!text.contains("private-fact") && !text.contains("native-9"));
+                    }
                     if mode == "child" {
                         assert!(text.contains("focused review"))
                     }

@@ -13,6 +13,7 @@ pub mod editor;
 mod history;
 pub mod knowledge;
 pub mod packages;
+pub mod portable;
 pub mod recall;
 mod recovery;
 mod session;
@@ -32,7 +33,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA: u32 = 10;
+pub const SCHEMA: u32 = 11;
 pub(crate) trait Sql<T> {
     fn sql(self) -> Result<T>;
 }
@@ -144,6 +145,9 @@ fn migrate(conn: &mut Connection) -> Result<()> {
     }
     if version < 10 {
         tx.execute_batch(include_str!("native.sql")).sql()?;
+    }
+    if version < 11 {
+        tx.execute_batch(include_str!("portable.sql")).sql()?;
     }
     tx.commit().sql()
 }

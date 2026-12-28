@@ -85,6 +85,16 @@ async fn connect(p: &Profile, root: &Path, editor: Rc<Editor>) -> Client {
     let token = l.stamp().to_owned();
     l.approve(&token, editor).await.unwrap()
 }
+pub(super) async fn portable_peer(root: &Path) -> Client {
+    fs::write(root.join("acp-fixture"), b"").unwrap();
+    let exe = std::env::current_exe().unwrap();
+    let exe = exe.to_str().unwrap();
+    let hash = antigem_native::program::program_digest(exe).unwrap();
+    let profile = profile("adapter", exe, &hash);
+    let mut client = connect(&profile, root, Rc::new(Editor::default())).await;
+    client.create().await.unwrap();
+    client
+}
 pub(super) fn run(case: &Case, _seed: u64, root: &Path, o: &mut Observed) -> Check {
     let before = Budget::process().stats().current;
     let project = root.join("workspace");

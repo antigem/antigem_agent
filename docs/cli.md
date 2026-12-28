@@ -1,5 +1,7 @@
 # Desktop CLI
 
+Use [portable conversations](portable.md) to preview a change of agent, preserve a queued request on its original account and reconcile a missing handoff receipt with `antigem thread`.
+
 Build with [the workspace instructions](../README.md#build-and-replay). Commands below assume the resulting `antigem` binary is on the path. The [evidence log](../evidence.md) distinguishes offline coverage from live interoperability.
 
 ## Inspect a request without network access

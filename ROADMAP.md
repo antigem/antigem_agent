@@ -343,15 +343,17 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 ### P18 · Portable conversations
 
-**After P08 and P12** for Rust profiles. Cross-agent UI needs the relevant P14–P16 adapters.
+**After P08 and P12** for Rust profiles. The [standalone service and CLI](docs/portable.md) use offline native peers and the local ACP client. See [evidence](evidence.md#run-018).
 
-- [ ] **P18.1** Add stable visible thread IDs, native binding history, per-turn attribution, delivery cursors, omitted ranges and transition policies.
-- [ ] **P18.2** Implement model change, reuse, restart/resume, new session with handoff and refusal. Preview all disclosure. Protect queued work and ongoing effects. No automatic quota handoff.
-- [ ] **P18.3** Add summary-only, selected, full eligible and fresh transfers. Store original records separately. Demonstrate return to a previous native session and failure to resume.
+- [ ] **App follow-up** — Connect the Kotlin picker and existing native backends and validate real peer receipts on each supported host.
 
-- [ ] **P18.T · Offline check** — Replay [quota exhaustion and a round trip between agents](examples/offline-scenarios.md#handoff-round-trip) with resumable and lost sessions. Confirm only allowed gaps transfer, pending work keeps its original owner and the exhausted provider is never asked for a summary.
+- [x] **P18.1** Add stable visible thread IDs, native binding history, per-turn attribution, delivery cursors, omitted ranges and transition policies.
+- [x] **P18.2** Implement model change, reuse, restart/resume, new session with handoff and refusal. Preview all disclosure. Protect queued work and ongoing effects. No automatic quota handoff.
+- [x] **P18.3** Add summary-only, selected, full eligible and fresh transfers. Store original records separately. Demonstrate return to a previous native session and failure to resume.
 
-- [ ] **P18.E · Exit review** — A12, A17, A21 and B08. The user can inspect exactly what transferred and what did not. **Recovery**. Freeze further switches and retain the last confirmed binding and separate histories.
+- [x] **P18.T · Offline check** — Replay [quota exhaustion and a round trip between agents](examples/offline-scenarios.md#handoff-round-trip) with resumable and lost sessions. Confirm only allowed gaps transfer, pending work keeps its original owner and the exhausted provider is never asked for a summary.
+
+- [x] **P18.E · Exit review** — A12, A17, A21 and B08. The user can inspect exactly what transferred and what did not. **Recovery**. Freeze further switches and retain the last confirmed binding and separate histories.
 
 ## Milestone 6 • host reach and evidence
 
