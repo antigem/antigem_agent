@@ -1,0 +1,11 @@
+[
+ {"id":"host-matrix","phase":"P19","revision":1,"tags":["A05","A16","A18","quick"],"requires":["host-batch"],"expect":{"combinations":18,"automaticGrants":0}},
+ {"id":"host-loss","phase":"P19","revision":1,"tags":["A16","A17","A18"],"requires":["host-matrix","file-conflict","agent-mcp-lost"],"expect":{"remoteWrites":1,"localWrites":0,"retryEffects":0}},
+ {"id":"host-revoke","phase":"P19","revision":1,"tags":["A05","A16","A17"],"requires":["host-matrix","child-branch"],"expect":{"cancelPoints":3,"staleActions":0}},
+ {"id":"host-headless","phase":"P19","revision":1,"tags":["A16","A17","A18"],"requires":["host-matrix","api-recovery-restart"],"expect":{"kotlin":0,"expiredCredentials":1,"acceptedPrompts":1}},
+ {"id":"host-decision","phase":"P19","revision":1,"tags":["A05","A16","A17","A18"],"requires":["host-matrix","file-turn"],"expect":{"requests":1,"effects":0}},
+ {"id":"host-stream","phase":"P19","revision":1,"tags":["A01","A17","A18","A21","A23","B02","cold-budget"],"requires":["host-matrix","slow-viewer","memory-lifecycle"],"expect":{"completed":12,"duplicateRenders":0,"externalCalls":0}},
+ {"id":"host-migrate","phase":"P19","revision":1,"tags":["A16","A17","A18"],"requires":["host-matrix","handoff-round-trip","crash-after-write"],"expect":{"executionIdentities":3,"inheritedGrants":0}},
+ {"id":"host-crash","phase":"P19","revision":1,"tags":["A16","A17","A18","B10"],"requires":["host-migrate"],"expect":{"exitPoints":4,"writes":2,"replays":0}},
+ {"id":"host-ownership","phase":"P19","revision":1,"tags":["A12","A16","A17","A18"],"requires":["host-revoke","handoff-policy"],"expect":{"overlappingEffects":0}}
+]

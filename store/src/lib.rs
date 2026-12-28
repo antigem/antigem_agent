@@ -11,6 +11,7 @@ pub mod context;
 pub mod delegation;
 pub mod editor;
 mod history;
+pub mod hosts;
 pub mod knowledge;
 pub mod packages;
 pub mod portable;
@@ -33,7 +34,7 @@ use std::{
     time::Duration,
 };
 
-pub const SCHEMA: u32 = 11;
+pub const SCHEMA: u32 = 12;
 pub(crate) trait Sql<T> {
     fn sql(self) -> Result<T>;
 }
@@ -148,6 +149,9 @@ fn migrate(conn: &mut Connection) -> Result<()> {
     }
     if version < 11 {
         tx.execute_batch(include_str!("portable.sql")).sql()?;
+    }
+    if version < 12 {
+        tx.execute_batch(include_str!("hosts.sql")).sql()?;
     }
     tx.commit().sql()
 }

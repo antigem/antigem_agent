@@ -25,6 +25,9 @@ struct Test {
 }
 impl Test {
     fn start(root: &Path, writing: bool) -> Self {
+        Self::at(root, writing, None)
+    }
+    fn at(root: &Path, writing: bool, target: Option<Binding>) -> Self {
         let actor = ActorId::new("operator").unwrap();
         let recording: Value =
             serde_json::from_str(include_str!("../../examples/replay.json")).unwrap();
@@ -34,7 +37,11 @@ impl Test {
             profile_revision: 7,
             text: fixture["text"].as_str().unwrap().into(),
         };
-        let binding: Binding = serde_json::from_value(recording["binding"].clone()).unwrap();
+        let binding: Binding =
+            target.unwrap_or_else(|| serde_json::from_value(recording["binding"].clone()).unwrap());
+        cmd.session_id = binding.session_id.clone();
+        cmd.thread_id = binding.thread_id.clone();
+        cmd.expected_owner_generation = binding.owner_generation;
         let mut privacy = Privacy::default();
         privacy.register(PRIVATE.into()).unwrap();
         let state = root.join("vault");
@@ -48,7 +55,7 @@ impl Test {
         )
         .unwrap();
         let mut s = Session::new(
-            Memory::new(4, 16 << 20),
+            Memory::new(host.binding().owner_generation, 16 << 20),
             host.binding().clone(),
             actor.clone(),
             schemas(writing).into_keys().collect(),
@@ -483,4 +490,56 @@ fn sweep(root: &Path, o: &mut Observed) -> Check {
         )?;
     }
     Ok(())
+}
+
+/// The P19 fixture maps a single opaque handle to this disposable file.
+pub(super) struct Linked(Test);
+impl Linked {
+    pub(super) fn start(root: &Path, binding: Binding) -> (Self, String) {
+        let mut test = Test::at(root, true, Some(binding.clone()));
+        assert_eq!(test.host.binding(), &binding);
+        let read = test.invoke("read_file", json!({"path":FILE}));
+        let data: Value = serde_json::from_str(&read.content).unwrap();
+        assert_eq!(data["text"], ORIGINAL);
+        (Self(test), data["revision"].as_str().unwrap().into())
+    }
+    pub(super) fn patch(
+        &mut self,
+        permit: antigem_store::hosts::Permit<'_>,
+        check: impl Fn() -> Result<()>,
+    ) {
+        use antigem_store::hosts::Operation;
+        let Operation::Save {
+            file,
+            revision,
+            old,
+            new,
+        } = permit.action
+        else {
+            panic!()
+        };
+        let t = &mut self.0;
+        assert_eq!(&permit.target.owner, t.host.binding());
+        assert_eq!(file.as_str(), "retry-setting");
+        t.propose(
+            "apply",
+            "apply_patch",
+            json!({"path":FILE,"revision":revision,"old":old,"new":new}),
+        );
+        assert!(matches!(t.s.state(), State::Waiting(_)));
+        t.consent(true).unwrap();
+        let report = t
+            .host
+            .perform_observed(
+                &mut t.s,
+                || t.clock,
+                |_, _| {
+                    assert!(!permit.stop.cancelled());
+                    check()
+                },
+            )
+            .unwrap();
+        assert_eq!(report.status, Status::Success);
+        t.host.checkpoint(&report.checkpoint.unwrap()).unwrap();
+    }
 }

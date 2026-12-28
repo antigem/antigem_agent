@@ -6,6 +6,8 @@ Source map reviewed 27 December 2026. Local links assume sibling directories `an
 
 ## Execution ownership
 
+The [standalone Rust operation boundary](hosts.md) enforces the ownership rules in isolated tests. The current Go registry still needs explicit handlers for real linked use.
+
 The owner selected all modes in [P00](../DECISIONS.md#accepted-p00-decisions), beginning with the standalone desktop CLI. The table describes rollout targets. Each Rust API session has one execution host responsible for the model loop, scoped context, SQLite, budget and local effect journal. A delegated operation can run elsewhere only with an explicit host binding and data grant.
 
 | Viewing client and execution mode | Engine location | Available by design | Must remain conditional |

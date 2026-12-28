@@ -4,18 +4,18 @@
 
 ## Resume here
 
-**2026-12-28 · P18 standalone scope accepted**
+**2026-12-28 · P19 standalone scope accepted**
 
 | Measure | Current state |
 | --- | --- |
-| Phases accepted | **19 / 21** for standalone scope |
-| Local phase commits | **19** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
-| Numbered work steps completed | **59 / 66** for standalone scope |
-| Implementation and release steps after P00 | **55 / 62** |
-| Offline checks | P00 design documented. **18 / 20** executable phase checks passed. |
+| Phases accepted | **20 / 21** for standalone scope |
+| Local phase commits | **20** phase completions, one P00 design addendum and a separate partial P13 checkpoint. Owner handles all pushes. |
+| Numbered work steps completed | **62 / 66** for standalone scope |
+| Implementation and release steps after P00 | **58 / 62** |
+| Offline checks | P00 design documented. **19 / 20** executable phase checks passed. |
 | Real-world evidence | Live services, external agents, linked hosts and devices unconfirmed. |
 
-**Next** — P19.1 · Define explicit host capabilities and ownership before exercising standalone linked-host contracts.
+**Next** — P20.1 · Freeze the standalone target and feature matrix, exercise rollback and attach the release evidence review.
 
 **Scope** — Standalone Rust. Keep Kotlin, Go, app migration and actual linked-device integration deferred. Track their open checkboxes separately.
 
@@ -46,7 +46,7 @@ Open a phase ID for its exact steps. Work counts include numbered tasks only. Th
 | [P16](ROADMAP.md#p16) | Existing native integrations | 3/3 | [Passed](evidence.md#run-016) | Reviewed | Accepted |
 | [P17](ROADMAP.md#p17) | Agent MCP server | 3/3 | [Passed](evidence.md#run-017) | Reviewed | Accepted |
 | [P18](ROADMAP.md#p18) | Same-chat switching | 3/3 | [Passed](evidence.md#run-018) | Reviewed | Accepted |
-| [P19](ROADMAP.md#p19) | Additional runtimes and linked hosts | 0/3 | Pending | Open | Planned |
+| [P19](ROADMAP.md#p19) | Additional runtimes and linked hosts | 3/3 | [Passed](evidence.md#run-019) | Reviewed | Accepted |
 | [P20](ROADMAP.md#p20) | Release review per target | 0/4 | Pending | Open | Planned |
 
 ## How to count progress
@@ -62,6 +62,19 @@ Use **Planned**, **Active**, **Evidence pending**, **Blocked**, **Accepted** or 
 ## Handoff history
 
 Keep the latest entry first. Leave older facts intact and supersede them in a new entry when needed.
+
+### 2026-12-28 · P19 standalone accepted
+
+- **Completed** — P19.1, P19.2, P19.3, P19.T, P19.E (0/3 to 3/3). Added [host capabilities and operator controls](docs/hosts.md), bound the Rust receiver to authenticated channel facts and local authority, and separated the viewer's durable route versions from execution histories.
+- **Evidence** — [RUN-019](evidence.md#run-019). Tested the standalone Rust contract with independent stores and synthetic installation identities. The current Go service registry still requires explicit handlers. No physical devices, live links, Kotlin integration, OS-specific runtime guarantees or remote accounts were tested.
+- **Recovery** — Disable the affected capability and keep its original target unavailable. Reconcile outstanding work there, reconnect with fresh authority, and review any change of destination explicitly. Separate standalone sessions remain usable.
+- **Local commit** — `P19: Fence scoped host operations and preserve independent linked histories`. No push.
+- **Next** — P20.1 · Freeze the standalone target and feature matrix, exercise rollback and attach the release evidence review.
+
+### 2026-12-28 · P19 development
+
+- Added host registration, receiver and viewer APIs, flow control, local operator commands and independent authority recovery. [RUN-019a](evidence.md#run-019a) records the focused tests.
+- Hold the phase open through regression review. On failure disable the affected service, keep the original destination visible and reconcile at the execution host.
 
 ### 2026-12-28 · P18 standalone accepted
 

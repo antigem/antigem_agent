@@ -555,6 +555,8 @@ fn long_chat_diff_expansion_and_legacy_event_index() {
     );
     assert_eq!(pool.stats().current, 0);
     let sql = rusqlite::Connection::open(h._dir.path().join("agent.sqlite")).unwrap();
+    sql.execute_batch(include_str!("fixtures/without_hosts.sql"))
+        .unwrap();
     sql.execute_batch(include_str!("fixtures/without_portable.sql"))
         .unwrap();
     sql.execute_batch(

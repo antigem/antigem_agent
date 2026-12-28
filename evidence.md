@@ -6,6 +6,34 @@ This log records what was actually observed. Link entries from [progress.md](pro
 
 ## Records
 
+<a id="run-019"></a>
+
+### RUN-019 · 2026-12-28 · P19 host operations and linked histories
+
+**Passed offline** on the isolated Linux VM in RUN-013. Working tree based on `6711561` for the standalone Rust receiver, viewer and operator controls. See [host contract](docs/hosts.md), [fixture inventory](docs/14-offline-testing.md#p19-host-operations) and [development findings](#run-019a).
+
+- A16–A18 across all 18 virtual runtime and root combinations. Nine platform identities each had a chat-only and a project configuration. For every combination, independently created viewer and execution stores used matching session IDs, accepted one durable turn, lost the reply, recovered it on a new channel, displayed the completed result and revoked history access. Rejected 72 mismatched owner configurations. Neither an available runtime nor pairing granted service permission.
+- A16 and A17. A confirmed refusal stayed refused. A desktop-side fixture changed a revision-bound file once with the existing Linux edit journal. A lost reply returned the original receipt after reconnect. The same-named phone file was unchanged. Rejected a changed body, another caller, old generation, replaced resource and changed trust revision. Interrupted helpers exited at four boundaries. Two fixture effects had occurred. Reconciliation of issued work did not execute them again.
+- A05 and A18. Headless one-use policy required no UI process. Credential expiry, substitution, cross-peer cancellation, a mismatched decision, foreground loss and protected result disclosure were denied. Portable handoffs and host operations could not overlap. Three installations kept independent histories through migration, replacement owner, blocked activation and return. Schema v11 to v12 preserved a portable binding and queued local input. Disabling linked work preserved offline response and retirement.
+- A21, A23 and B02. Sixteen unacknowledged pages retained at most 4 MiB in the tracked pool. The seventeenth subscription was refused. At zero remaining ordinary capacity, a new send was denied and control still cancelled an issued job. Dropped and forged acknowledgements, reordering, interrupted rendering and a partition never duplicated a rendered event. A secret split across model fragments stayed out of the page.
+- The seed 37 stream replay delivered 85 ordered events in six pages, with 12 completed turns and one protected answer withheld. Reconnected after page two. The stalled-reader test released 4,194,304 bytes. Fifteen extra optimized processes passed seeds 0–4 for cancellation, slow replay and crashes, including 20 abrupt helper exits.
+- Both Linux workspace configurations passed 114 tests each, including a fresh default run after the cross-platform contract test was added. Formatting, all-target checks, warnings-denied Rustdoc, doc tests, seven ACP tests, the SDK, 12 lean coordinator tests and all P13, P15, P17, P18 and P19 operator harnesses passed. Rust 1.96.0, locked offline. Strict Rust 1.97.0 Clippy passed both workspace configurations, 18 CLI selections and the SDK.
+- Phase 55/55, cumulative 136/136, release 140/140 at seed 37 with every registered case, cleanup and zero external attempts. B11 peak RSS was 20,716 KiB and tracked peak 15,022,529 bytes. Median settled footprints were 17,924 / 20,528 / 20,628 KiB at 1K / 100K / 1M messages. Growth from 1K to 1M was 2,704 KiB. No positive growth from cycle ten to 100. All 15 processes released leases.
+
+**Limits** — Tested the standalone Rust contract with independent stores and synthetic installation identities. The current Go service registry still requires explicit handlers. No physical devices, live links, Kotlin integration, OS-specific runtime guarantees or remote accounts were tested.
+
+**Recovery** — Disable the affected capability and keep its original target unavailable. Reconcile outstanding work there, reconnect with fresh authority, and review any change of destination explicitly. Separate standalone sessions remain usable.
+
+<a id="run-019a"></a>
+
+### RUN-019a · 2026-12-28 · P19 development
+
+The read-only review of the sibling's service, permission, scheduling and dispatch sources found metadata, agent status and project listing or watching in the named registry. No Rust mutation service is registered there. The [adapter](docs/hosts.md) stops at the trusted receiving handler. No Go, app, vendor process or device action ran.
+
+The first migration run exposed a synthetic v10 fixture that still had the new tables. It now removes the v12 objects before v11. All 17 existing store tests passed again. Implementation checks also caught a name collision with the core page and receipt and a borrow that prevented rechecking an operation during a patch. The final API permits independent checks at effect journal boundaries and a single entry to the approved handler.
+
+The nine focused Linux scenarios passed during development. The lost acknowledgement fixture used the real workspace journal on a disposable root. The control case rejected new data work at full ordinary capacity and still cancelled the active request. Four process exits left two physical fixture markers, two outcomes requiring manual resolution and no repeated effect. The independent macOS store run passed 19 tests, including a schema v11 upgrade preserving an overlay and queue and the 18-combination replay against the same Rust implementation. The lean CLI and local operator control script passed on macOS.
+
 <a id="run-018"></a>
 
 ### RUN-018 · 2026-12-28 · P18 portable conversations

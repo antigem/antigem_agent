@@ -323,3 +323,21 @@ The store test interrupts settlement after local messages and delivery index row
 Use `python3 -B sim/thread_stress.py` with the debug binary for an additional race check. Three seeded schedules each propose 64 changes across four synthetic sessions. Two independent CLI processes compete to emit each approved envelope. A Python model checks the disclosed set, original ownership, fresh boundary and last confirmed position without consulting the Rust selector.
 
 For bounded transfer profiling run `python3 -B sim/thread_scale.py`. It creates a private synthetic store, prepares 1K, 100K and 1M turns and records three Smart previews per size with the same allowance. It reports CLI wall time and child wait4 peak RSS. Results include startup and may reflect the launcher. This diagnostic is separate from B11's settled memory comparison.
+
+## P19 host operations
+
+`cargo sim phase P19` uses synthetic verified identities, independent private stores, typed Rust service payloads and the normal engine and workspace policy. It does not start the Go bridge or a live link. Read the [host contract](hosts.md) before interpreting the results.
+
+| Case | Exercise |
+| --- | --- |
+| host-matrix | Nine execution types with and without project access. Wrong owners, denied camera, expired frame, replaced credential, stale pin or channel and unbound actor. |
+| host-loss | Independently approved Linux patch on a disposable desktop project. Lose the reply, reconnect and inspect. Check a same-named phone file, duplicate, changed payload and replaced trust revision. |
+| host-revoke | Interrupt a prepared request, issued work or work already committed. Exercise expiration and persistent disable. Seed order rotates these boundaries. |
+| host-headless | One-use policy on a server. Reject substituted content, expired credential, unsolicited viewer and protected result. Stop only the accepted Rust prompt. |
+| host-decision | Require a live decision on the caller's own turn. Check the host, foreground, digest and late answer. |
+| host-stream | Stall 16 readers, fill ordinary memory and cancel a job. Reorder and repeat events, interrupt rendering, lose an acknowledgement and reconnect at a seed-selected page. Check split secret exclusion and revocation. |
+| host-migrate | Three installations with the same local session ID. Stale approval, lost owner, explicit receipt recovery, separate histories and rollback to standalone. |
+| host-crash | Four isolated helpers exit after preparation, issuance, fixture effect or receipt. Reconcile the two unknown outcomes from independent evidence. No external program is executed. |
+| host-ownership | Exclude simultaneous portable and linked operations. Refuse an inaccessible root, stale profile or second service owner. |
+
+`cargo test --locked --offline -p antigem-store --test hosts` exercises durable acceptance, reconnect, history and revocation for all 18 contract combinations. `python3 -B sim/hosts_terminal.py` checks local controls with the debug CLI. Virtual host labels establish no evidence about actual OS grants, native process isolation, hardware or network transport.

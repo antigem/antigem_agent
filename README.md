@@ -20,7 +20,7 @@ Replay accepts one bounded JSON recording on stdin and emits JSON events, one pe
 
 The [offline suite](docs/14-offline-testing.md) requires no API tokens or vendor tools. `cargo sim list` shows implemented scenarios. The default CLI build excludes the simulator.
 
-See the [CLI guide](docs/cli.md) for profiles, authorized chat, Linux project edits, session recovery and memory settings. The [v1 envelope](docs/wire-v1.md) describes the portable host boundary. The optimized release suite includes a multi-minute long-history comparison. Use `cargo sim quick` for the short loop.
+See the [CLI guide](docs/cli.md) and [host controls](docs/hosts.md) for profiles, authorized chat, Linux project edits, session recovery and memory settings. The [v1 envelope](docs/wire-v1.md) describes the portable host boundary. The optimized release suite includes a multi-minute long-history comparison. Use `cargo sim quick` for the short loop.
 
 ## Build the agent first
 

@@ -361,15 +361,17 @@ Arrows denote core prerequisites. An optional branch can be deferred with its fe
 
 ### P19 · Termux, chroot, desktop and linked hosts
 
-**After the relevant local features and host permissions are ready**. Confirm scope and align with Device Link. A local desktop CLI does not depend on this phase.
+**After the relevant local features and host permissions are ready**. Confirm scope and align with Device Link. A local desktop CLI does not depend on this phase. See [Rust host contracts](docs/hosts.md).
 
-- [ ] **P19.1** Define a capability table for each host and workspace type. Implement explicit execution, storage, credential and consent owners. Do not infer remote grants from connectivity.
-- [ ] **P19.2** Route approved operations through the existing bridge with generation, revocation, flow control and resume. Support headless policy with no Kotlin process. Keep platform-specific operations on the proper device.
-- [ ] **P19.3** Exercise slow links, offline reconnect, duplicated events, credential expiry, migration, cancelled effects and inaccessible workspaces. Preserve linked and standalone histories independently.
+- [ ] **App follow-up** — Register authorized handlers in the existing Go bridge, connect the Kotlin controls and verify packaged runtimes and actual linked devices. No new listener or executable.
 
-- [ ] **P19.T · Offline check** — Use isolated virtual phone, desktop and server identities. Inject partition, reordering, expired grants and lost acknowledgments. A remote write must never become a local write. Host simulations cannot establish real OS compatibility.
+- [x] **P19.1** Define a capability table for each host and workspace type. Implement explicit execution, storage, credential and consent owners. Do not infer remote grants from connectivity.
+- [x] **P19.2** Route approved operations through the existing bridge with generation, revocation, flow control and resume. Support headless policy with no Kotlin process. Keep platform-specific operations on the proper device.
+- [x] **P19.3** Exercise slow links, offline reconnect, duplicated events, credential expiry, migration, cancelled effects and inaccessible workspaces. Preserve linked and standalone histories independently.
 
-- [ ] **P19.E · Exit review** — A16–A18 per supported combination. Existing offline and local-only paths remain usable. **Recovery**. Disable remote execution by capability and show the original target as unavailable.
+- [x] **P19.T · Offline check** — Use isolated virtual phone, desktop and server identities. Inject partition, reordering, expired grants and lost acknowledgments. A remote write must never become a local write. Host simulations cannot establish real OS compatibility.
+
+- [x] **P19.E · Exit review** — A16–A18 per supported combination. Existing offline and local-only paths remain usable. **Recovery**. Disable remote execution by capability and show the original target as unavailable.
 
 <a id="p20"></a>
 

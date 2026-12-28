@@ -175,6 +175,8 @@ fn migration_rolls_back_and_rejects_future_schema() {
     drop(db);
     let path = root.path().join("agent.sqlite");
     let raw = Connection::open(&path).unwrap();
+    raw.execute_batch(include_str!("fixtures/without_hosts.sql"))
+        .unwrap();
     raw.execute_batch(include_str!("fixtures/without_portable.sql"))
         .unwrap();
     raw.execute_batch("DROP TABLE native_claims; DROP TABLE editor_details; DROP TABLE editor_sessions; DROP TABLE agent_controls; DROP TABLE agent_mail; DROP TABLE agent_ops; DROP TABLE agent_events; DROP TABLE agent_nodes; DROP TABLE agent_roots; DROP TABLE agent_rates; DROP TABLE pkg_grants; DROP TABLE pkg_selected; DROP TABLE pkg_heads; DROP TABLE pkg_items; DROP TABLE pkg_paths; DROP TABLE pkg_locks; DROP TABLE pkg_epochs; DROP TABLE pkg_chunks; DROP TABLE pkg_user; DROP TABLE flow_steps; DROP TABLE flow_runs; DROP TRIGGER remove_session_memory; DROP INDEX messages_seq; DROP TABLE memory_seen; DROP TABLE memory_proposals; DROP TABLE memory_terms; DROP TABLE memory_entries; DROP TABLE memory_host; DROP TABLE summaries; DROP TABLE context_state; DROP TABLE context_calls; DROP TABLE context_turns; DROP TABLE media_jobs; DROP TABLE inspector; DROP TABLE catalog_origin; DROP TABLE catalog_head; DROP TABLE catalog_shards; DROP TABLE refs; DROP TABLE requests; DROP TABLE pins; DROP TABLE artifacts; PRAGMA user_version=1;").unwrap();
@@ -282,6 +284,8 @@ fn native_claims_are_transactional_and_fenced_across_roots() {
     // Remove only the new table from the disposable fixture to exercise
     // a genuine version-nine upgrade with both a tree and a transcript.
     let raw = rusqlite::Connection::open(root.path().join("agent.sqlite")).unwrap();
+    raw.execute_batch(include_str!("fixtures/without_hosts.sql"))
+        .unwrap();
     raw.execute_batch(include_str!("fixtures/without_portable.sql"))
         .unwrap();
     raw.execute_batch("DROP TABLE native_claims; PRAGMA user_version=9;")
@@ -335,6 +339,8 @@ fn portable_migration_and_failed_receipt_are_atomic() {
     s.queue(&cmd).unwrap();
     drop((db, s));
     let sql = rusqlite::Connection::open(root.path().join("agent.sqlite")).unwrap();
+    sql.execute_batch(include_str!("fixtures/without_hosts.sql"))
+        .unwrap();
     sql.execute_batch(include_str!("fixtures/without_portable.sql"))
         .unwrap();
     let db = Database::open(root.path(), Budget::new(Resources::default()).unwrap()).unwrap();
@@ -440,5 +446,80 @@ fn portable_migration_and_failed_receipt_are_atomic() {
     assert_eq!(dest.message_count().unwrap(), 2);
     assert_eq!(s.message_count().unwrap(), 1);
     assert_eq!(s.next_queued().unwrap(), Some(cmd));
+    db.integrity().unwrap();
+}
+
+#[test]
+fn host_upgrade_keeps_portable_identity_and_local_queue() {
+    use antigem_providers::privacy::Privacy;
+    use hosts::{Authority, Platform, Registration, Root, Service};
+    let (root, db, s, actor, cmd) = setup();
+    let b = s.binding().clone();
+    s.queue(&cmd).unwrap();
+    let thread_id = ThreadId::new("stable").unwrap();
+    let t = db
+        .create_thread(
+            actor.clone(),
+            thread_id.clone(),
+            portable::Native {
+                local: b.clone(),
+                runtime: portable::Runtime::Rust,
+                instance: RequestId::new("one").unwrap(),
+                native_id: b.session_id.clone(),
+                generation: 1,
+                model: "model".into(),
+            },
+            Privacy::default(),
+        )
+        .unwrap();
+    drop((t, s, db));
+    let sql = rusqlite::Connection::open(root.path().join("agent.sqlite")).unwrap();
+    sql.execute_batch(include_str!("fixtures/without_hosts.sql"))
+        .unwrap();
+    drop(sql);
+    let db = Database::open(root.path(), Budget::new(Resources::default()).unwrap()).unwrap();
+    let t = db
+        .thread(actor.clone(), thread_id, Privacy::default())
+        .unwrap();
+    assert_eq!(t.status().unwrap().current.native.local, b);
+    let s = db.attach(&actor, &b.session_id).unwrap();
+    let config = Registration {
+        platform: Platform::Linux,
+        root: Root::Desktop,
+        execution: b.host.clone(),
+        credentials: b.host.clone(),
+        storage: b.host.clone(),
+        consent: b.host.clone(),
+        resource: RequestId::new("workspace-key").unwrap(),
+        revision: 1,
+        profile_revision: 1,
+        enabled: std::collections::BTreeSet::from([Service::History, Service::Send]),
+    };
+    let mut a = Authority::open(s.clone(), config.clone(), Privacy::default()).unwrap();
+    a.disable(Service::Send, true).unwrap();
+    assert_eq!(a.retire(), Err(Error::Busy));
+    let mut changed = config.clone();
+    changed.revision = 2;
+    changed.resource = RequestId::new("elsewhere").unwrap();
+    assert!(matches!(
+        Authority::open(s.clone(), changed, Privacy::default()),
+        Err(Error::WrongBinding)
+    ));
+    let mut a = Authority::reopen(s.clone(), config.clone(), Privacy::default()).unwrap();
+    assert!(!a.enabled(Service::Send));
+    assert_eq!(s.next_queued().unwrap(), Some(cmd.clone()));
+    let mut engine = s.engine(vec![], 1).unwrap();
+    engine.submit(&actor, &cmd, Clock::default()).unwrap();
+    engine
+        .local_answer("offline local result".into(), Clock::default())
+        .unwrap();
+    a.disable(Service::History, true).unwrap();
+    a.retire().unwrap();
+    assert!(matches!(
+        Authority::open(s.clone(), config, Privacy::default()),
+        Err(Error::Denied)
+    ));
+    assert_eq!(s.message_count().unwrap(), 2);
+    assert_eq!(t.status().unwrap().tip, 0);
     db.integrity().unwrap();
 }

@@ -120,7 +120,8 @@ impl Thread {
         if s.binding != n.local {
             return Err(Error::WrongBinding);
         }
-        let managed:bool=self.db.conn().query_row("SELECT EXISTS(SELECT 1 FROM agent_nodes WHERE id=?1) OR EXISTS(SELECT 1 FROM editor_sessions WHERE session=?1)",[n.session()],|r|r.get(0)).sql()?;
+        let managed:bool=self.db.conn().query_row("SELECT EXISTS(SELECT 1 FROM agent_nodes WHERE id=?1) OR EXISTS(SELECT 1 FROM editor_sessions WHERE session=?1)
+          OR EXISTS(SELECT 1 FROM host_calls WHERE session=?1 AND stage IN ('prepared','dispatched','review'))",[n.session()],|r|r.get(0)).sql()?;
         if managed || s.phase != Phase::Idle || s.active_run.is_some() || s.effect.is_some() {
             return Err(Error::Busy);
         }

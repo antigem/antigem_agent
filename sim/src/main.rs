@@ -31,6 +31,8 @@ mod p16;
 mod p17;
 #[cfg(target_os = "linux")]
 mod p18;
+#[cfg(target_os = "linux")]
+mod p19;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fs, path::PathBuf, time::Instant};
@@ -141,6 +143,10 @@ fn catalog() -> Check<Vec<Case>> {
         serde_json::from_str::<Vec<Case>>(include_str!("../cases/p18.json"))
             .map_err(|e| e.to_string())?,
     );
+    cases.extend(
+        serde_json::from_str::<Vec<Case>>(include_str!("../cases/p19.json"))
+            .map_err(|e| e.to_string())?,
+    );
     let mut seen = BTreeSet::new();
     for c in &cases {
         if c.id.is_empty()
@@ -195,6 +201,8 @@ fn run_case(case: &Case, seed: u64, obs: &mut Observed, root: &std::path::Path) 
         "P17" => p17::run(case, seed, root, obs),
         #[cfg(target_os = "linux")]
         "P18" => p18::run(case, seed, root, obs),
+        #[cfg(target_os = "linux")]
+        "P19" => p19::run(case, seed, root, obs),
         _ => Err("no case mapping".into()),
     }
 }
@@ -219,6 +227,10 @@ fn suite(mut args: Vec<String>) -> Check {
     #[cfg(target_os = "linux")]
     if args.first().is_some_and(|a| a == "--acp-fixture") {
         return p15::peer(&args);
+    }
+    #[cfg(target_os = "linux")]
+    if args == ["--host-exit"] {
+        return p19::exit_host();
     }
     #[cfg(target_os = "linux")]
     if args == ["--embedded-exit"] {
